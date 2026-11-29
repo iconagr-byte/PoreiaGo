@@ -26,6 +26,8 @@ function vehicleKey(v) {
 export function useFleetVehicleTrails(vehicles, opts = {}) {
   const maxPoints = opts.maxPoints ?? 20000;
   const minMoveM = opts.minMoveM ?? 3;
+  /** Do not extend the trail while GPS reports parked-noise speeds (avoids loops). */
+  const movingMinKmh = opts.movingMinKmh ?? 8;
   const enabled = opts.enabled !== false;
   const graceMs = opts.graceMs ?? 45000;
   const trailsRef = useRef(new Map());
@@ -56,8 +58,11 @@ export function useFleetVehicleTrails(vehicles, opts = {}) {
       const serverPts = normalizeServerTrail(v.trail);
       const lat = Number(v.targetLat ?? v.lat);
       const lng = Number(v.targetLng ?? v.lng);
+      const speed = Number(v.speed ?? v.speed_kmh ?? 0);
       const prev = trailsRef.current.get(id) || [];
-      const next = mergeVehicleTrail(prev, serverPts, { lat, lng }, { maxPoints, minMoveM });
+      // While parked (GPS noise), keep server trail but do not append jitter tips.
+      const liveTip = speed >= movingMinKmh ? { lat, lng } : null;
+      const next = mergeVehicleTrail(prev, serverPts, liveTip, { maxPoints, minMoveM });
 
       const prevTip = prev[prev.length - 1];
       const nextTip = next[next.length - 1];
@@ -86,7 +91,7 @@ export function useFleetVehicleTrails(vehicles, opts = {}) {
         })),
       );
     }
-  }, [vehicles, maxPoints, minMoveM, enabled, graceMs]);
+  }, [vehicles, maxPoints, minMoveM, movingMinKmh, enabled, graceMs]);
 
   return trails;
 }

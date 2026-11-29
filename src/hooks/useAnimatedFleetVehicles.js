@@ -13,8 +13,15 @@ export const HEADING_TAU_MS = 280;
 export const SPEED_TAU_MS = 350;
 /** Snap instantly when the new fix is this far from the pin (tunnel / cold start). */
 export const SNAP_METERS = 120;
-/** Dead-reckon only when moving at least this fast. */
-export const DR_MIN_KMH = 1.5;
+/**
+ * Dead-reckon only above this speed. Parked Teltonika/phone GPS often reports
+ * 3–7 km/h of noise — below that the pin must stay put (no looping).
+ */
+export const DR_MIN_KMH = 8;
+/** Treat as parked when GPS speed is under this (clamp display + freeze pin). */
+export const STATIONARY_MAX_KMH = 8;
+/** Ignore GPS micro-jumps under this distance while parked. */
+export const STATIONARY_HOLD_M = 15;
 
 const NEAR_DEG = 0.00002;
 const EARTH_R_M = 6371000;
@@ -81,10 +88,15 @@ function vehicleKey(v) {
   return String(v?.id || v?.vehicle_id || v?.bus_plate || '');
 }
 
+export function isStationarySpeed(kmh) {
+  return !(Number(kmh) >= STATIONARY_MAX_KMH);
+}
+
 /**
  * Advance one vehicle one frame: dead reckon + soft pull toward predicted GPS.
  * Attract point = last fix extrapolated with current speed/heading so DR and
  * correction never fight (Waze-style — no ease-out hitch).
+ * While parked (GPS noise < STATIONARY_MAX_KMH): freeze — no DR, no attract wander.
  */
 export function stepVehicleMotion(st, now, opts = {}) {
   const positionTau = opts.positionTauMs ?? POSITION_TAU_MS;
@@ -99,30 +111,44 @@ export function stepVehicleMotion(st, now, opts = {}) {
   let heading = Number.isFinite(st.heading) ? Number(st.heading) : Number(st.headingTarget);
   let speed = Number.isFinite(st.speed) ? Number(st.speed) : Number(st.speedTarget) || 0;
   const headingTarget = Number.isFinite(st.headingTarget) ? Number(st.headingTarget) : heading;
-  const speedTarget = Number.isFinite(st.speedTarget) ? Number(st.speedTarget) : speed;
+  const rawSpeedTarget = Number.isFinite(st.speedTarget) ? Number(st.speedTarget) : speed;
+  const parked = isStationarySpeed(rawSpeedTarget) && isStationarySpeed(speed);
+  const speedTarget = parked ? 0 : rawSpeedTarget;
 
   if (dtMs > 0) {
-    heading = lerpAngleDeg(heading, headingTarget, expSmoothAlpha(dtMs, headingTau));
-    speed = speed + (speedTarget - speed) * expSmoothAlpha(dtMs, speedTau);
+    if (parked) {
+      // Hold the last stable fix — GPS jitter must not walk the pin in a loop.
+      const holdLat = Number(st.targetLat);
+      const holdLng = Number(st.targetLng);
+      if (Number.isFinite(holdLat) && Number.isFinite(holdLng)) {
+        lat = holdLat;
+        lng = holdLng;
+      }
+      speed = speed + (0 - speed) * expSmoothAlpha(dtMs, speedTau);
+      if (speed < 0.25) speed = 0;
+    } else {
+      heading = lerpAngleDeg(heading, headingTarget, expSmoothAlpha(dtMs, headingTau));
+      speed = speed + (speedTarget - speed) * expSmoothAlpha(dtMs, speedTau);
 
-    // 1) Constant-speed dead reckoning
-    const moved = offsetLatLngByMotion(lat, lng, heading, speed, dtSec, 1);
-    lat = moved.lat;
-    lng = moved.lng;
+      // 1) Constant-speed dead reckoning
+      const moved = offsetLatLngByMotion(lat, lng, heading, speed, dtSec, 1);
+      lat = moved.lat;
+      lng = moved.lng;
 
-    // 2) Soft correct toward predicted last-fix (keeps motion continuous)
-    const fixAgeSec = Math.max(0, (now - (st.fixTick || now)) / 1000);
-    const attract = offsetLatLngByMotion(
-      st.targetLat,
-      st.targetLng,
-      headingTarget,
-      speedTarget,
-      fixAgeSec,
-      1,
-    );
-    const posA = expSmoothAlpha(dtMs, positionTau);
-    lat = lat + (attract.lat - lat) * posA;
-    lng = lng + (attract.lng - lng) * posA;
+      // 2) Soft correct toward predicted last-fix (keeps motion continuous)
+      const fixAgeSec = Math.max(0, (now - (st.fixTick || now)) / 1000);
+      const attract = offsetLatLngByMotion(
+        st.targetLat,
+        st.targetLng,
+        headingTarget,
+        speedTarget,
+        fixAgeSec,
+        1,
+      );
+      const posA = expSmoothAlpha(dtMs, positionTau);
+      lat = lat + (attract.lat - lat) * posA;
+      lng = lng + (attract.lng - lng) * posA;
+    }
   }
 
   return {
@@ -133,6 +159,7 @@ export function stepVehicleMotion(st, now, opts = {}) {
     speed,
     heading_deg: heading,
     speed_kmh: speed,
+    speed: speed,
     lastTick: now,
   };
 }
@@ -164,11 +191,15 @@ export function useAnimatedFleetVehicles(
 
       const prev = stateRef.current.get(id);
       const headingIn = Number(v.heading ?? v.heading_deg);
-      const speedIn = Number(v.speed ?? v.speed_kmh ?? 0);
+      const rawSpeedIn = Number(v.speed ?? v.speed_kmh ?? 0);
+      const speedIn = Number.isFinite(rawSpeedIn)
+        ? isStationarySpeed(rawSpeedIn)
+          ? 0
+          : rawSpeedIn
+        : 0;
 
       if (!prev) {
         const heading = Number.isFinite(headingIn) ? headingIn : 0;
-        const speed = Number.isFinite(speedIn) ? speedIn : 0;
         stateRef.current.set(id, {
           ...v,
           id,
@@ -176,8 +207,9 @@ export function useAnimatedFleetVehicles(
           targetLng,
           heading,
           headingTarget: heading,
-          speed,
-          speedTarget: speed,
+          speed: speedIn,
+          speedTarget: speedIn,
+          speed_kmh: speedIn,
           lat: targetLat,
           lng: targetLng,
           fixTick: now,
@@ -188,8 +220,18 @@ export function useAnimatedFleetVehicles(
 
       // Advance to "now" before applying a new fix so we never rewind.
       const cur = stepVehicleMotion(prev, now);
-      const targetMoved = !coordsNear(prev.targetLat, prev.targetLng, targetLat, targetLng);
-      const headingTarget = Number.isFinite(headingIn) ? headingIn : cur.headingTarget;
+      const jumpFromHold = haversineMeters(prev.targetLat, prev.targetLng, targetLat, targetLng);
+      const parkedFix = isStationarySpeed(speedIn) && isStationarySpeed(cur.speedTarget);
+      // Parked GPS wanders a few meters — keep the held pin so the bus does not loop.
+      const holdJitter = parkedFix && jumpFromHold < STATIONARY_HOLD_M;
+      const nextTargetLat = holdJitter ? prev.targetLat : targetLat;
+      const nextTargetLng = holdJitter ? prev.targetLng : targetLng;
+      const targetMoved = !coordsNear(prev.targetLat, prev.targetLng, nextTargetLat, nextTargetLng);
+      const headingTarget = holdJitter
+        ? cur.headingTarget
+        : Number.isFinite(headingIn)
+          ? headingIn
+          : cur.headingTarget;
       const speedTarget = Number.isFinite(speedIn) ? speedIn : cur.speedTarget;
 
       let lat = cur.lat;
@@ -198,11 +240,15 @@ export function useAnimatedFleetVehicles(
       let speed = cur.speed;
       let fixTick = cur.fixTick;
 
-      if (targetMoved) {
-        const jumpM = haversineMeters(cur.lat, cur.lng, targetLat, targetLng);
+      if (holdJitter) {
+        lat = prev.targetLat;
+        lng = prev.targetLng;
+        speed = 0;
+      } else if (targetMoved) {
+        const jumpM = haversineMeters(cur.lat, cur.lng, nextTargetLat, nextTargetLng);
         if (jumpM >= SNAP_METERS) {
-          lat = targetLat;
-          lng = targetLng;
+          lat = nextTargetLat;
+          lng = nextTargetLng;
           heading = Number.isFinite(headingTarget) ? headingTarget : heading;
           speed = Number.isFinite(speedTarget) ? speedTarget : speed;
         }
@@ -213,14 +259,15 @@ export function useAnimatedFleetVehicles(
         ...cur,
         ...v,
         id,
-        targetLat,
-        targetLng,
+        targetLat: nextTargetLat,
+        targetLng: nextTargetLng,
         lat,
         lng,
         heading,
         headingTarget: Number.isFinite(headingTarget) ? headingTarget : cur.headingTarget,
         speed,
         speedTarget: Number.isFinite(speedTarget) ? speedTarget : cur.speedTarget,
+        speed_kmh: speed,
         fixTick,
         lastTick: now,
       });
