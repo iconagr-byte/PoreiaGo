@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { MapContainer, TileLayer, Marker, Popup, ZoomControl, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
@@ -111,6 +111,42 @@ const busIcon = (vehicle) => {
   return icon;
 };
 
+function LiveVehiclePopup({ vehicle, onVehicleHistory }) {
+  const popupRef = useRef(null);
+
+  useEffect(() => {
+    const refresh = () => {
+      try {
+        popupRef.current?.update?.();
+      } catch {
+        /* ignore */
+      }
+    };
+    window.addEventListener('fleet-live-popup-resize', refresh);
+    return () => window.removeEventListener('fleet-live-popup-resize', refresh);
+  }, []);
+
+  return (
+    <Popup
+      ref={popupRef}
+      className="fleet-live-leaflet-popup"
+      maxWidth={320}
+      minWidth={260}
+      // null / omitted still lets Leaflet clamp — use a huge ceiling + CSS overflow:visible
+      maxHeight={10000}
+      autoPan
+      keepInView
+      autoPanPadding={[40, 48]}
+      autoPanPaddingTopLeft={[40, 64]}
+      autoPanPaddingBottomRight={[40, 40]}
+    >
+      <div className="fleet-apple-popup">
+        <FleetLiveVehiclePopupCard vehicle={vehicle} onOpenHistory={onVehicleHistory} />
+      </div>
+    </Popup>
+  );
+}
+
 function LeafletAnimatedMarkers({ vehicles, onVehicleHistory, onPopupOpenChange }) {
   return vehicles.map((v) => (
     <Marker
@@ -127,20 +163,7 @@ function LeafletAnimatedMarkers({ vehicles, onVehicleHistory, onPopupOpenChange 
         popupclose: () => onPopupOpenChange?.(null),
       }}
     >
-      <Popup
-        className="fleet-live-leaflet-popup"
-        maxWidth={340}
-        minWidth={260}
-        autoPan
-        keepInView
-        autoPanPadding={[48, 56]}
-        autoPanPaddingTopLeft={[48, 72]}
-        autoPanPaddingBottomRight={[48, 48]}
-      >
-        <div className="fleet-apple-popup">
-          <FleetLiveVehiclePopupCard vehicle={v} onOpenHistory={onVehicleHistory} />
-        </div>
-      </Popup>
+      <LiveVehiclePopup vehicle={v} onVehicleHistory={onVehicleHistory} />
     </Marker>
   ));
 }

@@ -624,7 +624,10 @@
 
 .fleet-live-popup-card {
   min-width: 248px;
-  max-width: 292px;
+  max-width: 300px;
+  width: max-content;
+  height: auto;
+  max-height: none;
   overflow: visible;
   font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', sans-serif;
   color: #1d1d1f;
@@ -632,22 +635,29 @@
 
 .fleet-live-leaflet-popup .leaflet-popup-content-wrapper {
   border-radius: 20px;
-  overflow: hidden;
+  overflow: visible !important;
+  height: auto !important;
+  max-height: none !important;
   border: 1px solid rgba(0, 0, 0, 0.06);
   box-shadow: 0 18px 48px rgba(15, 23, 42, 0.18);
 }
 
-.fleet-live-leaflet-popup .leaflet-popup-content {
-  margin: 12px 12px 11px;
-  max-height: none;
-  overflow: visible;
+.fleet-live-leaflet-popup .leaflet-popup-content,
+.fleet-live-leaflet-popup .leaflet-popup-content.leaflet-popup-scrolled {
+  margin: 10px 11px 10px !important;
+  width: auto !important;
+  height: auto !important;
+  max-height: none !important;
+  overflow: visible !important;
+  border: 0 !important; /* Leaflet adds top/bottom border when "scrolled" */
 }
 
 .fleet-live-mapbox-popup .mapboxgl-popup-content {
   border-radius: 20px;
-  padding: 12px 12px 11px;
-  max-height: none;
-  overflow: visible;
+  padding: 10px 11px !important;
+  height: auto !important;
+  max-height: none !important;
+  overflow: visible !important;
   border: 1px solid rgba(0, 0, 0, 0.06);
   box-shadow: 0 18px 48px rgba(15, 23, 42, 0.18);
 }
@@ -655,17 +665,17 @@
 .fleet-live-popup-card__hero {
   display: flex;
   align-items: flex-start;
-  gap: 10px;
+  gap: 9px;
 }
 
 .fleet-live-popup-card__photo {
-  width: 48px;
-  height: 48px;
-  border-radius: 14px;
+  width: 44px;
+  height: 44px;
+  border-radius: 13px;
   object-fit: cover;
   background: #0f172a;
   box-shadow: 0 6px 14px rgba(15, 23, 42, 0.14);
-  flex: 0 0 48px;
+  flex: 0 0 44px;
 }
 
 .fleet-live-popup-card__identity {
@@ -724,8 +734,45 @@
   color: #0f766e;
 }
 
+.fleet-live-popup-card__road {
+  margin-top: 8px;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  padding: 7px 10px;
+  border-radius: 12px;
+  border: 1px solid rgba(0, 113, 227, 0.14);
+  background: rgba(0, 113, 227, 0.06);
+}
+
+.fleet-live-popup-card__road-label {
+  flex: 0 0 auto;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #0071e3;
+}
+
+.fleet-live-popup-card__road-value {
+  min-width: 0;
+  flex: 1;
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: #1d1d1f;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fleet-live-popup-card__road-value.has-code {
+  font-variant-numeric: tabular-nums;
+}
+
 .fleet-live-popup-card__metrics {
-  margin-top: 10px;
+  margin-top: 8px;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 6px;
@@ -735,7 +782,7 @@
   border-radius: 14px;
   border: 1px solid rgba(60, 60, 67, 0.08);
   background: linear-gradient(180deg, #fbfbfd 0%, #f2f5fb 100%);
-  padding: 8px 10px 9px;
+  padding: 7px 9px 8px;
 }
 
 .fleet-live-popup-card__metric-label {
@@ -771,10 +818,10 @@
 }
 
 .fleet-live-popup-card__meta {
-  margin-top: 8px;
+  margin-top: 7px;
   display: flex;
   flex-wrap: wrap;
-  gap: 5px;
+  gap: 4px;
 }
 
 .fleet-live-popup-card__meta-item {
@@ -830,7 +877,7 @@
   display: grid;
   grid-template-columns: 1.2fr 1fr;
   gap: 6px;
-  margin-top: 10px;
+  margin-top: 8px;
 }
 
 .fleet-live-popup-card__actions > * {
@@ -877,11 +924,18 @@
   border: 1px solid rgba(0, 0, 0, 0.06);
   box-shadow: 0 12px 40px rgba(0, 0, 0, 0.14) !important;
   padding: 0 !important;
-  overflow: hidden;
+  overflow: visible !important;
+  height: auto !important;
+  max-height: none !important;
 }
 
-.leaflet-popup-content {
+.leaflet-popup-content,
+.leaflet-popup-content.leaflet-popup-scrolled {
   margin: 12px 14px !important;
+  max-height: none !important;
+  height: auto !important;
+  overflow: visible !important;
+  border: 0 !important;
 }
 
 .leaflet-tooltip.fleet-apple-tooltip {
