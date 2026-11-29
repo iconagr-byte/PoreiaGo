@@ -121,31 +121,52 @@ export function fleetPinTelemetryHudHtml(vehicle, { escapeAttr = (v) => String(v
 }
 
 /**
- * Structured telemetry chips for Ενεργά οχήματα / popups.
- * @returns {{ key: string, label: string, value: string, tone?: string }[]}
+ * Teltonika ignition is often stale/wrong while the bus is clearly moving.
+ * Prefer motion (≥ 8 km/h) over a contradictory engine_status=off.
+ * @returns {boolean | null}
  */
-export function fleetTelemetryIndicators(vehicle) {
-  if (!vehicle) return [];
-  const out = [];
-  const speed = formatSpeedKmh(vehicle);
-  out.push({ key: 'speed', label: 'Ταχύτητα', value: `${speed} km/h`, tone: 'speed' });
-
-  const heading = formatHeadingLabel(vehicle);
-  if (heading) {
-    out.push({ key: 'heading', label: 'Κατεύθυνση', value: heading, tone: 'heading' });
-  }
+export function resolveEngineRunning(vehicle) {
+  if (!vehicle) return null;
+  const speed = Number(vehicle.speed ?? vehicle.speed_kmh ?? vehicle.speedKmh);
+  if (Number.isFinite(speed) && speed >= 8) return true;
 
   const engine =
     vehicle.engine_on ?? vehicle.engineOn ?? vehicle.engine_status ?? vehicle.engineStatus;
-  if (engine != null && engine !== '') {
-    const on =
-      engine === true ||
-      ['on', 'idle', 'running', '1', 'true'].includes(String(engine).toLowerCase());
+  if (engine == null || engine === '') return null;
+  if (engine === true || engine === false) return engine;
+  const raw = String(engine).toLowerCase().trim();
+  if (['on', 'idle', 'running', '1', 'true'].includes(raw)) return true;
+  if (['off', 'stopped', '0', 'false'].includes(raw)) return false;
+  return null;
+}
+
+/**
+ * Structured telemetry chips for Ενεργά οχήματα / popups.
+ * @param {object} vehicle
+ * @param {{ includeMotion?: boolean }} [opts] includeMotion=false for popup metric boxes
+ * @returns {{ key: string, label: string, value: string, tone?: string }[]}
+ */
+export function fleetTelemetryIndicators(vehicle, { includeMotion = true } = {}) {
+  if (!vehicle) return [];
+  const out = [];
+
+  if (includeMotion) {
+    const speed = formatSpeedKmh(vehicle);
+    out.push({ key: 'speed', label: 'Ταχύτητα', value: `${speed} km/h`, tone: 'speed' });
+
+    const heading = formatHeadingLabel(vehicle);
+    if (heading) {
+      out.push({ key: 'heading', label: 'Κατεύθυνση', value: heading, tone: 'heading' });
+    }
+  }
+
+  const engineOn = resolveEngineRunning(vehicle);
+  if (engineOn != null) {
     out.push({
       key: 'engine',
       label: 'Κινητήρας',
-      value: on ? 'ON' : 'OFF',
-      tone: on ? 'engine-on' : 'engine-off',
+      value: engineOn ? 'ON' : 'OFF',
+      tone: engineOn ? 'engine-on' : 'engine-off',
     });
   }
 
