@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { MapContainer, TileLayer, Marker, Popup, ZoomControl, useMap } from 'react-leaflet';
+import { MapContainer, TileLayer, Marker, Popup, Circle, ZoomControl, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import '../../styles/fleet-live-map.css';
@@ -12,6 +12,7 @@ import {
   fleetPinTelemetryHudHtml,
   formatSpeedKmh,
   resolveFleetMarkerImage,
+  resolveGpsAccuracyM,
 } from '../../lib/admin/fleetVehicleDetails.js';
 import {
   formatFleetBusPillLabel,
@@ -148,24 +149,47 @@ function LiveVehiclePopup({ vehicle, onVehicleHistory }) {
 }
 
 function LeafletAnimatedMarkers({ vehicles, onVehicleHistory, onPopupOpenChange }) {
-  return vehicles.map((v) => (
-    <Marker
-      key={v.id}
-      position={[v.lat, v.lng]}
-      icon={busIcon(v)}
-      eventHandlers={{
-        dblclick: (e) => {
-          e.originalEvent?.preventDefault?.();
-          e.originalEvent?.stopPropagation?.();
-          onVehicleHistory?.(v);
-        },
-        popupopen: () => onPopupOpenChange?.(v.id),
-        popupclose: () => onPopupOpenChange?.(null),
-      }}
-    >
-      <LiveVehiclePopup vehicle={v} onVehicleHistory={onVehicleHistory} />
-    </Marker>
-  ));
+  return vehicles.flatMap((v) => {
+    const accuracy = resolveGpsAccuracyM(v);
+    const radiusM = accuracy ? Math.min(80, Math.max(3, accuracy.meters)) : null;
+    const layers = [];
+    if (radiusM != null) {
+      layers.push(
+        <Circle
+          key={`acc-${v.id}`}
+          center={[v.lat, v.lng]}
+          radius={radiusM}
+          pathOptions={{
+            color: '#0071e3',
+            weight: 1.2,
+            opacity: 0.55,
+            fillColor: '#0071e3',
+            fillOpacity: 0.1,
+            interactive: false,
+          }}
+        />,
+      );
+    }
+    layers.push(
+      <Marker
+        key={v.id}
+        position={[v.lat, v.lng]}
+        icon={busIcon(v)}
+        eventHandlers={{
+          dblclick: (e) => {
+            e.originalEvent?.preventDefault?.();
+            e.originalEvent?.stopPropagation?.();
+            onVehicleHistory?.(v);
+          },
+          popupopen: () => onPopupOpenChange?.(v.id),
+          popupclose: () => onPopupOpenChange?.(null),
+        }}
+      >
+        <LiveVehiclePopup vehicle={v} onVehicleHistory={onVehicleHistory} />
+      </Marker>,
+    );
+    return layers;
+  });
 }
 
 /** Fit on pin-set / «Κέντρο στόλου»; RAF-lock the tracked pin to map center. */

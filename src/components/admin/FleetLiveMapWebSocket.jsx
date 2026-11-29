@@ -316,7 +316,7 @@ export default function FleetLiveMapWebSocket() {
                             </div>
                             <div className="mt-1 flex flex-wrap gap-x-2 gap-y-0.5 text-[11px] text-[var(--fleet-secondary)]">
                               <span>
-                                {Number(v.lat).toFixed(4)}, {Number(v.lng).toFixed(4)}
+                                {Number(v.lat).toFixed(6)}, {Number(v.lng).toFixed(6)}
                               </span>
                               <span>{formatUpdatedAgo(v.timestamp) || '—'}</span>
                               {formatBoardingLabel(v) ? <span>{formatBoardingLabel(v)}</span> : null}
