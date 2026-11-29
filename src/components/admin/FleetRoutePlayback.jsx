@@ -33,12 +33,23 @@ function plateNorm(value) {
     .replace(/\s+/g, '');
 }
 
-function FitRoute({ positions }) {
+/**
+ * Fit the route once when data/session changes — never again while the user
+ * zooms/pans or while playback ticks (those re-renders used to force zoom-out).
+ */
+function FitRoute({ positions, fitKey }) {
   const map = useMap();
+  const fittedKeyRef = useRef(null);
   useEffect(() => {
-    if (!positions?.length) return;
-    map.fitBounds(positions, { padding: [40, 40] });
-  }, [positions, map]);
+    if (!positions?.length || !fitKey) return;
+    if (fittedKeyRef.current === fitKey) return;
+    fittedKeyRef.current = fitKey;
+    try {
+      map.fitBounds(positions, { padding: [40, 40], maxZoom: 15, animate: false });
+    } catch {
+      /* empty / invalid bounds */
+    }
+  }, [positions, fitKey, map]);
   return null;
 }
 
@@ -242,6 +253,23 @@ export default function FleetRoutePlayback() {
 
   const points = activeSession?.points || allPoints;
   const positions = useMemo(() => points.map((p) => [p.lat, p.lng]), [points]);
+  // Bounds for «Όλη η διαδρομή» must be stable — inline .map() every render
+  // was re-triggering fitBounds and yanking the user's zoom back out.
+  const fitPositions = useMemo(() => {
+    if (selectedSessionId === 'all' && allPoints.length) {
+      return allPoints.map((p) => [p.lat, p.lng]);
+    }
+    return positions;
+  }, [selectedSessionId, allPoints, positions]);
+  const fitKey = useMemo(() => {
+    if (!fitPositions.length) return '';
+    const first = allPoints[0]?.recorded_at || points[0]?.recorded_at || '';
+    const last =
+      allPoints[allPoints.length - 1]?.recorded_at ||
+      points[points.length - 1]?.recorded_at ||
+      '';
+    return `${selectedSessionId}|${fitPositions.length}|${first}|${last}`;
+  }, [selectedSessionId, fitPositions.length, allPoints, points]);
   const { index, position, setIndex } = useRoutePlayback(points, { playing, speed });
   const routeStats = useMemo(() => summarizeRoutePoints(points), [points]);
 
@@ -1150,13 +1178,7 @@ export default function FleetRoutePlayback() {
                   subdomains={LEAFLET_BASEMAP.subdomains}
                   maxZoom={LEAFLET_BASEMAP.maxZoom}
                 />
-                <FitRoute
-                  positions={
-                    selectedSessionId === 'all' && allPoints.length
-                      ? allPoints.map((p) => [p.lat, p.lng])
-                      : positions
-                  }
-                />
+                <FitRoute positions={fitPositions} fitKey={fitKey} />
                 {/* When «Όλη η διαδρομή», paint every GPS session so legs with gaps stay visible. */}
                 {selectedSessionId === 'all' && sessions.length > 1
                   ? sessions.map((session) =>
