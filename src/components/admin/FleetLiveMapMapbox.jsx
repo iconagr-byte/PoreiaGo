@@ -77,8 +77,9 @@ function HeatmapDots({ points = [], visible = true }) {
   });
 }
 
-function BusMarker({ vehicle, onVehicleHistory }) {
+function BusMarker({ vehicle, onVehicleHistory, onPopupOpenChange }) {
   const [open, setOpen] = useState(false);
+  const mapRef = useMap();
   const img = resolveSiteAssetUrl(resolveFleetMarkerImage(vehicle));
   const pillLabel = formatFleetBusPillLabel(vehicle);
   const excursion = formatFleetExcursionBadge(vehicle);
@@ -91,12 +92,30 @@ function BusMarker({ vehicle, onVehicleHistory }) {
     e?.stopPropagation?.();
     onVehicleHistory?.(vehicle);
   };
+  const openPopup = () => {
+    setOpen(true);
+    onPopupOpenChange?.(vehicle.id);
+    const map = mapRef?.getMap?.() || mapRef;
+    // Shift pin toward lower third so the tall card fits above without clipping.
+    if (map?.easeTo && Number.isFinite(Number(vehicle.lng)) && Number.isFinite(Number(vehicle.lat))) {
+      map.easeTo({
+        center: [Number(vehicle.lng), Number(vehicle.lat)],
+        duration: 280,
+        padding: { top: 320, bottom: 40, left: 40, right: 40 },
+        essential: true,
+      });
+    }
+  };
+  const closePopup = () => {
+    setOpen(false);
+    onPopupOpenChange?.(null);
+  };
   return (
-    <Marker longitude={vehicle.lng} latitude={vehicle.lat} anchor="center" onClick={() => setOpen(true)}>
+    <Marker longitude={vehicle.lng} latitude={vehicle.lat} anchor="center" onClick={openPopup}>
       <button
         type="button"
         className="relative cursor-pointer border-0 bg-transparent p-0"
-        onClick={() => setOpen(true)}
+        onClick={openPopup}
         onDoubleClick={openHistory}
       >
         <div className="fleet-apple-bus-pin">
@@ -156,10 +175,12 @@ function BusMarker({ vehicle, onVehicleHistory }) {
         <Popup
           longitude={vehicle.lng}
           latitude={vehicle.lat}
-          anchor="top"
-          offset={28}
-          onClose={() => setOpen(false)}
+          anchor="bottom"
+          offset={36}
+          maxWidth={340}
+          onClose={closePopup}
           closeOnClick={false}
+          className="fleet-live-mapbox-popup"
         >
           <div className="fleet-apple-popup text-sm">
             <FleetLiveVehiclePopupCard vehicle={vehicle} onOpenHistory={onVehicleHistory} />
@@ -170,13 +191,24 @@ function BusMarker({ vehicle, onVehicleHistory }) {
   );
 }
 
-function MapboxAnimatedMarkers({ vehicles, onVehicleHistory }) {
+function MapboxAnimatedMarkers({ vehicles, onVehicleHistory, onPopupOpenChange }) {
   return vehicles.map((v) => (
-    <BusMarker key={v.id} vehicle={v} onVehicleHistory={onVehicleHistory} />
+    <BusMarker
+      key={v.id}
+      vehicle={v}
+      onVehicleHistory={onVehicleHistory}
+      onPopupOpenChange={onPopupOpenChange}
+    />
   ));
 }
 
-function FitBounds({ displayVehicles, sourceVehicles, fitNonce = 0, followId = null }) {
+function FitBounds({
+  displayVehicles,
+  sourceVehicles,
+  fitNonce = 0,
+  followId = null,
+  followPaused = false,
+}) {
   const mapRef = useMap();
   const map = mapRef?.getMap?.() || mapRef;
   useLiveFleetFollowCamera({
@@ -185,6 +217,7 @@ function FitBounds({ displayVehicles, sourceVehicles, fitNonce = 0, followId = n
     sourceVehicles,
     followId,
     fitNonce,
+    paused: followPaused,
     adapter: MAPBOX_FOLLOW_ADAPTER,
   });
   return null;
@@ -224,6 +257,7 @@ export default function FleetLiveMapMapbox({
   }, []); // eslint-disable-line react-hooks/exhaustive-deps -- initial only
 
   const display = useAnimatedFleetVehicles(vehicles);
+  const [popupVehicleId, setPopupVehicleId] = useState(null);
   const sourceVehicles = useMemo(() => {
     const extra = sosAlerts.map((a, i) => ({ id: `sos-${a.id || i}`, lat: a.lat, lng: a.lng }));
     return [...vehicles, ...extra];
@@ -256,13 +290,18 @@ export default function FleetLiveMapMapbox({
         sourceVehicles={sourceVehicles}
         fitNonce={fitNonce}
         followId={followId}
+        followPaused={Boolean(popupVehicleId)}
       />
       {focusSosAlert ? <FleetMapFlyToMapbox alert={focusSosAlert} /> : null}
       <FleetGeofenceMapboxLayers layers={geofenceLayers} mapAlerts={mapAlerts} visible={showGeofence} />
       <FleetLiveTrailsMapbox trails={trails} visible={showTrails} />
       <FleetSosPinsMapbox alerts={sosAlerts} visible={showSosPins} onClearSos={onClearSos} />
       <HeatmapDots points={heatmap} visible={showHeat} />
-      <MapboxAnimatedMarkers vehicles={display} onVehicleHistory={onVehicleHistory} />
+      <MapboxAnimatedMarkers
+        vehicles={display}
+        onVehicleHistory={onVehicleHistory}
+        onPopupOpenChange={setPopupVehicleId}
+      />
     </Map>
   );
 }

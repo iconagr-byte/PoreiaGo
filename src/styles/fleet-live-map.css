@@ -625,6 +625,30 @@
 .fleet-live-popup-card {
   min-width: 260px;
   max-width: 320px;
+  max-height: min(52vh, 440px);
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-right: 2px;
+  scrollbar-width: thin;
+}
+
+.fleet-live-leaflet-popup .leaflet-popup-content-wrapper {
+  border-radius: 18px;
+  overflow: hidden;
+}
+
+.fleet-live-leaflet-popup .leaflet-popup-content {
+  margin: 12px 14px;
+  max-height: min(52vh, 440px);
+  overflow: auto;
+}
+
+.fleet-live-mapbox-popup .mapboxgl-popup-content {
+  border-radius: 18px;
+  padding: 12px 14px;
+  max-height: min(52vh, 460px);
+  overflow: auto;
 }
 
 .fleet-live-popup-card__hero {
