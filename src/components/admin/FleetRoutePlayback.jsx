@@ -35,6 +35,11 @@ import { useFleetTelemetryEgress } from '../../context/FleetTelemetryContext.jsx
 import { LEAFLET_BASEMAP } from '../../lib/maps/appleMapTheme.js';
 import { fetchFleetDrivers, fetchFleetVehicles } from '../../services/platformApi.js';
 import {
+  fetchAdminSiteAppearance,
+  resolveSiteAssetUrl,
+} from '../../services/siteAppearanceApi.js';
+import { resolveOfficeBrand } from '../../lib/branding/officeBrand.js';
+import {
   ActiveFleetPanel,
   RouteAnalyticsCharts,
 } from './FleetRoutePlaybackExtras.jsx';
@@ -356,6 +361,7 @@ export default function FleetRoutePlayback() {
   const [catalogDrivers, setCatalogDrivers] = useState([]);
   const [catalogVehicles, setCatalogVehicles] = useState([]);
   const [catalogLoading, setCatalogLoading] = useState(true);
+  const [officeBrand, setOfficeBrand] = useState({ name: '', logoUrl: '' });
   const scrubbing = useRef(false);
 
   const allPoints = route?.points || [];
@@ -404,6 +410,23 @@ export default function FleetRoutePlayback() {
       .finally(() => {
         if (!cancelled) setCatalogLoading(false);
       });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchAdminSiteAppearance()
+      .then((appearance) => {
+        if (cancelled) return;
+        const brand = resolveOfficeBrand(appearance || {});
+        setOfficeBrand({
+          name: brand.displayName || brand.name || '',
+          logoUrl: resolveSiteAssetUrl(brand.logoUrl || ''),
+        });
+      })
+      .catch(() => {});
     return () => {
       cancelled = true;
     };
@@ -852,7 +875,8 @@ export default function FleetRoutePlayback() {
         sessionLabel: activeSession
           ? `Διαδρομή ${activeSession.index}`
           : 'Όλη η διαδρομή',
-        officeName: 'PoreiaGo',
+        officeName: officeBrand.name || '',
+        officeLogoUrl: officeBrand.logoUrl || '',
       });
       const result = await exportExcursionReportHtml(report, { autoPrint: true });
       if (result?.mode === 'download') {
@@ -1367,6 +1391,8 @@ export default function FleetRoutePlayback() {
               sessionLabel={
                 activeSession ? `Διαδρομή ${activeSession.index}` : 'Όλη η διαδρομή'
               }
+              officeName={officeBrand.name || ''}
+              officeLogoUrl={officeBrand.logoUrl || ''}
               onError={(msg) => setError(msg)}
             />
 

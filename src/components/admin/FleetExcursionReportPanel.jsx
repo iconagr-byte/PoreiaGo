@@ -27,7 +27,8 @@ export default function FleetExcursionReportPanel({
   tripTitle = '',
   dateLabel = '',
   sessionLabel = '',
-  officeName = 'PoreiaGo',
+  officeName = '',
+  officeLogoUrl = '',
   onError,
 }) {
   const report = useMemo(
@@ -40,8 +41,19 @@ export default function FleetExcursionReportPanel({
         dateLabel,
         sessionLabel,
         officeName,
+        officeLogoUrl,
       }),
-    [points, plate, driverName, tripId, tripTitle, dateLabel, sessionLabel, officeName],
+    [
+      points,
+      plate,
+      driverName,
+      tripId,
+      tripTitle,
+      dateLabel,
+      sessionLabel,
+      officeName,
+      officeLogoUrl,
+    ],
   );
   const [stops, setStops] = useState(report.stops || []);
   const [exporting, setExporting] = useState(false);
@@ -91,9 +103,30 @@ export default function FleetExcursionReportPanel({
     <section className="overflow-hidden rounded-[28px] border border-sky-100/90 bg-gradient-to-br from-sky-50/90 via-white to-slate-50 shadow-sm">
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-sky-100/80 px-5 py-4">
         <div className="min-w-0">
-          <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-sky-700/80">
-            Έκθεση οδηγού
-          </p>
+          {(officeLogoUrl || officeName) && (
+            <div className="mb-3 flex items-center gap-3">
+              {officeLogoUrl ? (
+                <img
+                  src={officeLogoUrl}
+                  alt={officeName || 'Λογότυπο γραφείου'}
+                  className="h-11 w-auto max-w-[160px] rounded-xl border border-sky-100 bg-white object-contain p-1 shadow-sm"
+                />
+              ) : null}
+              <div className="min-w-0">
+                <p className="text-base font-bold tracking-tight text-slate-900">
+                  {officeName || 'Γραφείο'}
+                </p>
+                <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-sky-700/80">
+                  Έκθεση οδηγού
+                </p>
+              </div>
+            </div>
+          )}
+          {!officeLogoUrl && !officeName ? (
+            <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-sky-700/80">
+              Έκθεση οδηγού
+            </p>
+          ) : null}
           <h3 className="mt-1 text-lg font-bold tracking-tight text-slate-900">
             Πλήρης διαδρομή εκδρομής
           </h3>

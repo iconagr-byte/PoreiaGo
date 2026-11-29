@@ -359,7 +359,8 @@ export function buildExcursionReport(points = [], meta = {}) {
       driverName: meta.driverName || '',
       tripId: meta.tripId || null,
       tripTitle: meta.tripTitle || '',
-      officeName: meta.officeName || 'PoreiaGo',
+      officeName: meta.officeName || '',
+      officeLogoUrl: meta.officeLogoUrl || '',
       dateLabel: meta.dateLabel || formatDate(first?.recorded_at),
       sessionLabel: meta.sessionLabel || 'Όλη η διαδρομή',
     },
@@ -852,6 +853,27 @@ function metaInsightHtml(report) {
 }
 
 
+
+async function resolveLogoDataUrl(url) {
+  const src = String(url || '').trim();
+  if (!src) return '';
+  if (src.startsWith('data:image/')) return src;
+  try {
+    const res = await fetch(src, { credentials: 'include' });
+    if (!res.ok) return src;
+    const blob = await res.blob();
+    if (!blob || !String(blob.type || '').startsWith('image/')) return src;
+    return await new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || src));
+      reader.onerror = () => resolve(src);
+      reader.readAsDataURL(blob);
+    });
+  } catch {
+    return src;
+  }
+}
+
 export function buildExcursionReportHtml(report, { autoPrint = false } = {}) {
   if (!report || !report.pointCount) {
     throw new Error('Δεν υπάρχουν δεδομένα GPS για έκθεση.');
@@ -928,6 +950,45 @@ export function buildExcursionReportHtml(report, { autoPrint = false } = {}) {
       max-width: 880px;
       margin: 0 auto;
       padding: 30px 30px 44px;
+    }
+    .brand-bar {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 14px;
+      padding: 12px 14px;
+      border-radius: 20px;
+      background: linear-gradient(135deg, #ffffff, #f3f7ff);
+      border: 1px solid var(--line);
+      box-shadow: 0 10px 28px rgba(15, 23, 42, 0.05);
+    }
+    .brand-logo {
+      display: block;
+      height: 52px;
+      width: auto;
+      max-width: 180px;
+      object-fit: contain;
+      border-radius: 12px;
+      background: #fff;
+      padding: 4px 6px;
+      border: 1px solid rgba(15,23,42,0.06);
+    }
+    .brand-copy { min-width: 0; }
+    .brand-name {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      color: var(--ink);
+      line-height: 1.15;
+    }
+    .brand-tag {
+      margin: 3px 0 0;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--blue);
     }
     .hero {
       display: flex;
@@ -1346,9 +1407,24 @@ export function buildExcursionReportHtml(report, { autoPrint = false } = {}) {
 </head>
 <body>
   <div class="sheet">
+    ${
+      m.officeLogoUrl || m.officeName
+        ? `<div class="brand-bar">
+      ${
+        m.officeLogoUrl
+          ? `<img class="brand-logo" src="${escapeHtml(m.officeLogoUrl)}" alt="${escapeHtml(m.officeName || 'Λογότυπο γραφείου')}" />`
+          : ''
+      }
+      <div class="brand-copy">
+        <p class="brand-name">${escapeHtml(m.officeName || 'Γραφείο')}</p>
+        <p class="brand-tag">Έκθεση οδηγού · GPS εκδρομής</p>
+      </div>
+    </div>`
+        : ''
+    }
     <header class="hero">
       <div>
-        <p class="eyebrow">${escapeHtml(m.officeName || 'PoreiaGo')} · Έκθεση οδηγού</p>
+        <p class="eyebrow">${escapeHtml(m.officeName || 'Γραφείο')} · Έκθεση οδηγού</p>
         <h1>${escapeHtml(m.tripTitle || m.sessionLabel || 'Διαδρομή εκδρομής')}</h1>
         <p class="sub">
           ${escapeHtml(m.dateLabel || '')}
@@ -1444,7 +1520,7 @@ export function buildExcursionReportHtml(report, { autoPrint = false } = {}) {
 
     <footer class="foot">
       <span>Εμπιστευτικό — εσωτερική χρήση γραφείου / οδηγών. Τα δεδομένα προέρχονται από GPS στόλου.</span>
-      <span>${escapeHtml(m.officeName || 'PoreiaGo')}</span>
+      <span>${escapeHtml(m.officeName || 'Γραφείο')}</span>
     </footer>
   </div>
   ${printBoot}
@@ -1470,6 +1546,21 @@ export async function exportExcursionReportHtml(
     }
   } catch {
     enriched = report;
+  }
+
+  try {
+    const logoSrc = enriched?.meta?.officeLogoUrl;
+    if (logoSrc) {
+      const embedded = await resolveLogoDataUrl(logoSrc);
+      if (embedded) {
+        enriched = {
+          ...enriched,
+          meta: { ...(enriched.meta || {}), officeLogoUrl: embedded },
+        };
+      }
+    }
+  } catch {
+    /* keep remote logo URL */
   }
 
   const html = buildExcursionReportHtml(enriched, { autoPrint });
