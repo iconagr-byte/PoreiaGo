@@ -616,26 +616,43 @@ export default function FleetRoutePlayback() {
     if (vid && vid !== vehicleId) setVehicleId(vid);
     const activeDate = dateFilterRef.current;
     const activeCustom = customDateRef.current;
-    const { from, to } = resolveDateRange(activeDate, activeCustom);
+    let { from, to } = resolveDateRange(activeDate, activeCustom);
     const seq = ++loadSeqRef.current;
     setLoading(true);
     setError('');
     setPlaying(false);
     try {
       const HISTORY_LIMIT = 50000;
-      const data = preferVehicle
-        ? await fetchVehicleRoute(vid || 'by-plate', {
-            from,
-            to,
-            vehicleCode: code || undefined,
-            limit: HISTORY_LIMIT,
-          })
-        : await fetchTripRoute(tid, {
-            from,
-            to,
-            driverId: driverId.trim() || undefined,
-            limit: HISTORY_LIMIT,
-          });
+      const fetchOnce = async (rangeFrom, rangeTo) =>
+        preferVehicle
+          ? fetchVehicleRoute(vid || 'by-plate', {
+              from: rangeFrom,
+              to: rangeTo,
+              vehicleCode: code || undefined,
+              limit: HISTORY_LIMIT,
+            })
+          : fetchTripRoute(tid, {
+              from: rangeFrom,
+              to: rangeTo,
+              driverId: driverId.trim() || undefined,
+              limit: HISTORY_LIMIT,
+            });
+
+      let data = await fetchOnce(from, to);
+      // «Χθες» / μία ημέρα: if empty, widen the pad once (UTC vs Athens stamp skew).
+      const empty =
+        !data?.point_count && !(Array.isArray(data?.points) && data.points.length);
+      if (
+        empty &&
+        (activeDate === 'yesterday' ||
+          activeDate === 'custom' ||
+          /^\d{4}-\d{2}-\d{2}$/.test(activeDate))
+      ) {
+        const wide = resolvePlaybackDateRange(activeDate, activeCustom, { padHours: 18 });
+        from = wide.from;
+        to = wide.to;
+        data = await fetchOnce(from, to);
+      }
       if (seq !== loadSeqRef.current) return;
       const scope =
         activeDate === 'today'

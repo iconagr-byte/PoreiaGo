@@ -314,16 +314,13 @@ async def load_trails_matching_plate(
                         pts = await _load_key(str(key), limit=min(limit or _max_points(), 5000))
                         if not pts:
                             continue
-                        # Match by embedded plate, or accept if majority unlabeled
-                        # (legacy points before plate stamping) and tip is near plate trail.
+                        # Match by embedded plate. Unlabeled legacy rings (pre plate-stamp)
+                        # are kept too — time-window filter later drops out-of-range tips.
+                        # Skipping them when a plate trail already exists hid «Χθες».
                         labeled = [_point_plate_norm(p) for p in pts[-20:]]
                         labeled = [p for p in labeled if p]
                         if labeled and not any(p == plate_norm for p in labeled):
                             continue
-                        if not labeled and plate_norm:
-                            # Unlabeled orphan — keep only when we have no plate trail yet.
-                            if buckets:
-                                continue
                         buckets.append(pts)
                     if cursor == 0:
                         break
@@ -344,7 +341,7 @@ async def load_trails_matching_plate(
             labeled = [p for p in labeled if p]
             if labeled and not any(p == plate_norm for p in labeled):
                 continue
-            buckets.append(pts)
+            buckets.append(list(pts))
 
     if not buckets:
         return []

@@ -17,9 +17,11 @@ const from = new Date(range.from);
 const to = new Date(range.to);
 assert(Number.isFinite(from.getTime()) && Number.isFinite(to.getTime()), 'invalid dates');
 assert(to > from, 'to must be after from');
-// 3h pad → window wider than 24h
+// 8h pad → window wider than 24h (covers Athens/UTC skew for «Χθες»)
 assert(to - from > 24 * 3600_000, 'expected pad beyond 24h');
-assert(to - from < 36 * 3600_000, 'pad should stay under 36h');
+assert(to - from < 48 * 3600_000, 'pad should stay under 48h');
+const wide = resolvePlaybackDateRange('yesterday', '', { padHours: 18 });
+assert(new Date(wide.to) - new Date(wide.from) > 40 * 3600_000, 'custom padHours');
 
 const today = localDayRangeIso(new Date('2026-11-29T15:00:00+02:00'), { padHours: 0 });
 assert(today.from && today.to, 'today range');

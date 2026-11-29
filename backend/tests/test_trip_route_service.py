@@ -8,6 +8,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 from uuid import UUID
 
 from travel_platform.telemetry.trip_route_service import (
+    _as_utc_aware,
     _as_utc_naive,
     _downsample_span,
     _in_time_window,
@@ -98,6 +99,16 @@ class TripRoutePointTests(unittest.TestCase):
         naive = _as_utc_naive(aware)
         self.assertIsNone(naive.tzinfo)
         self.assertEqual(naive.hour, 22)
+
+    def test_as_utc_aware_keeps_timestamptz_bounds(self):
+        aware = datetime(2026, 11, 27, 19, 0, tzinfo=timezone.utc)
+        out = _as_utc_aware(aware)
+        self.assertEqual(out.tzinfo, timezone.utc)
+        self.assertEqual(out.hour, 19)
+        naive = datetime(2026, 11, 28, 10, 0)
+        stamped = _as_utc_aware(naive)
+        self.assertEqual(stamped.tzinfo, timezone.utc)
+        self.assertEqual(stamped.hour, 10)
 
     def test_in_time_window_accepts_yesterday_iso(self):
         yesterday = datetime.now(timezone.utc) - timedelta(days=1)
@@ -238,10 +249,13 @@ class FetchVehicleRouteTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(payload["point_count"], 1)
         self.assertAlmostEqual(payload["points"][0]["lat"], 38.2)
-        # Bounds sent to SQL must be timezone-naive UTC.
+        # Bounds sent to SQL must be timezone-aware UTC (TIMESTAMPTZ column).
         count_params = session.execute.await_args_list[1].args[1]
-        self.assertIsNone(count_params["from_time"].tzinfo)
-        self.assertEqual(count_params["from_time"], datetime(2026, 11, 27, 22, 0))
+        self.assertEqual(count_params["from_time"].tzinfo, timezone.utc)
+        self.assertEqual(
+            count_params["from_time"],
+            datetime(2026, 11, 27, 22, 0, tzinfo=timezone.utc),
+        )
         self.assertEqual(count_params["imei"], "861076085468260")
 
 

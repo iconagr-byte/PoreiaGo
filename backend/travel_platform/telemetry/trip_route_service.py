@@ -106,7 +106,7 @@ def _is_uuid(value: str | None) -> bool:
 
 
 def _as_utc_naive(value: datetime | None) -> datetime | None:
-    """Normalize query bounds for TIMESTAMP WITHOUT TIME ZONE columns."""
+    """Legacy helper — prefer ``_as_utc_aware`` for TIMESTAMPTZ columns."""
     if value is None:
         return None
     if not isinstance(value, datetime):
@@ -114,6 +114,22 @@ def _as_utc_naive(value: datetime | None) -> datetime | None:
     if value.tzinfo is None:
         return value
     return value.astimezone(timezone.utc).replace(tzinfo=None)
+
+
+def _as_utc_aware(value: datetime | None) -> datetime | None:
+    """Normalize query bounds for TIMESTAMPTZ (trip_coordinates.recorded_at).
+
+    Naive values are treated as UTC. Aware values are converted to UTC.
+    Passing naive Athens-local times as if they were UTC caused «Χθες» misses
+    when the DB session TZ differed from the API host.
+    """
+    if value is None:
+        return None
+    if not isinstance(value, datetime):
+        return value
+    if value.tzinfo is None:
+        return value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc)
 
 
 def _parse_point_ts(value: str | datetime | None) -> datetime | None:
@@ -192,8 +208,8 @@ async def fetch_trip_route(
     params: dict[str, Any] = {
         "tenant_id": str(tenant_id),
         "trip_id": trip_id,
-        "from_time": _as_utc_naive(from_time),
-        "to_time": _as_utc_naive(to_time),
+        "from_time": _as_utc_aware(from_time),
+        "to_time": _as_utc_aware(to_time),
         "driver_uuid": driver_uuid,
         "driver_key": driver_key,
         "limit": cap,
@@ -511,8 +527,8 @@ async def fetch_vehicle_route(
     # Teltonika IMEI survives ephemeral vehicle UUIDs — critical for prior days.
     imei = _resolve_plate_imei(tenant_id, code_norm or code_display or vid)
 
-    from_bound = _as_utc_naive(from_time)
-    to_bound = _as_utc_naive(to_time)
+    from_bound = _as_utc_aware(from_time)
+    to_bound = _as_utc_aware(to_time)
     params: dict[str, Any] = {
         "tenant_id": str(tenant_id),
         "vehicle_uuid": vehicle_uuid,
