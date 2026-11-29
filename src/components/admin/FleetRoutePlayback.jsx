@@ -853,7 +853,14 @@ export default function FleetRoutePlayback() {
           : 'Όλη η διαδρομή',
         officeName: 'PoreiaGo',
       });
-      exportExcursionReportHtml(report, { autoPrint: true });
+      const result = exportExcursionReportHtml(report, { autoPrint: true });
+      if (result?.mode === 'download') {
+        setError(
+          'Η έκθεση κατέβηκε ως HTML (μπλοκαρίστηκε το popup). Άνοιξέ την και επίλεξε Εκτύπωση / Save as PDF.',
+        );
+      } else {
+        setError('');
+      }
     } catch (err) {
       setError(err.message || 'Αποτυχία έκθεσης');
     }

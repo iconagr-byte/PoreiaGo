@@ -428,10 +428,30 @@ function chartBlock(title, pathD, color) {
   </div>`;
 }
 
+function safeFilePart(value, fallback = 'route') {
+  const raw = String(value || '')
+    .trim()
+    .replace(/[^\w.\-Α-Ωα-ωΆ-Ώά-ώ]+/gu, '-')
+    .replace(/-+/g, '-')
+    .replace(/^-|-$/g, '');
+  return raw.slice(0, 48) || fallback;
+}
+
+function triggerHtmlDownload(href, fileName) {
+  const a = document.createElement('a');
+  a.href = href;
+  a.download = fileName;
+  a.rel = 'noopener';
+  a.style.display = 'none';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
+
 /**
- * Open a branded printable HTML report for the office → driver handoff.
+ * Build the printable HTML document (no side effects) — useful for tests / download.
  */
-export function exportExcursionReportHtml(report, { autoPrint = true } = {}) {
+export function buildExcursionReportHtml(report, { autoPrint = false } = {}) {
   if (!report || !report.pointCount) {
     throw new Error('Δεν υπάρχουν δεδομένα GPS για έκθεση.');
   }
@@ -460,7 +480,17 @@ export function exportExcursionReportHtml(report, { autoPrint = true } = {}) {
     )
     .join('');
 
-  const html = `<!DOCTYPE html>
+  const printBoot = autoPrint
+    ? `<script>
+  window.addEventListener('load', function () {
+    setTimeout(function () {
+      try { window.focus(); window.print(); } catch (e) {}
+    }, 350);
+  });
+</script>`
+    : '';
+
+  return `<!DOCTYPE html>
 <html lang="el">
 <head>
   <meta charset="utf-8" />
@@ -792,24 +822,71 @@ export function exportExcursionReportHtml(report, { autoPrint = true } = {}) {
       <span>${escapeHtml(m.officeName || 'PoreiaGo')}</span>
     </footer>
   </div>
+  ${printBoot}
 </body>
 </html>`;
+}
 
-  const win = window.open('', '_blank', 'noopener,noreferrer');
-  if (!win) {
-    throw new Error('Ο browser μπλόκαρε το popup — επιτρέψτε αναδυόμενα παράθυρα.');
-  }
-  win.document.write(html);
-  win.document.close();
-  win.focus();
-  if (autoPrint) {
-    setTimeout(() => {
+/**
+ * Open a branded printable HTML report for the office → driver handoff.
+ * Uses a Blob URL (not document.write + noopener — that returns null in Chrome).
+ * Falls back to downloading the HTML if the popup is blocked.
+ */
+export function exportExcursionReportHtml(
+  report,
+  { autoPrint = true, downloadOnly = false } = {},
+) {
+  const html = buildExcursionReportHtml(report, { autoPrint });
+  const m = report.meta || {};
+  const fileName = `ekthesi-odigou-${safeFilePart(m.plate || m.tripTitle)}-${safeFilePart(
+    m.dateLabel || 'mera',
+    'mera',
+  )}.html`;
+
+  const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+  const href = URL.createObjectURL(blob);
+
+  const revokeLater = () => {
+    window.setTimeout(() => {
       try {
-        win.print();
+        URL.revokeObjectURL(href);
       } catch {
         /* ignore */
       }
-    }, 450);
+    }, 120_000);
+  };
+
+  if (downloadOnly) {
+    triggerHtmlDownload(href, fileName);
+    revokeLater();
+    return { mode: 'download', href, fileName };
   }
-  return win;
+
+  // Do NOT pass noopener in the features string — Chrome then returns null
+  // even when the tab opens, and we cannot fall back cleanly.
+  let win = null;
+  try {
+    win = window.open(href, '_blank');
+  } catch {
+    win = null;
+  }
+
+  if (!win) {
+    triggerHtmlDownload(href, fileName);
+    revokeLater();
+    return { mode: 'download', href, fileName };
+  }
+
+  try {
+    win.opener = null;
+  } catch {
+    /* ignore */
+  }
+  try {
+    win.focus();
+  } catch {
+    /* ignore */
+  }
+  revokeLater();
+  return { mode: 'window', href, fileName, win };
 }
