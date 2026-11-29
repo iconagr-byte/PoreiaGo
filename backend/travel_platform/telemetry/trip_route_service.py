@@ -15,8 +15,23 @@ logger = logging.getLogger(__name__)
 MAX_ROUTE_POINTS = 50_000
 
 
+def _point_sort_key(point: dict[str, Any]) -> tuple[float, str]:
+    """Sort by real timestamp (not ISO string) so Redis/PostGIS merges stay chronological."""
+    raw = point.get("recorded_at")
+    ts = _parse_point_ts(raw)
+    if ts is not None:
+        try:
+            return (ts.timestamp(), str(raw or ""))
+        except Exception:
+            pass
+    return (0.0, str(raw or ""))
+
+
 def _downsample_span(points: list[dict[str, Any]], cap: int) -> list[dict[str, Any]]:
     """Keep first + last + evenly spaced middles so the full day span stays visible.
+
+    Prefers even *time* spacing when timestamps parse — dense parked GPS no longer
+    starves the morning/afternoon driving legs in the sample.
 
     Tail truncation (`points[-cap:]`) only shows the latest highway stretch and
     hides the morning route — that is what made history look "lost".
@@ -30,7 +45,36 @@ def _downsample_span(points: list[dict[str, Any]], cap: int) -> list[dict[str, A
         return [points[-1]]
     if cap == 2:
         return [points[0], points[-1]]
-    selected: set[int] = {0, n - 1}
+
+    times: list[float | None] = []
+    for p in points:
+        ts = _parse_point_ts(p.get("recorded_at"))
+        times.append(ts.timestamp() if ts is not None else None)
+    usable = [t for t in times if t is not None]
+    if len(usable) >= max(4, cap // 4):
+        t0, t1 = min(usable), max(usable)
+        span = t1 - t0
+        if span > 1:
+            selected: set[int] = {0, n - 1}
+            # Walk targets across the time window and pick nearest unused index.
+            used_idx: set[int] = {0, n - 1}
+            for i in range(1, cap - 1):
+                target = t0 + (span * i / (cap - 1))
+                best_i = None
+                best_d = None
+                for idx, t in enumerate(times):
+                    if t is None or idx in used_idx:
+                        continue
+                    d = abs(t - target)
+                    if best_d is None or d < best_d:
+                        best_d = d
+                        best_i = idx
+                if best_i is not None:
+                    selected.add(best_i)
+                    used_idx.add(best_i)
+            return [points[i] for i in sorted(selected)]
+
+    selected = {0, n - 1}
     for i in range(1, cap - 1):
         idx = int(round(i * (n - 1) / (cap - 1)))
         selected.add(min(n - 1, max(0, idx)))
@@ -267,7 +311,7 @@ async def fetch_trip_route(
                     },
                 )
                 existing_keys.add(key)
-            points.sort(key=lambda p: p.get("recorded_at") or "")
+            points.sort(key=_point_sort_key)
             points = _downsample_span(points, cap)
     except Exception as exc:
         logger.debug("live buffer merge skipped: %s", exc)
@@ -334,12 +378,12 @@ async def fetch_trip_route(
                         },
                     )
                     existing_keys.add(key)
-            points.sort(key=lambda p: p.get("recorded_at") or "")
+            points.sort(key=_point_sort_key)
             points = _downsample_span(points, cap)
     except Exception as exc:
         logger.debug("live trail merge skipped: %s", exc)
 
-    points.sort(key=lambda p: p.get("recorded_at") or "")
+    points.sort(key=_point_sort_key)
     points = _downsample_span(points, cap)
     truncated = bool(total_matched and total_matched > len(points))
     payload: dict[str, Any] = {
@@ -692,54 +736,58 @@ async def fetch_vehicle_route(
     except Exception:
         logger.debug("vehicle buffer merge skipped", exc_info=True)
 
-    # Merge live Redis trail for the active vehicle session(s).
+    # Merge live Redis trails — plate-stable key + orphaned UUID keys after rotation.
     try:
-        from travel_platform.telemetry.live_fleet_trail_redis import load_trail
+        from travel_platform.telemetry.live_fleet_trail_redis import load_trails_matching_plate
 
         trail_ids = list(
             dict.fromkeys([*(live_vids or []), *(hist_vids or []), *([vid] if vid else [])]),
         )
+        trail = await load_trails_matching_plate(
+            str(tenant_id),
+            code_norm or code_display or code,
+            known_vehicle_ids=trail_ids,
+            limit=cap,
+        )
         existing = {
             (p.get("recorded_at"), round(p["lat"], 6), round(p["lng"], 6)) for p in points
         }
-        for trail_vid in trail_ids:
-            trail = await load_trail(str(tenant_id), trail_vid, limit=cap)
-            for idx, p in enumerate(trail or []):
-                recorded_at = str(p.get("t") or "")
-                try:
-                    lat, lng = float(p["lat"]), float(p["lng"])
-                except (KeyError, TypeError, ValueError):
-                    continue
-                key = (recorded_at, round(lat, 6), round(lng, 6))
-                if key in existing:
-                    continue
-                if not _in_time_window(recorded_at, from_time, to_time):
-                    continue
-                points.append(
-                    {
-                        "id": -(idx + 1),
-                        "trip_id": p.get("trip_id"),
-                        "driver_id": p.get("driver_id"),
-                        "vehicle_id": trail_vid,
-                        "lat": lat,
-                        "lng": lng,
-                        "speed_kmh": float(p.get("s") or 0),
-                        "heading_deg": float(p["h"]) if p.get("h") is not None else None,
-                        "altitude_m": None,
-                        "satellites": None,
-                        "recorded_at": recorded_at or None,
-                        "source": "live_trail",
-                        "imei": imei,
-                        "bus_plate": code,
-                    },
-                )
-                existing.add(key)
-        points.sort(key=lambda p: p.get("recorded_at") or "")
+        for idx, p in enumerate(trail or []):
+            recorded_at = str(p.get("t") or "")
+            try:
+                lat, lng = float(p["lat"]), float(p["lng"])
+            except (KeyError, TypeError, ValueError):
+                continue
+            key = (recorded_at, round(lat, 6), round(lng, 6))
+            if key in existing:
+                continue
+            if not _in_time_window(recorded_at, from_time, to_time):
+                continue
+            points.append(
+                {
+                    "id": -(idx + 1),
+                    "trip_id": p.get("trip_id"),
+                    "driver_id": p.get("driver_id"),
+                    "vehicle_id": vid or (trail_ids[0] if trail_ids else None),
+                    "lat": lat,
+                    "lng": lng,
+                    "speed_kmh": float(p.get("s") or 0),
+                    "heading_deg": float(p["h"]) if p.get("h") is not None else None,
+                    "altitude_m": None,
+                    "satellites": None,
+                    "recorded_at": recorded_at or None,
+                    "source": "live_trail",
+                    "imei": imei,
+                    "bus_plate": code,
+                },
+            )
+            existing.add(key)
+        points.sort(key=_point_sort_key)
         points = _downsample_span(points, cap)
     except Exception:
         logger.debug("vehicle live trail merge skipped", exc_info=True)
 
-    points.sort(key=lambda p: p.get("recorded_at") or "")
+    points.sort(key=_point_sort_key)
     points = _downsample_span(points, cap)
 
     if not started:

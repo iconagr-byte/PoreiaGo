@@ -271,7 +271,7 @@ export default function FleetLiveMapMapbox({
   const trailSource = trailVehicles ?? vehicles;
   const trails = useFleetVehicleTrails(trailSource, {
     enabled: showTrails,
-    maxPoints: 20000,
+    maxPoints: 100000,
     minMoveM: 3,
   });
 

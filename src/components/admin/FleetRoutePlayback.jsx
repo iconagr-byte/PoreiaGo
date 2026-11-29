@@ -484,7 +484,7 @@ export default function FleetRoutePlayback() {
     setError('');
     setPlaying(false);
     try {
-      const HISTORY_LIMIT = 20000;
+      const HISTORY_LIMIT = 50000;
       const data = preferVehicle
         ? await fetchVehicleRoute(vid || 'by-plate', {
             from,
@@ -560,7 +560,7 @@ export default function FleetRoutePlayback() {
         from,
         to,
         vehicleCode: vehicle.plate || undefined,
-        limit: 20000,
+        limit: 50000,
       })
         .then((data) => {
           if (seq !== loadSeqRef.current) return;
@@ -1150,8 +1150,44 @@ export default function FleetRoutePlayback() {
                   subdomains={LEAFLET_BASEMAP.subdomains}
                   maxZoom={LEAFLET_BASEMAP.maxZoom}
                 />
-                <FitRoute positions={positions} />
-                {points.length > 1 ? <SpeedColoredTrail points={points} /> : null}
+                <FitRoute
+                  positions={
+                    selectedSessionId === 'all' && allPoints.length
+                      ? allPoints.map((p) => [p.lat, p.lng])
+                      : positions
+                  }
+                />
+                {/* When «Όλη η διαδρομή», paint every GPS session so legs with gaps stay visible. */}
+                {selectedSessionId === 'all' && sessions.length > 1
+                  ? sessions.map((session) =>
+                      session.points?.length > 1 ? (
+                        <SpeedColoredTrail key={session.id} points={session.points} />
+                      ) : null,
+                    )
+                  : null}
+                {selectedSessionId === 'all' && sessions.length <= 1 && points.length > 1 ? (
+                  <SpeedColoredTrail points={points} />
+                ) : null}
+                {selectedSessionId !== 'all' && points.length > 1 ? (
+                  <SpeedColoredTrail points={points} />
+                ) : null}
+                {/* Ghost other sessions while one is selected — full day context. */}
+                {selectedSessionId !== 'all'
+                  ? sessions
+                      .filter((s) => s.id !== selectedSessionId && s.points?.length > 1)
+                      .map((session) => (
+                        <Polyline
+                          key={`ghost-${session.id}`}
+                          positions={session.points.map((p) => [p.lat, p.lng])}
+                          pathOptions={{
+                            color: '#94a3b8',
+                            weight: 3,
+                            opacity: 0.35,
+                            lineCap: 'round',
+                          }}
+                        />
+                      ))
+                  : null}
                 {points[0] ? (
                   <CircleMarker
                     center={[points[0].lat, points[0].lng]}

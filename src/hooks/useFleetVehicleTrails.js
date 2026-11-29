@@ -24,7 +24,7 @@ function vehicleKey(v) {
  * @returns {{ id: string, points: Array<{lat:number,lng:number,s?:number}>, color?: string }[]}
  */
 export function useFleetVehicleTrails(vehicles, opts = {}) {
-  const maxPoints = opts.maxPoints ?? 20000;
+  const maxPoints = opts.maxPoints ?? 100000;
   const minMoveM = opts.minMoveM ?? 3;
   /** Do not extend the trail while GPS reports parked-noise speeds (avoids loops). */
   const movingMinKmh = opts.movingMinKmh ?? 8;

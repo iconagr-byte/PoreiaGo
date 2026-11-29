@@ -234,7 +234,8 @@ export async function loadVehicleTripHistory(vehicle) {
   }
 
   const driverId = vehicle?.driver_id ?? vehicle?.driverId ?? undefined;
-  const { from, to } = localDayRangeIso();
+  // 3h pad matches Route History playback — covers Athens TZ vs UTC-naive stamps.
+  const { from, to } = localDayRangeIso(new Date(), { padHours: 3 });
   const trip = hasTrip ? getTripById(tripId) : null;
   const plannedStops = trip?.stops || [];
 
@@ -245,9 +246,9 @@ export async function loadVehicleTripHistory(vehicle) {
           from,
           to,
           vehicleCode: vehicleCode || undefined,
-          limit: 20000,
+          limit: 50000,
         })
-      : fetchTripRoute(tripId, { from, to, driverId, limit: 20000 });
+      : fetchTripRoute(tripId, { from, to, driverId, limit: 50000 });
 
   const [routeRes, pvaRes, boardingRes] = await Promise.allSettled([
     routePromise,
