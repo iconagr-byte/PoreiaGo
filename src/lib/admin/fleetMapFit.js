@@ -5,14 +5,15 @@
 
 export function resolveFleetFitMaxZoom(count) {
   const n = Math.max(0, Number(count) || 0);
-  if (n <= 1) return 16.5;
-  if (n === 2) return 15;
-  if (n <= 4) return 14;
+  // Single pin → near street / building level so the stigma is readable.
+  if (n <= 1) return 18;
+  if (n === 2) return 16;
+  if (n <= 4) return 14.5;
   if (n <= 8) return 13;
   return 12;
 }
 
 export function resolveFleetFitPadding(count) {
   const n = Math.max(0, Number(count) || 0);
-  return n <= 1 ? 56 : 80;
+  return n <= 1 ? 40 : 80;
 }

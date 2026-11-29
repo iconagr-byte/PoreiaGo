@@ -89,6 +89,37 @@ export function formatSpeedKmh(vehicle) {
   return Math.max(0, Math.round(n));
 }
 
+/**
+ * Horizontal GPS accuracy in meters for the live stigma.
+ * Prefer device `accuracy_m`; otherwise estimate from satellite count.
+ * @returns {{ meters: number, estimated: boolean } | null}
+ */
+export function resolveGpsAccuracyM(vehicle) {
+  if (!vehicle) return null;
+  const raw = Number(vehicle.accuracy_m ?? vehicle.accuracyM);
+  if (Number.isFinite(raw) && raw > 0) {
+    return { meters: Math.max(1, raw), estimated: false };
+  }
+  const sats = Number(vehicle.satellites);
+  if (!Number.isFinite(sats) || sats <= 0) return null;
+  // Rough CEP-style estimate for Teltonika / phone GNSS.
+  let meters = 25;
+  if (sats >= 20) meters = 3;
+  else if (sats >= 14) meters = 5;
+  else if (sats >= 10) meters = 8;
+  else if (sats >= 7) meters = 12;
+  else if (sats >= 4) meters = 20;
+  return { meters, estimated: true };
+}
+
+/** High-precision lat/lng for office readout (~0.1 m at 6 decimals). */
+export function formatPreciseCoords(vehicle) {
+  const lat = Number(vehicle?.lat);
+  const lng = Number(vehicle?.lng);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+  return `${lat.toFixed(6)}, ${lng.toFixed(6)}`;
+}
+
 /** Short label for pin HUD / side panel — e.g. "NE · 45°". */
 export function formatHeadingLabel(vehicle) {
   const deg = resolveVehicleHeadingDeg(vehicle);
@@ -180,9 +211,16 @@ export function fleetTelemetryIndicators(vehicle, { includeMotion = true } = {})
     out.push({ key: 'sats', label: 'Δορυφόροι', value: String(Math.round(sats)), tone: 'sats' });
   }
 
-  const acc = Number(vehicle.accuracy_m ?? vehicle.accuracyM);
-  if (Number.isFinite(acc) && acc > 0) {
-    out.push({ key: 'accuracy', label: 'Ακρίβεια', value: `±${Math.round(acc)} m`, tone: 'acc' });
+  const acc = resolveGpsAccuracyM(vehicle);
+  if (acc) {
+    out.push({
+      key: 'accuracy',
+      label: 'Ακρίβεια',
+      value: acc.estimated
+        ? `~±${Math.round(acc.meters)} m`
+        : `±${Math.round(acc.meters)} m`,
+      tone: 'acc',
+    });
   }
 
   const idle = Number(vehicle.idle_seconds_trip ?? vehicle.idleSecondsTrip);

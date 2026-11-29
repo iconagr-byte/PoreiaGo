@@ -5,9 +5,11 @@ import {
   formatBoardingLabel,
   formatHeadingLabel,
   formatPassengerNames,
+  formatPreciseCoords,
   formatSpeedKmh,
   formatUpdatedAgo,
   resolveFleetMarkerImage,
+  resolveGpsAccuracyM,
 } from '../../lib/admin/fleetVehicleDetails.js';
 import { resolveVehicleTripTitle } from '../../lib/admin/fleetBusPillLabel.js';
 import {
@@ -66,6 +68,8 @@ export default function FleetLiveVehiclePopupCard({ vehicle, onOpenHistory }) {
   const driver = String(vehicle?.driver_name || '').trim();
   const lat = Number(vehicle?.lat);
   const lng = Number(vehicle?.lng);
+  const precise = formatPreciseCoords(vehicle);
+  const accuracy = resolveGpsAccuracyM(vehicle);
 
   const [road, setRoad] = useState(null);
   const [roadLoading, setRoadLoading] = useState(false);
@@ -150,6 +154,20 @@ export default function FleetLiveVehiclePopupCard({ vehicle, onOpenHistory }) {
           {road?.label || (roadLoading ? 'Εύρεση οδού…' : '—')}
         </span>
       </div>
+
+      {precise ? (
+        <div className="fleet-live-popup-card__coords" title="Στίγμα υψηλής ακρίβειας">
+          <span className="fleet-live-popup-card__coords-label">Στίγμα</span>
+          <span className="fleet-live-popup-card__coords-value">{precise}</span>
+          {accuracy ? (
+            <span className="fleet-live-popup-card__coords-acc">
+              {accuracy.estimated
+                ? `~±${Math.round(accuracy.meters)} m`
+                : `±${Math.round(accuracy.meters)} m`}
+            </span>
+          ) : null}
+        </div>
+      ) : null}
 
       <div className="fleet-live-popup-card__metrics">
         <div className="fleet-live-popup-card__metric">
