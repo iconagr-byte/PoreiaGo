@@ -72,13 +72,18 @@ async def admin_patch_settings(
 async def admin_purge_gps_retention(
     tenant_id: Annotated[UUID, Depends(get_tenant_id)],
     db: Annotated[AsyncSession, Depends(get_tenant_db)],
+    older_than_days: int = Query(
+        ...,
+        ge=1,
+        le=3650,
+        description="Admin-only: delete GPS points older than this many days.",
+    ),
 ):
-    """Manual purge of GPS points older than tenant retention policy."""
-    settings = get_telemetry_settings(str(tenant_id))
+    """Manual admin delete of GPS history. Automatic purge is disabled."""
     deleted = await purge_tenant_gps(
         db,
         tenant_id=str(tenant_id),
-        retention_days=settings.gps_retention_days,
+        retention_days=older_than_days,
     )
     await db.commit()
     try:
@@ -90,7 +95,7 @@ async def admin_purge_gps_retention(
     return GpsRetentionPurgeResponse(
         tenant_id=tenant_id,
         deleted=deleted,
-        retention_days=settings.gps_retention_days,
+        retention_days=older_than_days,
     )
 
 
@@ -264,7 +269,7 @@ async def admin_trip_route_playback(
     from_time: datetime | None = Query(default=None, alias="from"),
     to_time: datetime | None = Query(default=None, alias="to"),
     driver_id: str | None = Query(default=None),
-    limit: int = Query(5000, ge=1, le=10000),
+    limit: int = Query(10000, ge=1, le=50000),
 ):
     """Ιστορική διαδρομή δρομολογίου από live GPS οδηγού (buffer + PostGIS)."""
     payload = await fetch_trip_route(
@@ -287,7 +292,7 @@ async def admin_vehicle_route_playback(
     from_time: datetime | None = Query(default=None, alias="from"),
     to_time: datetime | None = Query(default=None, alias="to"),
     vehicle_code: str | None = Query(default=None),
-    limit: int = Query(5000, ge=1, le=10000),
+    limit: int = Query(10000, ge=1, le=50000),
 ):
     """Πλήρες ιστορικό κίνησης οχήματος (Teltonika / οδηγός) — χωρίς απαίτηση trip_id."""
     from travel_platform.telemetry.trip_route_service import fetch_vehicle_route
@@ -296,7 +301,7 @@ async def admin_vehicle_route_playback(
         session,
         tenant_id=tenant_id,
         vehicle_id=vehicle_id,
-        vehicle_code=(vehicle_code or "").strip().upper() or None,
+        vehicle_code=(vehicle_code or "").strip() or None,
         from_time=from_time,
         to_time=to_time,
         limit=limit,

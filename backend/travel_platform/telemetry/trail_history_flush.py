@@ -33,6 +33,7 @@ async def persist_vehicle_trail_to_history(
     *,
     trip_id: int | None = None,
     driver_id: str | None = None,
+    vehicle_code: str | None = None,
 ) -> int:
     """Drain the live trail ring and enqueue every point for PostGIS history."""
     tid = str(tenant_id or "").strip()
@@ -44,6 +45,7 @@ async def persist_vehicle_trail_to_history(
     if not points:
         return 0
 
+    plate = str(vehicle_code or "").strip() or None
     queued = 0
     for p in points:
         try:
@@ -56,6 +58,9 @@ async def persist_vehicle_trail_to_history(
             point_trip_id = int(point_trip) if point_trip is not None else trip_id
         except (TypeError, ValueError):
             point_trip_id = trip_id
+        point_plate = (
+            str(p.get("bus_plate") or p.get("vehicle_code") or plate or "").strip() or None
+        )
         push_coordinate(
             BufferedCoordinate(
                 tenant_id=tid,
@@ -72,6 +77,9 @@ async def persist_vehicle_trail_to_history(
                     "vehicle_id": vid,
                     "driver_id": p.get("driver_id") or driver_id,
                     "trip_id": point_trip_id,
+                    "bus_plate": point_plate,
+                    "vehicle_code": point_plate,
+                    "plate": point_plate,
                 },
             ),
         )
@@ -100,6 +108,7 @@ async def persist_trails_for_vehicles(
     *,
     trip_id: int | None = None,
     driver_id: str | None = None,
+    vehicle_code: str | None = None,
 ) -> int:
     total = 0
     for vid in vehicle_ids or []:
@@ -109,6 +118,7 @@ async def persist_trails_for_vehicles(
                 vid,
                 trip_id=trip_id,
                 driver_id=driver_id,
+                vehicle_code=vehicle_code,
             )
         except Exception:
             logger.exception("persist trail failed vehicle=%s", vid)

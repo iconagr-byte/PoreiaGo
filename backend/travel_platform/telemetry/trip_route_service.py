@@ -12,7 +12,20 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 logger = logging.getLogger(__name__)
 
-MAX_ROUTE_POINTS = 10_000
+MAX_ROUTE_POINTS = 50_000
+
+# Fold Greek lookalike letters in SQL so plate history matches Latin/Greek forms.
+_PLATE_SQL_FOLD = """
+translate(
+  upper(regexp_replace(coalesce({expr}, ''), '[^0-9A-Za-zΑΒΕΖΗΙΚΜΝΟΡΤΥΧαβεζηικμνορτυχ]', '', 'g')),
+  'ΑΒΕΖΗΙΚΜΝΟΡΤΥΧαβεζηικμνορτυχ',
+  'ABEZHIKMNOPTYXABEZHIKMNOPTYX'
+)
+"""
+
+
+def _plate_sql_norm(expr: str) -> str:
+    return _PLATE_SQL_FOLD.format(expr=expr)
 
 
 def _is_uuid(value: str | None) -> bool:
@@ -257,12 +270,25 @@ async def fetch_vehicle_route(
     vehicle_code: str | None = None,
     from_time: datetime | None = None,
     to_time: datetime | None = None,
-    limit: int = 5000,
+    limit: int = 10000,
 ) -> dict[str, Any]:
     """Full GPS history for a vehicle (Teltonika / driver) without requiring trip_id."""
     cap = min(max(1, limit), MAX_ROUTE_POINTS)
     vid = str(vehicle_id or "").strip() or None
-    code = str(vehicle_code or "").strip().upper() or None
+    if vid and vid.lower() in {"by-plate", "none", "null"}:
+        vid = None
+    try:
+        from travel_platform.telemetry.tracker_priority import (
+            normalize_vehicle_plate,
+            plate_display,
+        )
+
+        code_display = plate_display(vehicle_code) or None
+        code_norm = normalize_vehicle_plate(vehicle_code) or None
+    except Exception:
+        code_display = str(vehicle_code or "").strip().upper() or None
+        code_norm = code_display
+    code = code_norm or code_display
     if not vid and not code:
         return {
             "trip_id": None,
@@ -277,63 +303,126 @@ async def fetch_vehicle_route(
             "error": "vehicle_required",
         }
 
+    # Resolve live UUID(s) for this plate so history survives ephemeral vehicle ids.
+    live_vids: list[str] = []
+    started = None
+    try:
+        from travel_platform.telemetry.processor import get_live_fleet
+
+        live = get_live_fleet()
+        if code:
+            found = live.find_vehicle_id(tenant_id, code)
+            if found:
+                live_vids.append(str(found))
+                meta = await live.vehicle_meta_async(tenant_id, found) or {}
+                started = meta.get("tracking_started_at") or started
+        if vid and _is_uuid(vid):
+            meta = await live.vehicle_meta_async(tenant_id, vid) or {}
+            started = meta.get("tracking_started_at") or started
+            if str(vid) not in live_vids:
+                live_vids.append(str(vid))
+    except Exception:
+        if vid and _is_uuid(vid):
+            live_vids.append(str(vid))
+
     vehicle_uuid = vid if _is_uuid(vid) else None
+    if not vehicle_uuid and live_vids:
+        for candidate in live_vids:
+            if _is_uuid(candidate):
+                vehicle_uuid = candidate
+                break
     params: dict[str, Any] = {
         "tenant_id": str(tenant_id),
         "vehicle_uuid": vehicle_uuid,
         "vehicle_id": vid,
-        "vehicle_code": code,
+        "vehicle_code": code_display,
+        "vehicle_code_norm": code_norm,
         "from_time": from_time,
         "to_time": to_time,
         "limit": cap,
     }
-    sql = """
-        SELECT
-            id,
-            trip_id,
-            driver_id,
-            vehicle_id,
-            recorded_at,
-            speed_kmh,
-            heading_deg,
-            ST_Y(geom::geometry) AS lat,
-            ST_X(geom::geometry) AS lng,
-            raw_payload
-        FROM trip_coordinates
-        WHERE tenant_id = CAST(:tenant_id AS uuid)
-          AND (:from_time IS NULL OR recorded_at >= :from_time)
-          AND (:to_time IS NULL OR recorded_at <= :to_time)
-          AND (
-            (:vehicle_uuid IS NOT NULL AND vehicle_id = CAST(:vehicle_uuid AS uuid))
-            OR (:vehicle_id IS NOT NULL AND raw_payload->>'vehicle_id' = :vehicle_id)
-            OR (
-              :vehicle_code IS NOT NULL AND (
-                UPPER(COALESCE(raw_payload->>'bus_plate', '')) = :vehicle_code
-                OR UPPER(COALESCE(raw_payload->>'vehicle_code', '')) = :vehicle_code
+    # Extra live UUID matches (ephemeral ids change after restart).
+    live_clauses: list[str] = []
+    for idx, live_vid in enumerate(live_vids or []):
+        if not _is_uuid(live_vid):
+            continue
+        key = f"live_vid_{idx}"
+        params[key] = live_vid
+        live_clauses.append(f"vehicle_id = CAST(:{key} AS uuid)")
+    live_sql = (" OR ".join(live_clauses)) if live_clauses else "FALSE"
+    plate_bus = _plate_sql_norm("raw_payload->>'bus_plate'")
+    plate_code = _plate_sql_norm("raw_payload->>'vehicle_code'")
+    plate_plate = _plate_sql_norm("raw_payload->>'plate'")
+    match_sql = f"""
+              (
+                (:vehicle_uuid IS NOT NULL AND vehicle_id = CAST(:vehicle_uuid AS uuid))
+                OR ({live_sql})
+                OR (:vehicle_id IS NOT NULL AND raw_payload->>'vehicle_id' = :vehicle_id)
+                OR (
+                  :vehicle_code_norm IS NOT NULL AND (
+                    {plate_bus} = :vehicle_code_norm
+                    OR {plate_code} = :vehicle_code_norm
+                    OR {plate_plate} = :vehicle_code_norm
+                    OR UPPER(COALESCE(raw_payload->>'bus_plate', '')) = :vehicle_code
+                    OR UPPER(COALESCE(raw_payload->>'vehicle_code', '')) = :vehicle_code
+                    OR UPPER(COALESCE(raw_payload->>'plate', '')) = :vehicle_code
+                  )
+                )
               )
-            )
-          )
+    """
+    sql = f"""
+        SELECT * FROM (
+            SELECT
+                id,
+                trip_id,
+                driver_id,
+                vehicle_id,
+                recorded_at,
+                speed_kmh,
+                heading_deg,
+                ST_Y(geom::geometry) AS lat,
+                ST_X(geom::geometry) AS lng,
+                raw_payload
+            FROM trip_coordinates
+            WHERE tenant_id = CAST(:tenant_id AS uuid)
+              AND (:from_time IS NULL OR recorded_at >= :from_time)
+              AND (:to_time IS NULL OR recorded_at <= :to_time)
+              AND {match_sql}
+            ORDER BY recorded_at DESC
+            LIMIT :limit
+        ) hist
         ORDER BY recorded_at ASC
-        LIMIT :limit
     """
     points: list[dict[str, Any]] = []
     db_error = None
+    total_matched = 0
     try:
+        count_sql = f"""
+            SELECT COUNT(*)::int AS n
+            FROM trip_coordinates
+            WHERE tenant_id = CAST(:tenant_id AS uuid)
+              AND (:from_time IS NULL OR recorded_at >= :from_time)
+              AND (:to_time IS NULL OR recorded_at <= :to_time)
+              AND {match_sql}
+        """
+        count_result = await session.execute(text(count_sql), params)
+        total_matched = int(count_result.scalar() or 0)
         result = await session.execute(text(sql), params)
         points = [_row_to_point(row) for row in result.mappings().all()]
     except Exception as exc:
         logger.warning("vehicle route query failed: %s", exc)
         db_error = "database_unavailable"
 
-    # Merge live Redis trail for the active vehicle session.
+    # Merge live Redis trail for the active vehicle session(s).
     try:
-        if vid:
-            from travel_platform.telemetry.live_fleet_trail_redis import load_trail
+        from travel_platform.telemetry.live_fleet_trail_redis import load_trail
 
-            trail = await load_trail(str(tenant_id), vid, limit=cap)
-            existing = {
-                (p.get("recorded_at"), round(p["lat"], 6), round(p["lng"], 6)) for p in points
-            }
+        trail_ids = list(dict.fromkeys([*(live_vids or []), *( [vid] if vid else [])]))
+        existing = {
+            (p.get("recorded_at"), round(p["lat"], 6), round(p["lng"], 6)) for p in points
+        }
+        for trail_vid in trail_ids:
+            trail = await load_trail(str(tenant_id), trail_vid, limit=cap)
             for idx, p in enumerate(trail or []):
                 recorded_at = str(p.get("t") or "")
                 try:
@@ -343,12 +432,21 @@ async def fetch_vehicle_route(
                 key = (recorded_at, round(lat, 6), round(lng, 6))
                 if key in existing:
                     continue
+                if from_time or to_time:
+                    try:
+                        ts = datetime.fromisoformat(recorded_at.replace("Z", "+00:00"))
+                        if from_time is not None and ts < from_time:
+                            continue
+                        if to_time is not None and ts > to_time:
+                            continue
+                    except Exception:
+                        pass
                 points.append(
                     {
                         "id": -(idx + 1),
                         "trip_id": p.get("trip_id"),
                         "driver_id": p.get("driver_id"),
-                        "vehicle_id": vid,
+                        "vehicle_id": trail_vid,
                         "lat": lat,
                         "lng": lng,
                         "speed_kmh": float(p.get("s") or 0),
@@ -362,29 +460,24 @@ async def fetch_vehicle_route(
                     },
                 )
                 existing.add(key)
-            points.sort(key=lambda p: p.get("recorded_at") or "")
-            if len(points) > cap:
-                points = points[-cap:]
+        points.sort(key=lambda p: p.get("recorded_at") or "")
+        if len(points) > cap:
+            points = points[-cap:]
     except Exception:
         logger.debug("vehicle live trail merge skipped", exc_info=True)
 
-    started = points[0]["recorded_at"] if points else None
-    try:
-        from travel_platform.telemetry.processor import get_live_fleet
+    if not started:
+        started = points[0]["recorded_at"] if points else None
 
-        live = get_live_fleet()
-        if vid:
-            meta = await live.vehicle_meta_async(tenant_id, vid) or {}
-            started = meta.get("tracking_started_at") or started
-    except Exception:
-        pass
-
+    truncated = bool(total_matched and total_matched > len(points))
     payload: dict[str, Any] = {
         "trip_id": points[-1].get("trip_id") if points else None,
-        "vehicle_id": vid,
+        "vehicle_id": vid or (live_vids[0] if live_vids else None),
         "vehicle_code": code,
         "tenant_id": str(tenant_id),
         "point_count": len(points),
+        "total_matched": max(total_matched, len(points)),
+        "truncated": truncated,
         "from_time": points[0]["recorded_at"] if points else None,
         "to_time": points[-1]["recorded_at"] if points else None,
         "tracking_started_at": started,

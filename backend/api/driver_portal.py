@@ -1083,11 +1083,27 @@ async def driver_shift_end(session_payload: dict = Depends(require_driver_sessio
                 except (TypeError, ValueError):
                     return None
 
+            plate = (
+                str(
+                    session_payload.get("bus_plate")
+                    or session_payload.get("vehicle_code")
+                    or session_payload.get("plate")
+                    or ""
+                ).strip()
+                or None
+            )
+            if not plate and removed:
+                try:
+                    meta = await get_live_fleet().vehicle_meta_async(tenant_id, removed[0]) or {}
+                    plate = str(meta.get("bus_plate") or meta.get("vehicle_code") or "").strip() or None
+                except Exception:
+                    plate = None
             trail_points = await persist_trails_for_vehicles(
                 tenant_id,
                 removed,
                 trip_id=_safe_int(trip_id),
                 driver_id=driver_id,
+                vehicle_code=plate,
             )
         except Exception:
             trail_points = 0

@@ -187,6 +187,7 @@ export const DEFAULT_TELEMETRY_SETTINGS = {
   eta_refresh_seconds: 1,
   eta_ws_push_seconds: 1,
   driver_stale_seconds: 90,
+  gps_retention_days: 0,
   google_maps_configured: false,
   fleet_digest_enabled: true,
   fleet_digest_email_enabled: true,
@@ -235,6 +236,26 @@ export async function updateTelemetrySettings(patch, authHeaders = adminAuthHead
     localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(merged));
     return merged;
   }
+}
+
+/** Admin-only: delete GPS points older than N days. Auto-purge is disabled. */
+export async function purgeGpsRetention(
+  { olderThanDays } = {},
+  authHeaders = adminAuthHeaders(),
+) {
+  const days = Number(olderThanDays);
+  if (!Number.isFinite(days) || days < 1) {
+    throw new Error('Δώστε ημέρες (≥ 1) για διαγραφή παλιού ιστορικού');
+  }
+  const res = await fetch(
+    `${API_BASE}/api/admin/telemetry/gps-retention/purge?older_than_days=${encodeURIComponent(days)}`,
+    { method: 'POST', headers: authHeaders },
+  );
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data.detail || data.message || 'Αποτυχία διαγραφής GPS ιστορικού');
+  }
+  return data;
 }
 
 export async function sendFleetDigest({ days = 1 } = {}, authHeaders = adminAuthHeaders()) {
@@ -299,7 +320,7 @@ export async function compareTripRoutes(tripA, tripB, { limit = 5000 } = {}, aut
 
 export async function fetchTripRoute(
   tripId,
-  { from, to, driverId, limit = 5000 } = {},
+  { from, to, driverId, limit = 10000 } = {},
   authHeaders = adminAuthHeaders(),
 ) {
   const params = new URLSearchParams();
@@ -322,7 +343,7 @@ export async function fetchTripRoute(
 /** Full vehicle GPS history (Teltonika / driver) — works without trip_id. */
 export async function fetchVehicleRoute(
   vehicleId,
-  { from, to, vehicleCode, limit = 5000 } = {},
+  { from, to, vehicleCode, limit = 10000 } = {},
   authHeaders = adminAuthHeaders(),
 ) {
   const params = new URLSearchParams();

@@ -151,6 +151,11 @@ async def process_telemetry_payload(payload: dict) -> NormalizedTelemetry:
     try:
         from travel_platform.telemetry.coordinate_buffer import BufferedCoordinate, push_coordinate
 
+        plate = (
+            str(raw.get("bus_plate") or raw.get("vehicle_code") or update.vehicle_code or "")
+            .strip()
+            or None
+        )
         push_coordinate(
             BufferedCoordinate(
                 tenant_id=str(update.tenant_id),
@@ -167,6 +172,9 @@ async def process_telemetry_payload(payload: dict) -> NormalizedTelemetry:
                 raw={
                     **{k: v for k, v in raw.items() if k not in {"accel_x", "accel_y", "accel_z"}},
                     "vehicle_id": str(vehicle_id),
+                    "bus_plate": plate,
+                    "vehicle_code": plate,
+                    "plate": plate,
                     "tracking_started_at": meta.get("tracking_started_at"),
                 },
             ),
@@ -187,6 +195,10 @@ async def process_telemetry_payload(payload: dict) -> NormalizedTelemetry:
             recorded_at=update.recorded_at,
             trip_id=update.trip_id,
             driver_id=str(raw.get("driver_id")) if raw.get("driver_id") else None,
+            vehicle_code=str(
+                raw.get("bus_plate") or raw.get("vehicle_code") or update.vehicle_code or ""
+            ).strip()
+            or None,
         )
     except Exception:
         logger.exception("live trail append failed vehicle=%s", vehicle_id)

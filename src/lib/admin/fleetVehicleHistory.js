@@ -238,14 +238,16 @@ export async function loadVehicleTripHistory(vehicle) {
   const trip = hasTrip ? getTripById(tripId) : null;
   const plannedStops = trip?.stops || [];
 
-  const routePromise = hasTrip
-    ? fetchTripRoute(tripId, { from, to, driverId, limit: 5000 })
-    : fetchVehicleRoute(vehicleId || 'by-plate', {
-        from,
-        to,
-        vehicleCode: vehicleCode || undefined,
-        limit: 5000,
-      });
+  // Prefer plate/vehicle history so a live trip_id does not hide other sessions.
+  const routePromise =
+    vehicleCode || vehicleId
+      ? fetchVehicleRoute(vehicleId || 'by-plate', {
+          from,
+          to,
+          vehicleCode: vehicleCode || undefined,
+          limit: 10000,
+        })
+      : fetchTripRoute(tripId, { from, to, driverId, limit: 10000 });
 
   const [routeRes, pvaRes, boardingRes] = await Promise.allSettled([
     routePromise,
