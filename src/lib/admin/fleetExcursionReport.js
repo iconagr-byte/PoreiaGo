@@ -477,7 +477,43 @@ function chartBlock(title, values, { color, unit, emptyHint } = {}) {
   </div>`;
 }
 
-/** Real OSM tiles + speed-colored route overlay for the printable report. */
+/**
+ * Free basemap tiles (no API key).
+ * Esri World Street Map — public ArcGIS Online tiles, z/y/x order.
+ * OpenStreetMap as secondary srcset-style fallback via onerror swap.
+ */
+function freeMapTileUrl(zoom, tx, ty, { fallback = false } = {}) {
+  if (fallback) {
+    return `https://tile.openstreetmap.org/${zoom}/${tx}/${ty}.png`;
+  }
+  return `https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/${zoom}/${ty}/${tx}`;
+}
+
+/** Painted paper-map backdrop so the panel stays beautiful even if tiles fail. */
+function mapPaperBackdrop(width, height) {
+  return `<svg class="map-paper" viewBox="0 0 ${width} ${height}" width="100%" height="${height}" aria-hidden="true">
+    <defs>
+      <linearGradient id="map-land" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#e8f1e4"/>
+        <stop offset="45%" stop-color="#dceaf5"/>
+        <stop offset="100%" stop-color="#f3efe6"/>
+      </linearGradient>
+      <pattern id="map-grid" width="48" height="48" patternUnits="userSpaceOnUse">
+        <path d="M 48 0 L 0 0 0 48" fill="none" stroke="#94a3b8" stroke-width="0.6" opacity="0.28"/>
+      </pattern>
+      <radialGradient id="map-glow" cx="50%" cy="40%" r="65%">
+        <stop offset="0%" stop-color="#ffffff" stop-opacity="0.55"/>
+        <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+      </radialGradient>
+    </defs>
+    <rect width="${width}" height="${height}" fill="url(#map-land)"/>
+    <rect width="${width}" height="${height}" fill="url(#map-grid)"/>
+    <ellipse cx="${(width * 0.55).toFixed(0)}" cy="${(height * 0.42).toFixed(0)}" rx="${(width * 0.42).toFixed(0)}" ry="${(height * 0.38).toFixed(0)}" fill="url(#map-glow)"/>
+    <path d="M0 ${(height * 0.72).toFixed(0)} C ${width * 0.2} ${height * 0.62}, ${width * 0.45} ${height * 0.8}, ${width * 0.7} ${height * 0.68} S ${width} ${height * 0.78}, ${width} ${height * 0.74} L ${width} ${height} L 0 ${height} Z" fill="#b7d4ea" opacity="0.35"/>
+  </svg>`;
+}
+
+/** Free tiles (no API key) + speed-colored route overlay for the printable report. */
 function routeMapPanel(series, stops, width = 760, height = 340) {
   const pts = (series || []).filter(
     (p) => Number.isFinite(p.lat) && Number.isFinite(p.lng),
@@ -491,9 +527,9 @@ function routeMapPanel(series, stops, width = 760, height = 340) {
   let maxLat = Math.max(...lats);
   let minLng = Math.min(...lngs);
   let maxLng = Math.max(...lngs);
-  const padFrac = 0.08;
-  const latPad = Math.max((maxLat - minLat) * padFrac, 0.004);
-  const lngPad = Math.max((maxLng - minLng) * padFrac, 0.004);
+  const padFrac = 0.1;
+  const latPad = Math.max((maxLat - minLat) * padFrac, 0.005);
+  const lngPad = Math.max((maxLng - minLng) * padFrac, 0.005);
   minLat -= latPad;
   maxLat += latPad;
   minLng -= lngPad;
@@ -518,8 +554,10 @@ function routeMapPanel(series, stops, width = 760, height = 340) {
       const top = ((ty - y0) * 256 * height) / tileH;
       const w = (256 * width) / tileW;
       const h = (256 * height) / tileH;
+      const primary = freeMapTileUrl(zoom, tx, ty);
+      const fallback = freeMapTileUrl(zoom, tx, ty, { fallback: true });
       tiles.push(
-        `<img class="map-tile" alt="" decoding="async" src="https://basemaps.cartocdn.com/rastertiles/voyager/${zoom}/${tx}/${ty}@2x.png" style="left:${left.toFixed(1)}px;top:${top.toFixed(1)}px;width:${w.toFixed(1)}px;height:${h.toFixed(1)}px"/>`,
+        `<img class="map-tile" alt="" decoding="async" referrerpolicy="no-referrer" src="${primary}" data-fallback="${fallback}" onerror="if(this.dataset.fallback){this.src=this.dataset.fallback;this.dataset.fallback='';}else{this.style.opacity=0}" style="left:${left.toFixed(1)}px;top:${top.toFixed(1)}px;width:${w.toFixed(1)}px;height:${h.toFixed(1)}px"/>`,
       );
     }
   }
@@ -530,17 +568,15 @@ function routeMapPanel(series, stops, width = 760, height = 340) {
     return [x, y];
   };
 
-  // Speed-colored segments
   const segs = [];
   for (let i = 1; i < pts.length; i += 1) {
     const [x1p, y1p] = project(pts[i - 1].lat, pts[i - 1].lng);
     const [x2p, y2p] = project(pts[i].lat, pts[i].lng);
     const color = speedStroke(pts[i - 1].speed);
     segs.push(
-      `<line x1="${x1p.toFixed(1)}" y1="${y1p.toFixed(1)}" x2="${x2p.toFixed(1)}" y2="${y2p.toFixed(1)}" stroke="${color}" stroke-width="4.2" stroke-linecap="round" opacity="0.92"/>`,
+      `<line x1="${x1p.toFixed(1)}" y1="${y1p.toFixed(1)}" x2="${x2p.toFixed(1)}" y2="${y2p.toFixed(1)}" stroke="${color}" stroke-width="4.6" stroke-linecap="round" opacity="0.95"/>`,
     );
   }
-  // Soft glow under the whole path
   const path = pts
     .map((p, i) => {
       const [x, y] = project(p.lat, p.lng);
@@ -550,36 +586,48 @@ function routeMapPanel(series, stops, width = 760, height = 340) {
 
   const [sx, sy] = project(pts[0].lat, pts[0].lng);
   const [ex, ey] = project(pts[pts.length - 1].lat, pts[pts.length - 1].lng);
+  const labelStartX = Math.min(width - 72, Math.max(8, sx + 12));
+  const labelEndX = Math.min(width - 56, Math.max(8, ex + 12));
   const stopDots = (stops || [])
     .map((s) => {
       const [x, y] = project(s.lat, s.lng);
       return `<g>
-        <circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="9" fill="#0f172a" opacity="0.18"/>
-        <circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="6" fill="#fff" stroke="#0f172a" stroke-width="2"/>
-        <text x="${x.toFixed(1)}" y="${(y + 3.2).toFixed(1)}" text-anchor="middle" font-size="8.5" font-weight="800" fill="#0f172a" font-family="system-ui,sans-serif">${s.index}</text>
+        <circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="10" fill="#0f172a" opacity="0.16"/>
+        <circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="6.5" fill="#fff" stroke="#0f172a" stroke-width="2"/>
+        <text x="${x.toFixed(1)}" y="${(y + 3.4).toFixed(1)}" text-anchor="middle" font-size="9" font-weight="800" fill="#0f172a" font-family="system-ui,sans-serif">${s.index}</text>
       </g>`;
     })
     .join('');
 
   return `<div class="map-stage" style="width:100%;height:${height}px">
+    ${mapPaperBackdrop(width, height)}
     <div class="map-tiles">${tiles.join('')}</div>
     <div class="map-veil"></div>
     <svg class="map-overlay" viewBox="0 0 ${width} ${height}" width="100%" height="${height}" role="img" aria-label="Χάρτης διαδρομής">
       <defs>
         <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
-          <feGaussianBlur stdDeviation="3.2" result="blur"/>
+          <feGaussianBlur stdDeviation="3.4" result="blur"/>
           <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
         </filter>
+        <filter id="label-shadow" x="-20%" y="-20%" width="140%" height="140%">
+          <feDropShadow dx="0" dy="1" stdDeviation="1.2" flood-color="#0f172a" flood-opacity="0.18"/>
+        </filter>
       </defs>
-      <path d="${path}" fill="none" stroke="#ffffff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" opacity="0.85"/>
+      <path d="${path}" fill="none" stroke="#ffffff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" opacity="0.92"/>
       <g filter="url(#glow)">${segs.join('')}</g>
-      <circle cx="${sx.toFixed(1)}" cy="${sy.toFixed(1)}" r="9" fill="#16a34a" stroke="#fff" stroke-width="2.8"/>
-      <text x="${(sx + 12).toFixed(1)}" y="${(sy + 4).toFixed(1)}" font-size="10" font-weight="800" fill="#14532d" font-family="system-ui,sans-serif">Αφετηρία</text>
-      <circle cx="${ex.toFixed(1)}" cy="${ey.toFixed(1)}" r="9" fill="#dc2626" stroke="#fff" stroke-width="2.8"/>
-      <text x="${(ex + 12).toFixed(1)}" y="${(ey + 4).toFixed(1)}" font-size="10" font-weight="800" fill="#7f1d1d" font-family="system-ui,sans-serif">Τέλος</text>
+      <circle cx="${sx.toFixed(1)}" cy="${sy.toFixed(1)}" r="9.5" fill="#16a34a" stroke="#fff" stroke-width="3"/>
+      <g filter="url(#label-shadow)">
+        <rect x="${labelStartX.toFixed(1)}" y="${(sy - 11).toFixed(1)}" rx="7" ry="7" width="58" height="18" fill="rgba(255,255,255,0.92)"/>
+        <text x="${(labelStartX + 29).toFixed(1)}" y="${(sy + 2).toFixed(1)}" text-anchor="middle" font-size="10" font-weight="800" fill="#14532d" font-family="system-ui,sans-serif">Αφετηρία</text>
+      </g>
+      <circle cx="${ex.toFixed(1)}" cy="${ey.toFixed(1)}" r="9.5" fill="#dc2626" stroke="#fff" stroke-width="3"/>
+      <g filter="url(#label-shadow)">
+        <rect x="${labelEndX.toFixed(1)}" y="${(ey - 11).toFixed(1)}" rx="7" ry="7" width="46" height="18" fill="rgba(255,255,255,0.92)"/>
+        <text x="${(labelEndX + 23).toFixed(1)}" y="${(ey + 2).toFixed(1)}" text-anchor="middle" font-size="10" font-weight="800" fill="#7f1d1d" font-family="system-ui,sans-serif">Τέλος</text>
+      </g>
       ${stopDots}
     </svg>
-    <div class="map-badge">Χάρτης · διαδρομή GPS με χρώμα ταχύτητας</div>
+    <div class="map-badge">Χάρτης δρόμων · χωρίς API key · χρώμα ταχύτητας</div>
   </div>`;
 }
 
@@ -765,20 +813,24 @@ export function buildExcursionReportHtml(report, { autoPrint = false } = {}) {
       margin-bottom: 10px;
       box-shadow: 0 18px 40px rgba(15, 23, 42, 0.08);
     }
-    .map-stage { position: relative; overflow: hidden; background: #d7e4f3; }
-    .map-tiles { position: absolute; inset: 0; }
-    .map-tile { position: absolute; display: block; image-rendering: auto; }
+    .map-stage { position: relative; overflow: hidden; background: #dceaf5; }
+    .map-paper { position: absolute; inset: 0; display: block; z-index: 0; }
+    .map-tiles { position: absolute; inset: 0; z-index: 1; }
+    .map-tile { position: absolute; display: block; image-rendering: auto; opacity: 0.92; }
     .map-veil {
-      position: absolute; inset: 0; pointer-events: none;
-      background: linear-gradient(180deg, rgba(255,255,255,0.08), rgba(15,23,42,0.08));
+      position: absolute; inset: 0; pointer-events: none; z-index: 2;
+      background:
+        radial-gradient(120% 80% at 50% 0%, rgba(255,255,255,0.18), transparent 55%),
+        linear-gradient(180deg, rgba(255,255,255,0.05), rgba(15,23,42,0.1));
     }
-    .map-overlay { position: relative; display: block; }
+    .map-overlay { position: relative; display: block; z-index: 3; }
     .map-badge {
-      position: absolute; left: 12px; bottom: 12px;
+      position: absolute; left: 12px; bottom: 12px; z-index: 4;
       font-size: 10px; font-weight: 700; letter-spacing: 0.04em;
-      color: #334155; background: rgba(255,255,255,0.86);
+      color: #334155; background: rgba(255,255,255,0.9);
       border: 1px solid rgba(15,23,42,0.08); border-radius: 999px;
       padding: 5px 10px;
+      box-shadow: 0 4px 14px rgba(15,23,42,0.08);
     }
     .map-empty { padding: 56px; text-align: center; color: var(--muted); }
     .legend {

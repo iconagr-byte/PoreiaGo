@@ -57,11 +57,17 @@ console.assert(html.includes('<!DOCTYPE html>'), 'html doctype');
 console.assert(html.includes('EEX5670'), 'plate in html');
 console.assert(html.includes('window.print'), 'auto-print boot');
 console.assert(html.includes('Στάσεις που έκανε το λεωφορείο'), 'stops section');
-console.assert(html.includes('basemaps.cartocdn.com'), 'real map tiles');
+console.assert(
+  html.includes('arcgisonline.com') || html.includes('tile.openstreetmap.org'),
+  'free map tiles without API key',
+);
+console.assert(!html.includes('basemaps.cartocdn.com'), 'no Carto API-key tiles');
 console.assert(html.includes('map-stage'), 'map stage');
+console.assert(html.includes('map-paper'), 'paper map backdrop');
 console.assert(html.includes('chart-range'), 'chart min/max range');
 console.assert(html.includes('Αργά'), 'speed legend');
 console.assert(html.includes('linearGradient'), 'chart area fill');
+console.assert(html.includes('χωρίς API key'), 'no-api-key badge');
 
 const noAlt = buildExcursionReport([
   { lat: 38.1, lng: 23.7, recorded_at: '2026-06-01T08:00:00.000Z', speed_kmh: 40 },
