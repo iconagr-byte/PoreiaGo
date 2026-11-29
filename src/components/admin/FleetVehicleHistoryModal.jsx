@@ -183,22 +183,22 @@ export default function FleetVehicleHistoryModal({
         aria-label="Κλείσιμο"
         onClick={onClose}
       />
-      <div className="relative z-[1] flex h-auto max-h-[min(92dvh,880px)] w-full max-w-3xl min-h-0 flex-col overflow-hidden rounded-[28px] border border-white/40 bg-[#f5f7fb] shadow-[0_28px_90px_rgba(15,23,42,0.35)]">
-        <header className="fleet-history-modal__hero relative shrink-0 overflow-hidden px-5 pt-5 pb-4 text-white">
-          <div className="relative flex items-start gap-3">
+      <div className="relative z-[1] flex h-auto max-h-[min(78dvh,620px)] w-full max-w-lg min-h-0 flex-col overflow-hidden rounded-2xl border border-white/40 bg-[#f5f7fb] shadow-[0_20px_60px_rgba(15,23,42,0.28)]">
+        <header className="fleet-history-modal__hero relative shrink-0 overflow-hidden px-3.5 pt-3 pb-2.5 text-white">
+          <div className="relative flex items-start gap-2.5">
             <img
               src={img}
               alt=""
-              className="h-14 w-14 sm:h-16 sm:w-16 rounded-[18px] object-cover ring-2 ring-white/30 shadow-lg"
+              className="h-11 w-11 rounded-xl object-cover ring-2 ring-white/30 shadow-md"
             />
             <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-white/70">
-                  Ιστορικό κίνησης GPS
+              <div className="flex flex-wrap items-center gap-1.5">
+                <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-white/70">
+                  Ιστορικό GPS
                 </p>
                 {gpsBadge ? (
                   <span
-                    className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${
+                    className={`rounded-full px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide ${
                       gpsKind === 'teltonika'
                         ? 'bg-emerald-400/25 text-emerald-50 ring-1 ring-emerald-200/40'
                         : 'bg-sky-400/25 text-sky-50 ring-1 ring-sky-200/40'
@@ -208,39 +208,29 @@ export default function FleetVehicleHistoryModal({
                   </span>
                 ) : null}
                 {updatedAgo ? (
-                  <span className="rounded-full bg-white/15 px-2 py-0.5 text-[10px] font-bold text-white/90">
+                  <span className="rounded-full bg-white/15 px-1.5 py-0.5 text-[9px] font-bold text-white/90">
                     {updatedAgo}
                   </span>
                 ) : null}
               </div>
-              <h2 className="mt-1 truncate text-xl font-bold tracking-tight">
+              <h2 className="mt-0.5 truncate text-base font-bold tracking-tight">
                 {vehicle.driver_name && vehicle.driver_name !== '—'
                   ? vehicle.driver_name
                   : plate}
               </h2>
-              <p className="mt-0.5 truncate text-sm text-white/75">
+              <p className="truncate text-xs text-white/75">
                 <span className="font-semibold text-white">{plate}</span>
-                {tripTitle ? ` · ${tripTitle}` : ''}
-                {vehicle.trip_id ? ` · #${vehicle.trip_id}` : ''}
                 {liveSpeed != null ? ` · ${liveSpeed} km/h` : ''}
+                {heading != null ? ` · ${heading}°` : ''}
               </p>
-              <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-white/70 font-mono">
-                {Number.isFinite(Number(vehicle.lat)) ? (
-                  <span>
-                    Τώρα {Number(vehicle.lat).toFixed(5)}, {Number(vehicle.lng).toFixed(5)}
-                  </span>
-                ) : null}
-                {heading != null ? <span>κατεύθυνση {heading}°</span> : null}
-                {vehicle.imei ? <span>IMEI …{String(vehicle.imei).slice(-6)}</span> : null}
-              </div>
             </div>
             <button
               type="button"
               onClick={onClose}
-              className="rounded-full bg-white/10 p-2 text-white hover:bg-white/20 transition"
+              className="rounded-full bg-white/10 p-1.5 text-white hover:bg-white/20 transition"
               aria-label="Κλείσιμο"
             >
-              <span className="material-symbols-outlined text-[22px]">close</span>
+              <span className="material-symbols-outlined text-[20px]">close</span>
             </button>
           </div>
           {activeSos ? (
@@ -269,7 +259,7 @@ export default function FleetVehicleHistoryModal({
           ) : null}
         </header>
 
-        <div className="flex shrink-0 flex-wrap gap-1.5 px-4 pt-3">
+        <div className="flex shrink-0 flex-wrap gap-1 px-3 pt-2">
           {TABS.map((t) => {
             const count =
               t.id === 'sessions'
@@ -284,17 +274,17 @@ export default function FleetVehicleHistoryModal({
                 key={t.id}
                 type="button"
                 onClick={() => setTab(t.id)}
-                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold transition ${
+                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold transition ${
                   tab === t.id
                     ? 'bg-slate-900 text-white shadow-sm'
                     : 'bg-white text-slate-600 border border-black/[0.06] hover:border-slate-300'
                 }`}
               >
-                <span className="material-symbols-outlined text-[15px]">{t.icon}</span>
+                <span className="material-symbols-outlined text-[14px]">{t.icon}</span>
                 {t.label}
                 {count != null && count > 0 ? (
                   <span
-                    className={`rounded-full px-1.5 py-0.5 text-[10px] tabular-nums ${
+                    className={`rounded-full px-1.5 py-0.5 text-[9px] tabular-nums ${
                       tab === t.id ? 'bg-white/20' : 'bg-slate-100 text-slate-500'
                     }`}
                   >
@@ -306,48 +296,36 @@ export default function FleetVehicleHistoryModal({
           })}
         </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 space-y-4">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-2.5 space-y-2.5">
           {loading ? (
-            <div className="py-14 text-center">
-              <span className="material-symbols-outlined animate-spin text-3xl text-slate-400">
+            <div className="py-8 text-center">
+              <span className="material-symbols-outlined animate-spin text-2xl text-slate-400">
                 progress_activity
               </span>
-              <p className="mt-2 text-sm text-slate-500">Φόρτωση ιστορικού…</p>
+              <p className="mt-1.5 text-xs text-slate-500">Φόρτωση ιστορικού…</p>
             </div>
           ) : null}
           {error ? (
-            <p className="rounded-2xl border border-rose-100 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+            <p className="rounded-xl border border-rose-100 bg-rose-50 px-3 py-2 text-xs text-rose-800">
               {error}
             </p>
           ) : null}
 
           {data ? (
             <>
-              <section className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
-                <StatCard
-                  label="Έναρξη"
-                  value={formatClock(data.trackingStartedAt || data.fromTime)}
-                  icon="schedule"
-                />
-                <StatCard label="Χιλιόμετρα" value={formatKm(data.km)} icon="straighten" />
+              <section className="grid grid-cols-3 gap-1.5">
+                <StatCard label="Χλμ" value={formatKm(data.km)} icon="straighten" />
                 <StatCard
                   label="Διάρκεια"
                   value={formatDuration(data.durationMin)}
                   icon="timelapse"
                 />
                 <StatCard
-                  label="Μέγ. ταχύτητα"
+                  label="Μέγ."
                   value={
-                    Number.isFinite(data.maxSpeed) ? `${Math.round(data.maxSpeed)} km/h` : '—'
+                    Number.isFinite(data.maxSpeed) ? `${Math.round(data.maxSpeed)}` : '—'
                   }
                   icon="speed"
-                />
-                <StatCard
-                  label="Μέση ταχύτητα"
-                  value={
-                    Number.isFinite(data.avgSpeed) ? `${Math.round(data.avgSpeed)} km/h` : '—'
-                  }
-                  icon="trending_flat"
                 />
               </section>
 
@@ -362,7 +340,6 @@ export default function FleetVehicleHistoryModal({
                   onCopy={handleCopy}
                   copied={copied}
                   onOpenFullHistory={openFullHistory}
-                  tripTitle={tripTitle}
                 />
               ) : null}
 
@@ -388,12 +365,12 @@ export default function FleetVehicleHistoryModal({
 
 function StatCard({ label, value, icon }) {
   return (
-    <div className="rounded-2xl bg-white border border-black/[0.05] px-3 py-3 shadow-sm">
-      <div className="flex items-center gap-1 text-slate-400">
-        <span className="material-symbols-outlined text-[14px]">{icon}</span>
-        <p className="text-[10px] font-bold uppercase tracking-wide">{label}</p>
+    <div className="rounded-xl bg-white border border-black/[0.05] px-2 py-1.5 shadow-sm">
+      <div className="flex items-center gap-0.5 text-slate-400">
+        <span className="material-symbols-outlined text-[12px]">{icon}</span>
+        <p className="text-[9px] font-bold uppercase tracking-wide">{label}</p>
       </div>
-      <p className="mt-1.5 text-base sm:text-lg font-bold tabular-nums text-slate-900 leading-tight">
+      <p className="mt-0.5 text-sm font-bold tabular-nums text-slate-900 leading-tight">
         {value}
       </p>
     </div>
@@ -410,36 +387,35 @@ function OverviewPanel({
   onCopy,
   copied,
   onOpenFullHistory,
-  tripTitle,
 }) {
   const activeSession = sessions.find((s) => s.active) || sessions[sessions.length - 1] || null;
   return (
-    <div className="space-y-3">
-      <section className="rounded-[22px] border border-black/[0.06] bg-white px-4 py-4 shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h3 className="text-sm font-bold text-slate-900">Διαδρομή σήμερα</h3>
-            <p className="mt-1 text-sm text-slate-600">
+    <div className="space-y-2">
+      <section className="rounded-xl border border-black/[0.06] bg-white px-3 py-2.5 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-1.5">
+          <div className="min-w-0">
+            <h3 className="text-xs font-bold text-slate-900">Διαδρομή σήμερα</h3>
+            <p className="mt-0.5 text-[11px] text-slate-600 truncate">
               {data.pointCount
-                ? `${formatClock(data.fromTime)} → ${formatClock(data.toTime)} · ${sessions.length} ${sessions.length === 1 ? 'διαδρομή' : 'διαδρομές'} αποθηκευμένες`
-                : 'Δεν υπάρχει ακόμα αποθηκευμένη διαδρομή για σήμερα.'}
+                ? `${formatClock(data.fromTime)} → ${formatClock(data.toTime)} · ${sessions.length} διαδρομ.`
+                : 'Καμία αποθηκευμένη διαδρομή σήμερα.'}
             </p>
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-1.5">
             <FleetDriverPlaybackButton vehicle={vehicle} />
             <button
               type="button"
               onClick={onOpenFullHistory}
-              className="inline-flex items-center gap-1 rounded-xl bg-slate-900 px-3 py-1.5 text-xs font-bold text-white hover:bg-slate-800"
+              className="inline-flex items-center gap-0.5 rounded-lg bg-slate-900 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-slate-800"
             >
-              <span className="material-symbols-outlined text-[16px]">open_in_new</span>
+              <span className="material-symbols-outlined text-[14px]">open_in_new</span>
               Πλήρες ιστορικό
             </button>
           </div>
         </div>
 
         {points.length > 1 ? (
-          <div className="mt-3 h-24 overflow-hidden rounded-2xl bg-gradient-to-br from-sky-50 via-white to-amber-50 border border-black/[0.04]">
+          <div className="mt-2 h-14 overflow-hidden rounded-xl bg-gradient-to-br from-sky-50 via-white to-amber-50 border border-black/[0.04]">
             <RouteSparkline
               points={points}
               highlightIdx={selectedPointIdx}
@@ -448,9 +424,9 @@ function OverviewPanel({
           </div>
         ) : null}
 
-        <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2">
+        <div className="mt-2 grid grid-cols-2 gap-1.5">
           <InfoTile
-            title="Αφετηρία GPS"
+            title="Αφετηρία"
             primary={formatClock(data.fromTime)}
             secondary={formatCoords(data.startLat, data.startLng)}
             onCopy={() =>
@@ -460,7 +436,7 @@ function OverviewPanel({
             tone="green"
           />
           <InfoTile
-            title={activeSession?.active ? 'Τελευταία θέση (ζωντανό)' : 'Τέλος διαδρομής'}
+            title={activeSession?.active ? 'Τώρα (ζωντανό)' : 'Τέλος'}
             primary={formatClock(data.toTime)}
             secondary={formatCoords(data.endLat, data.endLng)}
             onCopy={() => onCopy('end', formatCoords(data.endLat, data.endLng))}
@@ -469,29 +445,24 @@ function OverviewPanel({
           />
         </div>
 
-        <dl className="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+        <dl className="mt-2 grid grid-cols-2 gap-1.5 text-[11px]">
           <MetaItem label="Πηγή" value={sourceLabel(vehicle?.source || data.pointSources?.[0])} />
           <MetaItem
-            label="Κινούμενο μ.ό."
+            label="Μ.Ο. κίνησης"
             value={
               Number.isFinite(data.movingAvgSpeed)
                 ? `${Math.round(data.movingAvgSpeed)} km/h`
                 : '—'
             }
           />
-          <MetaItem label="Εκδρομή" value={tripTitle || '—'} />
-          <MetaItem
-            label="IMEI"
-            value={vehicle?.imei ? `…${String(vehicle.imei).slice(-8)}` : '—'}
-          />
         </dl>
       </section>
 
       {sessions.length ? (
-        <section className="rounded-[22px] border border-black/[0.06] bg-white px-4 py-3 shadow-sm">
-          <div className="flex items-center justify-between gap-2 mb-2">
-            <h3 className="text-sm font-bold text-slate-900">Τελευταία διαδρομή</h3>
-            <span className="text-[11px] font-semibold text-slate-500">
+        <section className="rounded-xl border border-black/[0.06] bg-white px-3 py-2 shadow-sm">
+          <div className="flex items-center justify-between gap-2 mb-1.5">
+            <h3 className="text-xs font-bold text-slate-900">Τελευταία διαδρομή</h3>
+            <span className="text-[10px] font-semibold text-slate-500">
               {sessions.length} σύνολο
             </span>
           </div>
@@ -535,34 +506,34 @@ function SessionCard({ session, featured = false }) {
   if (!session) return null;
   return (
     <div
-      className={`rounded-2xl border px-4 py-3 ${
+      className={`rounded-lg border px-2.5 py-2 ${
         featured
           ? 'border-[#0040df]/25 bg-gradient-to-br from-[#0040df]/[0.06] to-white'
           : 'border-black/[0.06] bg-slate-50/80'
       }`}
     >
       <div className="flex items-center justify-between gap-2">
-        <p className="text-sm font-bold text-slate-900 inline-flex items-center gap-1.5">
-          <span className="material-symbols-outlined text-[17px] text-[#0040df]">timeline</span>
+        <p className="text-xs font-bold text-slate-900 inline-flex items-center gap-1">
+          <span className="material-symbols-outlined text-[15px] text-[#0040df]">timeline</span>
           Διαδρομή {session.index}
         </p>
         {session.active ? (
-          <span className="rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 ring-1 ring-emerald-100">
-            Ενεργό στον χάρτη
+          <span className="rounded-full bg-emerald-50 text-emerald-700 text-[9px] font-bold uppercase tracking-wide px-1.5 py-0.5 ring-1 ring-emerald-100">
+            Ενεργό
           </span>
         ) : (
-          <span className="text-[11px] font-semibold text-slate-500 tabular-nums">
+          <span className="text-[10px] font-semibold text-slate-500 tabular-nums">
             {formatKm(session.km)}
           </span>
         )}
       </div>
-      <div className="mt-2 grid grid-cols-2 sm:grid-cols-4 gap-2 text-sm">
+      <div className="mt-1.5 grid grid-cols-4 gap-1 text-[11px]">
         <div>
-          <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">Μπήκε</p>
+          <p className="text-[9px] font-bold uppercase tracking-wide text-slate-400">Μπήκε</p>
           <p className="font-bold tabular-nums text-slate-900">{formatClock(session.enteredAt)}</p>
         </div>
         <div>
-          <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">
+          <p className="text-[9px] font-bold uppercase tracking-wide text-slate-400">
             {session.active ? 'Τώρα' : 'Βγήκε'}
           </p>
           <p className="font-bold tabular-nums text-slate-900">
@@ -570,17 +541,17 @@ function SessionCard({ session, featured = false }) {
           </p>
         </div>
         <div>
-          <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">Διάρκεια</p>
+          <p className="text-[9px] font-bold uppercase tracking-wide text-slate-400">Διάρκεια</p>
           <p className="font-bold tabular-nums text-slate-900">
             {formatDuration(session.durationMin)}
           </p>
         </div>
         <div>
-          <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">Απόσταση</p>
+          <p className="text-[9px] font-bold uppercase tracking-wide text-slate-400">Απόσταση</p>
           <p className="font-bold tabular-nums text-slate-900">{formatKm(session.km)}</p>
         </div>
       </div>
-      <p className="mt-2 text-[11px] text-slate-500 font-mono truncate">
+      <p className="mt-1 text-[10px] text-slate-500 font-mono truncate">
         {formatCoords(session.enterLat, session.enterLng)} →{' '}
         {formatCoords(session.exitLat, session.exitLng)}
         {Number.isFinite(session.maxSpeed)
@@ -691,20 +662,20 @@ function InfoTile({ title, primary, secondary, onCopy, copied, tone }) {
         : 'border-sky-100 from-sky-50/80';
   return (
     <div
-      className={`rounded-2xl border bg-gradient-to-br ${toneClass} to-white px-3 py-3 flex items-start justify-between gap-2`}
+      className={`rounded-lg border bg-gradient-to-br ${toneClass} to-white px-2 py-1.5 flex items-start justify-between gap-1`}
     >
       <div className="min-w-0">
-        <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">{title}</p>
-        <p className="mt-1 text-base font-bold tabular-nums text-slate-900">{primary}</p>
-        <p className="mt-0.5 font-mono text-[11px] text-slate-500 truncate">{secondary}</p>
+        <p className="text-[9px] font-bold uppercase tracking-wide text-slate-400">{title}</p>
+        <p className="mt-0.5 text-sm font-bold tabular-nums text-slate-900">{primary}</p>
+        <p className="font-mono text-[10px] text-slate-500 truncate">{secondary}</p>
       </div>
       <button
         type="button"
         onClick={onCopy}
-        className="rounded-lg p-1.5 text-slate-400 hover:bg-white hover:text-slate-700"
+        className="rounded-md p-1 text-slate-400 hover:bg-white hover:text-slate-700"
         title="Αντιγραφή"
       >
-        <span className="material-symbols-outlined text-[16px]">
+        <span className="material-symbols-outlined text-[14px]">
           {copied ? 'check' : 'content_copy'}
         </span>
       </button>
@@ -714,9 +685,9 @@ function InfoTile({ title, primary, secondary, onCopy, copied, tone }) {
 
 function MetaItem({ label, value }) {
   return (
-    <div className="rounded-xl bg-slate-50 border border-black/[0.04] px-2.5 py-2">
-      <dt className="text-[10px] font-bold uppercase tracking-wide text-slate-400">{label}</dt>
-      <dd className="mt-0.5 text-xs font-semibold text-slate-800 truncate">{value}</dd>
+    <div className="rounded-lg bg-slate-50 border border-black/[0.04] px-2 py-1.5">
+      <dt className="text-[9px] font-bold uppercase tracking-wide text-slate-400">{label}</dt>
+      <dd className="mt-0.5 text-[11px] font-semibold text-slate-800 truncate">{value}</dd>
     </div>
   );
 }
@@ -744,8 +715,8 @@ function RouteSparkline({ points, highlightIdx = null, onPointClick }) {
   const minLng = Math.min(...lngs);
   const maxLng = Math.max(...lngs);
   const w = 480;
-  const h = 96;
-  const pad = 10;
+  const h = 56;
+  const pad = 6;
   const sx = (lng) => pad + ((lng - minLng) / Math.max(1e-9, maxLng - minLng)) * (w - pad * 2);
   const sy = (lat) => pad + ((maxLat - lat) / Math.max(1e-9, maxLat - minLat)) * (h - pad * 2);
   const d = sample
