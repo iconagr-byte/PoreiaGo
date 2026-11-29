@@ -57,6 +57,19 @@ console.assert(html.includes('<!DOCTYPE html>'), 'html doctype');
 console.assert(html.includes('EEX5670'), 'plate in html');
 console.assert(html.includes('window.print'), 'auto-print boot');
 console.assert(html.includes('Στάσεις που έκανε το λεωφορείο'), 'stops section');
+console.assert(html.includes('basemaps.cartocdn.com'), 'real map tiles');
+console.assert(html.includes('map-stage'), 'map stage');
+console.assert(html.includes('chart-range'), 'chart min/max range');
+console.assert(html.includes('Αργά'), 'speed legend');
+console.assert(html.includes('linearGradient'), 'chart area fill');
+
+const noAlt = buildExcursionReport([
+  { lat: 38.1, lng: 23.7, recorded_at: '2026-06-01T08:00:00.000Z', speed_kmh: 40 },
+  { lat: 38.11, lng: 23.71, recorded_at: '2026-06-01T08:10:00.000Z', speed_kmh: 55 },
+  { lat: 38.12, lng: 23.72, recorded_at: '2026-06-01T08:20:00.000Z', speed_kmh: 60 },
+]);
+const htmlNoAlt = buildExcursionReportHtml(noAlt);
+console.assert(htmlNoAlt.includes('Χωρίς δεδομένα υψομέτρου'), 'empty altitude hint');
 
 let threw = false;
 try {

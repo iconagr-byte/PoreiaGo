@@ -128,6 +128,59 @@ export default function FleetExcursionReportPanel({
         />
       </div>
 
+      {report.series.length >= 2 ? (
+        <div className="border-t border-sky-100/70 px-4 py-3">
+          <div className="overflow-hidden rounded-2xl bg-gradient-to-br from-slate-50 to-sky-50/60 p-3 ring-1 ring-black/[0.04]">
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400">
+                Προεπισκόπηση ταχύτητας
+              </p>
+              <p className="text-[11px] font-semibold tabular-nums text-slate-500">
+                0 – {Math.round(report.maxSpeedKmh)} km/h
+              </p>
+            </div>
+            <svg viewBox="0 0 320 56" className="h-14 w-full" aria-hidden>
+              <defs>
+                <linearGradient id="exSpeedFill" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#0040df" stopOpacity="0.28" />
+                  <stop offset="100%" stopColor="#0040df" stopOpacity="0.02" />
+                </linearGradient>
+              </defs>
+              {(() => {
+                const vals = report.series.map((p) => p.speed);
+                const max = Math.max(...vals, 1);
+                const step = 320 / Math.max(vals.length - 1, 1);
+                const pts = vals.map((v, i) => {
+                  const x = i * step;
+                  const y = 48 - (v / max) * 40;
+                  return [x, y];
+                });
+                const line = pts
+                  .map((p, i) => `${i === 0 ? 'M' : 'L'}${p[0].toFixed(1)} ${p[1].toFixed(1)}`)
+                  .join(' ');
+                const area = `${line} L${pts[pts.length - 1][0].toFixed(1)} 52 L0 52 Z`;
+                return (
+                  <>
+                    <path d={area} fill="url(#exSpeedFill)" />
+                    <path
+                      d={line}
+                      fill="none"
+                      stroke="#0040df"
+                      strokeWidth="2.4"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </>
+                );
+              })()}
+            </svg>
+            <p className="mt-1 text-[11px] text-slate-500">
+              Στην εκτύπωση: πραγματικός χάρτης + γραφήματα ταχύτητας / υψομέτρου
+            </p>
+          </div>
+        </div>
+      ) : null}
+
       <div className="grid gap-3 border-t border-sky-100/70 px-4 py-4 sm:grid-cols-3">
         <div className="rounded-2xl bg-white/70 px-3.5 py-3 ring-1 ring-black/[0.04]">
           <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400">Κίνηση</p>

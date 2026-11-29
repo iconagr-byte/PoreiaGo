@@ -289,7 +289,7 @@ export function buildExcursionReport(points = [], meta = {}) {
     ? sats.reduce((s, n) => s + n, 0) / sats.length
     : null;
 
-  const series = downsampleSeries(list, 80).map((p, i) => ({
+  const series = downsampleSeries(list, 140).map((p, i) => ({
     i,
     lat: Number(p.lat),
     lng: Number(p.lng),
@@ -335,23 +335,150 @@ export function buildExcursionReport(points = [], meta = {}) {
   };
 }
 
-function sparklinePath(values, width, height, pad = 4) {
-  const nums = values.filter((n) => Number.isFinite(n));
-  if (nums.length < 2) return '';
-  const min = Math.min(...nums);
-  const max = Math.max(...nums);
-  const span = max - min || 1;
-  const stepX = (width - pad * 2) / (nums.length - 1);
-  return nums
-    .map((v, i) => {
-      const x = pad + i * stepX;
-      const y = pad + (1 - (v - min) / span) * (height - pad * 2);
-      return `${i === 0 ? 'M' : 'L'}${x.toFixed(1)} ${y.toFixed(1)}`;
-    })
-    .join(' ');
+function lon2tile(lon, zoom) {
+  return Math.floor(((lon + 180) / 360) * 2 ** zoom);
 }
 
-function routeMapSvg(series, stops, width = 640, height = 280) {
+function lat2tile(lat, zoom) {
+  const rad = toRad(lat);
+  return Math.floor(
+    ((1 - Math.log(Math.tan(rad) + 1 / Math.cos(rad)) / Math.PI) / 2) * 2 ** zoom,
+  );
+}
+
+function tile2lon(x, z) {
+  return (x / 2 ** z) * 360 - 180;
+}
+
+function tile2lat(y, z) {
+  const n = Math.PI - (2 * Math.PI * y) / 2 ** z;
+  return (180 / Math.PI) * Math.atan(0.5 * (Math.exp(n) - Math.exp(-n)));
+}
+
+function pickMapZoom(minLat, maxLat, minLng, maxLng, widthPx, heightPx) {
+  for (let z = 14; z >= 7; z -= 1) {
+    const x0 = lon2tile(minLng, z);
+    const x1 = lon2tile(maxLng, z);
+    const y0 = lat2tile(maxLat, z);
+    const y1 = lat2tile(minLat, z);
+    const tilesX = x1 - x0 + 1;
+    const tilesY = y1 - y0 + 1;
+    if (tilesX * 256 <= widthPx * 1.35 && tilesY * 256 <= heightPx * 1.35 && tilesX * tilesY <= 16) {
+      return z;
+    }
+  }
+  return 8;
+}
+
+function speedStroke(kmh) {
+  const n = Number(kmh) || 0;
+  if (n < 3) return '#94a3b8';
+  if (n < 40) return '#0ea5e9';
+  if (n < 70) return '#0040df';
+  if (n < 95) return '#ea580c';
+  return '#dc2626';
+}
+
+function seriesStats(values) {
+  const nums = values.filter((n) => Number.isFinite(n));
+  if (!nums.length) return null;
+  return {
+    min: Math.min(...nums),
+    max: Math.max(...nums),
+    values: nums,
+  };
+}
+
+/** Area + smooth-ish line chart with grid and min/max labels. */
+function richChartSvg(values, { color = '#0040df', width = 360, height = 148, unit = '' } = {}) {
+  const stats = seriesStats(values);
+  if (!stats || stats.values.length < 2) return null;
+  // Flat zero / tiny noise series looks broken — treat as empty.
+  if (stats.max - stats.min < 0.5 && Math.abs(stats.max) < 0.5) return null;
+  const padL = 40;
+  const padR = 14;
+  const padT = 18;
+  const padB = 20;
+  const span = Math.max(stats.max - stats.min, 1);
+  const stepX = (width - padL - padR) / (stats.values.length - 1);
+  const pts = stats.values.map((v, i) => {
+    const x = padL + i * stepX;
+    const y = padT + (1 - (v - stats.min) / span) * (height - padT - padB);
+    return [x, y];
+  });
+  // Catmull-Rom → cubic Bezier for smoother curves
+  let line = `M${pts[0][0].toFixed(1)} ${pts[0][1].toFixed(1)}`;
+  for (let i = 0; i < pts.length - 1; i += 1) {
+    const p0 = pts[Math.max(0, i - 1)];
+    const p1 = pts[i];
+    const p2 = pts[i + 1];
+    const p3 = pts[Math.min(pts.length - 1, i + 2)];
+    const cp1x = p1[0] + (p2[0] - p0[0]) / 6;
+    const cp1y = p1[1] + (p2[1] - p0[1]) / 6;
+    const cp2x = p2[0] - (p3[0] - p1[0]) / 6;
+    const cp2y = p2[1] - (p3[1] - p1[1]) / 6;
+    line += ` C${cp1x.toFixed(1)} ${cp1y.toFixed(1)}, ${cp2x.toFixed(1)} ${cp2y.toFixed(1)}, ${p2[0].toFixed(1)} ${p2[1].toFixed(1)}`;
+  }
+  const area = `${line} L${pts[pts.length - 1][0].toFixed(1)} ${(height - padB).toFixed(1)} L${pts[0][0].toFixed(1)} ${(height - padB).toFixed(1)} Z`;
+  const mid = (stats.min + stats.max) / 2;
+  const gridYs = [stats.max, mid, stats.min].map((v) => {
+    const y = padT + (1 - (v - stats.min) / span) * (height - padT - padB);
+    return { y, label: `${Math.round(v)}${unit}` };
+  });
+  const gid = `g${color.replace('#', '')}${Math.round(stats.max)}`;
+  const grid = gridYs
+    .map(
+      (g) => `<line x1="${padL}" y1="${g.y.toFixed(1)}" x2="${width - padR}" y2="${g.y.toFixed(1)}" stroke="#e8eef6" stroke-width="1"/>
+      <text x="${padL - 8}" y="${(g.y + 3).toFixed(1)}" text-anchor="end" font-size="9.5" fill="#94a3b8" font-family="system-ui,sans-serif" font-weight="600">${g.label}</text>`,
+    )
+    .join('');
+  const vGrid = [0.25, 0.5, 0.75]
+    .map((t) => {
+      const x = padL + t * (width - padL - padR);
+      return `<line x1="${x.toFixed(1)}" y1="${padT}" x2="${x.toFixed(1)}" y2="${(height - padB).toFixed(1)}" stroke="#f1f5f9" stroke-width="1"/>`;
+    })
+    .join('');
+
+  return `<svg viewBox="0 0 ${width} ${height}" width="100%" role="img">
+    <defs>
+      <linearGradient id="fill-${gid}" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="${color}" stop-opacity="0.32"/>
+        <stop offset="100%" stop-color="${color}" stop-opacity="0.02"/>
+      </linearGradient>
+      <filter id="soft-${gid}" x="-10%" y="-10%" width="120%" height="120%">
+        <feDropShadow dx="0" dy="1" stdDeviation="1.2" flood-color="${color}" flood-opacity="0.25"/>
+      </filter>
+    </defs>
+    <rect x="${padL}" y="${padT}" width="${(width - padL - padR).toFixed(1)}" height="${(height - padT - padB).toFixed(1)}" rx="10" fill="#f8fafc" opacity="0.65"/>
+    ${vGrid}
+    ${grid}
+    <path d="${area}" fill="url(#fill-${gid})"/>
+    <path d="${line}" fill="none" stroke="${color}" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" filter="url(#soft-${gid})"/>
+    <circle cx="${pts[0][0].toFixed(1)}" cy="${pts[0][1].toFixed(1)}" r="3.2" fill="#fff" stroke="${color}" stroke-width="1.8"/>
+    <circle cx="${pts[pts.length - 1][0].toFixed(1)}" cy="${pts[pts.length - 1][1].toFixed(1)}" r="4.2" fill="${color}" stroke="#fff" stroke-width="2"/>
+  </svg>`;
+}
+
+function chartBlock(title, values, { color, unit, emptyHint } = {}) {
+  const svg = richChartSvg(values, { color, unit });
+  if (!svg) {
+    return `<div class="chart-card chart-card--empty">
+      <p class="chart-label">${escapeHtml(title)}</p>
+      <p class="chart-empty">${escapeHtml(emptyHint || 'Χωρίς δεδομένα')}</p>
+    </div>`;
+  }
+  const stats = seriesStats(values);
+  return `<div class="chart-card">
+    <div class="chart-head">
+      <p class="chart-label">${escapeHtml(title)}</p>
+      <p class="chart-range">${Math.round(stats.min)}${unit || ''} – ${Math.round(stats.max)}${unit || ''}</p>
+    </div>
+    ${svg}
+  </div>`;
+}
+
+/** Real OSM tiles + speed-colored route overlay for the printable report. */
+function routeMapPanel(series, stops, width = 760, height = 340) {
   const pts = (series || []).filter(
     (p) => Number.isFinite(p.lat) && Number.isFinite(p.lng),
   );
@@ -360,32 +487,60 @@ function routeMapSvg(series, stops, width = 640, height = 280) {
   }
   const lats = pts.map((p) => p.lat);
   const lngs = pts.map((p) => p.lng);
-  const minLat = Math.min(...lats);
-  const maxLat = Math.max(...lats);
-  const minLng = Math.min(...lngs);
-  const maxLng = Math.max(...lngs);
-  const pad = 18;
-  const latSpan = maxLat - minLat || 0.001;
-  const lngSpan = maxLng - minLng || 0.001;
-  // Keep aspect roughly geographic
-  const midLat = (minLat + maxLat) / 2;
-  const lngScale = Math.cos(toRad(midLat)) || 1;
-  const geoW = lngSpan * lngScale;
-  const geoH = latSpan;
-  const boxW = width - pad * 2;
-  const boxH = height - pad * 2;
-  const scale = Math.min(boxW / geoW, boxH / geoH);
-  const usedW = geoW * scale;
-  const usedH = geoH * scale;
-  const ox = pad + (boxW - usedW) / 2;
-  const oy = pad + (boxH - usedH) / 2;
+  let minLat = Math.min(...lats);
+  let maxLat = Math.max(...lats);
+  let minLng = Math.min(...lngs);
+  let maxLng = Math.max(...lngs);
+  const padFrac = 0.08;
+  const latPad = Math.max((maxLat - minLat) * padFrac, 0.004);
+  const lngPad = Math.max((maxLng - minLng) * padFrac, 0.004);
+  minLat -= latPad;
+  maxLat += latPad;
+  minLng -= lngPad;
+  maxLng += lngPad;
+
+  const zoom = pickMapZoom(minLat, maxLat, minLng, maxLng, width, height);
+  const x0 = lon2tile(minLng, zoom);
+  const x1 = lon2tile(maxLng, zoom);
+  const y0 = lat2tile(maxLat, zoom);
+  const y1 = lat2tile(minLat, zoom);
+  const worldLeft = tile2lon(x0, zoom);
+  const worldRight = tile2lon(x1 + 1, zoom);
+  const worldTop = tile2lat(y0, zoom);
+  const worldBottom = tile2lat(y1 + 1, zoom);
+  const tileW = (x1 - x0 + 1) * 256;
+  const tileH = (y1 - y0 + 1) * 256;
+
+  const tiles = [];
+  for (let ty = y0; ty <= y1; ty += 1) {
+    for (let tx = x0; tx <= x1; tx += 1) {
+      const left = ((tx - x0) * 256 * width) / tileW;
+      const top = ((ty - y0) * 256 * height) / tileH;
+      const w = (256 * width) / tileW;
+      const h = (256 * height) / tileH;
+      tiles.push(
+        `<img class="map-tile" alt="" decoding="async" src="https://basemaps.cartocdn.com/rastertiles/voyager/${zoom}/${tx}/${ty}@2x.png" style="left:${left.toFixed(1)}px;top:${top.toFixed(1)}px;width:${w.toFixed(1)}px;height:${h.toFixed(1)}px"/>`,
+      );
+    }
+  }
 
   const project = (lat, lng) => {
-    const x = ox + (lng - minLng) * lngScale * scale;
-    const y = oy + (maxLat - lat) * scale;
+    const x = ((lng - worldLeft) / (worldRight - worldLeft)) * width;
+    const y = ((worldTop - lat) / (worldTop - worldBottom)) * height;
     return [x, y];
   };
 
+  // Speed-colored segments
+  const segs = [];
+  for (let i = 1; i < pts.length; i += 1) {
+    const [x1p, y1p] = project(pts[i - 1].lat, pts[i - 1].lng);
+    const [x2p, y2p] = project(pts[i].lat, pts[i].lng);
+    const color = speedStroke(pts[i - 1].speed);
+    segs.push(
+      `<line x1="${x1p.toFixed(1)}" y1="${y1p.toFixed(1)}" x2="${x2p.toFixed(1)}" y2="${y2p.toFixed(1)}" stroke="${color}" stroke-width="4.2" stroke-linecap="round" opacity="0.92"/>`,
+    );
+  }
+  // Soft glow under the whole path
   const path = pts
     .map((p, i) => {
       const [x, y] = project(p.lat, p.lng);
@@ -398,33 +553,33 @@ function routeMapSvg(series, stops, width = 640, height = 280) {
   const stopDots = (stops || [])
     .map((s) => {
       const [x, y] = project(s.lat, s.lng);
-      return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="5.5" fill="#fff" stroke="#0f172a" stroke-width="2"/>
-        <text x="${x.toFixed(1)}" y="${(y - 9).toFixed(1)}" text-anchor="middle" font-size="9" font-weight="700" fill="#0f172a">${s.index}</text>`;
+      return `<g>
+        <circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="9" fill="#0f172a" opacity="0.18"/>
+        <circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="6" fill="#fff" stroke="#0f172a" stroke-width="2"/>
+        <text x="${x.toFixed(1)}" y="${(y + 3.2).toFixed(1)}" text-anchor="middle" font-size="8.5" font-weight="800" fill="#0f172a" font-family="system-ui,sans-serif">${s.index}</text>
+      </g>`;
     })
     .join('');
 
-  return `<svg viewBox="0 0 ${width} ${height}" width="100%" role="img" aria-label="Χάρτης διαδρομής">
-    <defs>
-      <linearGradient id="sea" x1="0" y1="0" x2="1" y2="1">
-        <stop offset="0%" stop-color="#e8f1fb"/>
-        <stop offset="100%" stop-color="#f7fafc"/>
-      </linearGradient>
-    </defs>
-    <rect width="${width}" height="${height}" rx="18" fill="url(#sea)"/>
-    <path d="${path}" fill="none" stroke="#0040df" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" opacity="0.92"/>
-    <circle cx="${sx.toFixed(1)}" cy="${sy.toFixed(1)}" r="7" fill="#16a34a" stroke="#fff" stroke-width="2"/>
-    <circle cx="${ex.toFixed(1)}" cy="${ey.toFixed(1)}" r="7" fill="#dc2626" stroke="#fff" stroke-width="2"/>
-    ${stopDots}
-  </svg>`;
-}
-
-function chartBlock(title, pathD, color) {
-  if (!pathD) return '';
-  return `<div class="chart-card">
-    <p class="chart-label">${escapeHtml(title)}</p>
-    <svg viewBox="0 0 320 72" width="100%" height="72" preserveAspectRatio="none">
-      <path d="${pathD}" fill="none" stroke="${color}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+  return `<div class="map-stage" style="width:100%;height:${height}px">
+    <div class="map-tiles">${tiles.join('')}</div>
+    <div class="map-veil"></div>
+    <svg class="map-overlay" viewBox="0 0 ${width} ${height}" width="100%" height="${height}" role="img" aria-label="Χάρτης διαδρομής">
+      <defs>
+        <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
+          <feGaussianBlur stdDeviation="3.2" result="blur"/>
+          <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+        </filter>
+      </defs>
+      <path d="${path}" fill="none" stroke="#ffffff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" opacity="0.85"/>
+      <g filter="url(#glow)">${segs.join('')}</g>
+      <circle cx="${sx.toFixed(1)}" cy="${sy.toFixed(1)}" r="9" fill="#16a34a" stroke="#fff" stroke-width="2.8"/>
+      <text x="${(sx + 12).toFixed(1)}" y="${(sy + 4).toFixed(1)}" font-size="10" font-weight="800" fill="#14532d" font-family="system-ui,sans-serif">Αφετηρία</text>
+      <circle cx="${ex.toFixed(1)}" cy="${ey.toFixed(1)}" r="9" fill="#dc2626" stroke="#fff" stroke-width="2.8"/>
+      <text x="${(ex + 12).toFixed(1)}" y="${(ey + 4).toFixed(1)}" font-size="10" font-weight="800" fill="#7f1d1d" font-family="system-ui,sans-serif">Τέλος</text>
+      ${stopDots}
     </svg>
+    <div class="map-badge">Χάρτης · διαδρομή GPS με χρώμα ταχύτητας</div>
   </div>`;
 }
 
@@ -457,16 +612,10 @@ export function buildExcursionReportHtml(report, { autoPrint = false } = {}) {
   }
   const m = report.meta || {};
   const alt = report.altitude || {};
-  const speedPath = sparklinePath(
-    (report.series || []).map((p) => p.speed),
-    320,
-    72,
-  );
-  const elevPath = sparklinePath(
-    (report.series || []).map((p) => p.altitude).filter((n) => n != null),
-    320,
-    72,
-  );
+  const speedValues = (report.series || []).map((p) => p.speed);
+  const elevValues = (report.series || [])
+    .map((p) => p.altitude)
+    .filter((n) => n != null && Number.isFinite(n));
 
   const stopRows = (report.stops || [])
     .map(
@@ -485,7 +634,7 @@ export function buildExcursionReportHtml(report, { autoPrint = false } = {}) {
   window.addEventListener('load', function () {
     setTimeout(function () {
       try { window.focus(); window.print(); } catch (e) {}
-    }, 350);
+    }, 900);
   });
 </script>`
     : '';
@@ -497,49 +646,53 @@ export function buildExcursionReportHtml(report, { autoPrint = false } = {}) {
   <title>Έκθεση διαδρομής — ${escapeHtml(m.plate || m.tripTitle || 'GPS')}</title>
   <style>
     :root {
-      --ink: #0f172a;
+      --ink: #0b1220;
       --muted: #64748b;
-      --line: #e2e8f0;
+      --line: rgba(15, 23, 42, 0.08);
       --blue: #0040df;
-      --soft: #f8fafc;
+      --soft: #f5f8ff;
+      --card: rgba(255,255,255,0.86);
     }
     * { box-sizing: border-box; }
     body {
       margin: 0;
       color: var(--ink);
       background:
-        radial-gradient(1200px 500px at 10% -10%, #dbeafe 0%, transparent 55%),
-        radial-gradient(900px 400px at 100% 0%, #e2e8f0 0%, transparent 50%),
-        #fff;
+        radial-gradient(1100px 520px at 8% -8%, #c7dbff 0%, transparent 58%),
+        radial-gradient(900px 420px at 100% 0%, #e8eef8 0%, transparent 52%),
+        linear-gradient(180deg, #f7f9fc 0%, #ffffff 42%);
       font-family: "SF Pro Display", "Segoe UI", "Helvetica Neue", sans-serif;
     }
     .sheet {
-      max-width: 820px;
+      max-width: 880px;
       margin: 0 auto;
-      padding: 28px 28px 40px;
+      padding: 30px 30px 44px;
     }
     .hero {
       display: flex;
       justify-content: space-between;
-      gap: 16px;
+      gap: 18px;
       align-items: flex-end;
-      border-bottom: 1px solid var(--line);
-      padding-bottom: 18px;
-      margin-bottom: 22px;
+      padding: 18px 20px;
+      border-radius: 24px;
+      background: linear-gradient(135deg, rgba(255,255,255,0.92), rgba(236,244,255,0.88));
+      border: 1px solid var(--line);
+      box-shadow: 0 18px 40px rgba(15, 23, 42, 0.06);
+      margin-bottom: 18px;
     }
     .eyebrow {
       font-size: 11px;
       letter-spacing: 0.16em;
       text-transform: uppercase;
       color: var(--blue);
-      font-weight: 700;
+      font-weight: 800;
       margin: 0 0 6px;
     }
     h1 {
       margin: 0;
-      font-size: 28px;
-      letter-spacing: -0.03em;
-      line-height: 1.15;
+      font-size: 30px;
+      letter-spacing: -0.035em;
+      line-height: 1.12;
     }
     .sub {
       margin: 8px 0 0;
@@ -552,100 +705,158 @@ export function buildExcursionReportHtml(report, { autoPrint = false } = {}) {
       font-size: 12px;
       color: var(--muted);
       white-space: nowrap;
+      padding: 10px 12px;
+      border-radius: 16px;
+      background: rgba(255,255,255,0.7);
+      border: 1px solid var(--line);
     }
     .stamp strong { display: block; color: var(--ink); font-size: 14px; margin-bottom: 2px; }
     .kpis {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
-      gap: 10px;
-      margin: 18px 0 22px;
+      gap: 12px;
+      margin: 0 0 18px;
     }
     .kpi {
-      background: var(--soft);
+      position: relative;
+      overflow: hidden;
+      background: var(--card);
       border: 1px solid var(--line);
-      border-radius: 16px;
-      padding: 14px 14px 12px;
+      border-radius: 20px;
+      padding: 16px 16px 14px;
+      box-shadow: 0 10px 28px rgba(15, 23, 42, 0.05);
+    }
+    .kpi::after {
+      content: "";
+      position: absolute;
+      inset: auto -20% -40% auto;
+      width: 90px; height: 90px;
+      border-radius: 999px;
+      background: radial-gradient(circle, rgba(0,64,223,0.12), transparent 70%);
     }
     .kpi span {
       display: block;
       font-size: 10px;
-      font-weight: 700;
+      font-weight: 800;
       letter-spacing: 0.12em;
       text-transform: uppercase;
       color: var(--muted);
-      margin-bottom: 6px;
+      margin-bottom: 8px;
     }
     .kpi strong {
-      font-size: 22px;
-      letter-spacing: -0.03em;
+      position: relative;
+      z-index: 1;
+      font-size: 26px;
+      letter-spacing: -0.04em;
       font-variant-numeric: tabular-nums;
     }
     .kpi em {
       display: block;
-      margin-top: 4px;
+      margin-top: 5px;
       font-style: normal;
       font-size: 12px;
       color: var(--muted);
     }
     .map-wrap {
       border: 1px solid var(--line);
-      border-radius: 20px;
+      border-radius: 24px;
       overflow: hidden;
-      background: #fff;
-      margin-bottom: 18px;
+      background: #dbe7f5;
+      margin-bottom: 10px;
+      box-shadow: 0 18px 40px rgba(15, 23, 42, 0.08);
     }
-    .map-empty { padding: 48px; text-align: center; color: var(--muted); }
+    .map-stage { position: relative; overflow: hidden; background: #d7e4f3; }
+    .map-tiles { position: absolute; inset: 0; }
+    .map-tile { position: absolute; display: block; image-rendering: auto; }
+    .map-veil {
+      position: absolute; inset: 0; pointer-events: none;
+      background: linear-gradient(180deg, rgba(255,255,255,0.08), rgba(15,23,42,0.08));
+    }
+    .map-overlay { position: relative; display: block; }
+    .map-badge {
+      position: absolute; left: 12px; bottom: 12px;
+      font-size: 10px; font-weight: 700; letter-spacing: 0.04em;
+      color: #334155; background: rgba(255,255,255,0.86);
+      border: 1px solid rgba(15,23,42,0.08); border-radius: 999px;
+      padding: 5px 10px;
+    }
+    .map-empty { padding: 56px; text-align: center; color: var(--muted); }
+    .legend {
+      display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center;
+      font-size: 12px; color: var(--muted); margin: 0 0 16px; font-weight: 600;
+    }
+    .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 999px; margin-right: 4px; vertical-align: middle; }
+    .legend .swatch { display: inline-block; width: 18px; height: 4px; border-radius: 999px; margin-right: 4px; vertical-align: middle; }
     .charts {
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 12px;
-      margin-bottom: 22px;
+      margin-bottom: 20px;
     }
     .chart-card {
       border: 1px solid var(--line);
-      border-radius: 16px;
-      padding: 12px 14px 8px;
-      background: #fff;
+      border-radius: 20px;
+      padding: 14px 14px 10px;
+      background: var(--card);
+      box-shadow: 0 10px 28px rgba(15, 23, 42, 0.04);
+      min-height: 180px;
     }
+    .chart-card--empty { display: flex; flex-direction: column; justify-content: center; }
+    .chart-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 4px; }
     .chart-label {
-      margin: 0 0 6px;
+      margin: 0;
       font-size: 11px;
-      font-weight: 700;
+      font-weight: 800;
       letter-spacing: 0.1em;
       text-transform: uppercase;
       color: var(--muted);
     }
+    .chart-range { margin: 0; font-size: 11px; font-weight: 700; color: #334155; font-variant-numeric: tabular-nums; }
+    .chart-empty { margin: 18px 0 8px; color: var(--muted); font-size: 13px; }
     h2 {
-      margin: 8px 0 10px;
-      font-size: 15px;
+      margin: 10px 0 12px;
+      font-size: 16px;
       letter-spacing: -0.02em;
     }
     .meta-grid {
       display: grid;
       grid-template-columns: 1fr 1fr;
-      gap: 8px 18px;
+      gap: 10px 16px;
       font-size: 13px;
       margin-bottom: 20px;
     }
-    .meta-grid dt { color: var(--muted); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; }
-    .meta-grid dd { margin: 2px 0 0; font-weight: 600; }
+    .meta-grid > div {
+      padding: 12px 14px;
+      border-radius: 16px;
+      background: rgba(255,255,255,0.78);
+      border: 1px solid var(--line);
+    }
+    .meta-grid dt { color: var(--muted); font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; }
+    .meta-grid dd { margin: 4px 0 0; font-weight: 700; }
     table {
       width: 100%;
-      border-collapse: collapse;
+      border-collapse: separate;
+      border-spacing: 0;
       font-size: 13px;
       margin-bottom: 8px;
+      overflow: hidden;
+      border-radius: 16px;
+      border: 1px solid var(--line);
+      background: #fff;
     }
     th, td {
       border-bottom: 1px solid var(--line);
-      padding: 10px 8px;
+      padding: 11px 10px;
       text-align: left;
       vertical-align: middle;
     }
+    tr:last-child td { border-bottom: 0; }
     th {
       font-size: 10px;
       letter-spacing: 0.1em;
       text-transform: uppercase;
       color: var(--muted);
+      background: #f8fafc;
     }
     .mono { font-variant-numeric: tabular-nums; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
     .stop-badge {
@@ -665,13 +876,14 @@ export function buildExcursionReportHtml(report, { autoPrint = false } = {}) {
       margin: 18px 0 10px;
     }
     .extra {
-      border-radius: 14px;
-      border: 1px dashed #cbd5e1;
-      padding: 12px;
-      background: #fff;
+      border-radius: 18px;
+      border: 1px solid var(--line);
+      padding: 14px;
+      background: linear-gradient(180deg, #ffffff, #f7faff);
+      box-shadow: 0 8px 22px rgba(15, 23, 42, 0.04);
     }
-    .extra strong { display: block; font-size: 16px; margin-top: 4px; letter-spacing: -0.02em; }
-    .extra span { font-size: 10px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+    .extra strong { display: block; font-size: 16px; margin-top: 6px; letter-spacing: -0.02em; }
+    .extra span { font-size: 10px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
     .foot {
       margin-top: 28px;
       padding-top: 14px;
@@ -682,13 +894,12 @@ export function buildExcursionReportHtml(report, { autoPrint = false } = {}) {
       justify-content: space-between;
       gap: 12px;
     }
-    .legend { font-size: 12px; color: var(--muted); margin: 0 0 14px; }
-    .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 999px; margin-right: 4px; vertical-align: middle; }
     .empty-stops { color: var(--muted); font-size: 13px; padding: 8px 0 16px; }
     @media print {
       body { background: #fff; }
       .sheet { padding: 0; max-width: none; }
-      .kpi, .chart-card, .map-wrap, .extra { break-inside: avoid; }
+      .kpi, .chart-card, .map-wrap, .extra, .hero { break-inside: avoid; box-shadow: none; }
+      .map-tile { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     }
     @media (max-width: 720px) {
       .kpis, .charts, .extras, .meta-grid { grid-template-columns: 1fr 1fr; }
@@ -725,18 +936,25 @@ export function buildExcursionReportHtml(report, { autoPrint = false } = {}) {
     </section>
 
     <div class="map-wrap">
-      ${routeMapSvg(report.series, report.stops)}
+      ${routeMapPanel(report.series, report.stops)}
     </div>
     <p class="legend">
       <i style="background:#16a34a"></i> Αφετηρία
-      &nbsp;&nbsp;<i style="background:#dc2626"></i> Τέλος
-      &nbsp;&nbsp;<i style="background:#0f172a"></i> Στάσεις GPS
-      &nbsp;&nbsp;<span style="color:#0040df">━━</span> Διαδρομή
+      &nbsp;<i style="background:#dc2626"></i> Τέλος
+      &nbsp;<i style="background:#0f172a"></i> Στάσεις GPS
+      &nbsp;<span class="swatch" style="background:#0ea5e9"></span> Αργά
+      &nbsp;<span class="swatch" style="background:#0040df"></span> Κανονικά
+      &nbsp;<span class="swatch" style="background:#ea580c"></span> Γρήγορα
+      &nbsp;<span class="swatch" style="background:#dc2626"></span> Υψηλή
     </p>
 
     <div class="charts">
-      ${chartBlock('Ταχύτητα στο χρόνο', speedPath, '#0040df')}
-      ${chartBlock('Υψόμετρο', elevPath, '#0f766e')}
+      ${chartBlock('Ταχύτητα στο χρόνο', speedValues, { color: '#0040df', unit: ' km/h' })}
+      ${chartBlock('Υψόμετρο', elevValues, {
+        color: '#0f766e',
+        unit: ' m',
+        emptyHint: 'Χωρίς δεδομένα υψομέτρου στο GPS',
+      })}
     </div>
 
     <dl class="meta-grid">
