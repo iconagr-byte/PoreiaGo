@@ -26,6 +26,10 @@ import {
   segmentGpsSessions,
   summarizeRoutePoints,
 } from '../../lib/admin/fleetVehicleHistory.js';
+import {
+  buildExcursionReport,
+  exportExcursionReportHtml,
+} from '../../lib/admin/fleetExcursionReport.js';
 import { resolveVehicleTripTitle } from '../../lib/admin/fleetBusPillLabel.js';
 import { useFleetTelemetryEgress } from '../../context/FleetTelemetryContext.jsx';
 import { LEAFLET_BASEMAP } from '../../lib/maps/appleMapTheme.js';
@@ -34,6 +38,7 @@ import {
   ActiveFleetPanel,
   RouteAnalyticsCharts,
 } from './FleetRoutePlaybackExtras.jsx';
+import FleetExcursionReportPanel from './FleetExcursionReportPanel.jsx';
 
 function plateNorm(value) {
   return String(value || '')
@@ -827,6 +832,33 @@ export default function FleetRoutePlayback() {
     }
   };
 
+  const handleDriverReport = () => {
+    if (!points.length) {
+      setError('Φόρτωσε πρώτα διαδρομή για έκθεση οδηγού');
+      return;
+    }
+    try {
+      const report = buildExcursionReport(points, {
+        plate: vehicleCode || '',
+        driverName: driverLabel || '',
+        tripId: parseInt(tripId, 10) || null,
+        tripTitle: driverLabel
+          ? `Εκδρομή · ${driverLabel}`
+          : vehicleCode
+            ? `Εκδρομή · ${vehicleCode}`
+            : 'Εκδρομή λεωφορείου',
+        dateLabel: filterHint || undefined,
+        sessionLabel: activeSession
+          ? `Διαδρομή ${activeSession.index}`
+          : 'Όλη η διαδρομή',
+        officeName: 'PoreiaGo',
+      });
+      exportExcursionReportHtml(report, { autoPrint: true });
+    } catch (err) {
+      setError(err.message || 'Αποτυχία έκθεσης');
+    }
+  };
+
   const center = position ? [position.lat, position.lng] : positions[0] || [38.5, 23.0];
   const filterHint =
     dateFilter === 'today'
@@ -885,7 +917,7 @@ export default function FleetRoutePlayback() {
         <div>
           <h2 className="font-headline-md font-bold">Ιστορικό Διαδρομής</h2>
           <p className="text-sm text-on-surface-variant">
-            Ενεργός στόλος · αποθηκευμένες διαδρομές · αναπαραγωγή με γραφήματα ταχύτητας
+            Ενεργός στόλος · αναπαραγωγή · έκθεση οδηγού με ταχύτητες, υψόμετρα και στάσεις
           </p>
         </div>
         <div className="flex flex-wrap items-end gap-2">
@@ -1236,6 +1268,16 @@ export default function FleetRoutePlayback() {
               >
                 {exporting === 'kml' ? 'KML…' : 'KML'}
               </button>
+              <button
+                type="button"
+                disabled={!points.length}
+                onClick={handleDriverReport}
+                className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-2xl bg-[#0040df] text-white text-sm font-bold shadow-sm disabled:opacity-60 hover:bg-[#0036bf]"
+                title="Έκθεση διαδρομής για τον οδηγό (εκτύπωση / PDF)"
+              >
+                <span className="material-symbols-outlined text-[18px]">description</span>
+                Έκθεση οδηγού
+              </button>
               <label className="text-sm flex items-center gap-2 ml-auto">
                 <span className="text-slate-500 font-semibold">Ταχύτητα</span>
                 <input
@@ -1295,6 +1337,25 @@ export default function FleetRoutePlayback() {
                 setPlaying(false);
                 setIndex(idx);
               }}
+            />
+
+            <FleetExcursionReportPanel
+              points={points}
+              plate={vehicleCode || ''}
+              driverName={driverLabel || ''}
+              tripId={parseInt(tripId, 10) || null}
+              tripTitle={
+                driverLabel
+                  ? `Εκδρομή · ${driverLabel}`
+                  : vehicleCode
+                    ? `Εκδρομή · ${vehicleCode}`
+                    : 'Εκδρομή λεωφορείου'
+              }
+              dateLabel={filterHint || ''}
+              sessionLabel={
+                activeSession ? `Διαδρομή ${activeSession.index}` : 'Όλη η διαδρομή'
+              }
+              onError={(msg) => setError(msg)}
             />
 
             <div className="h-[min(68vh,720px)] rounded-[26px] overflow-hidden border border-black/[0.06] shadow-level-2 ring-1 ring-black/[0.02]">
