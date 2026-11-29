@@ -70,7 +70,7 @@ class GpsRetentionSettingsTests(unittest.TestCase):
         from travel_platform.telemetry.settings_store import get_telemetry_settings
 
         settings = get_telemetry_settings()
-        self.assertEqual(settings.gps_retention_days, 90)
+        self.assertEqual(settings.gps_retention_days, 365)
 
 
 if __name__ == "__main__":

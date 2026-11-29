@@ -169,6 +169,8 @@ class TripRouteResponse(BaseModel):
     vehicle_code: str | None = None
     tenant_id: str
     point_count: int
+    total_matched: int | None = None
+    truncated: bool | None = None
     from_time: str | None = None
     to_time: str | None = None
     tracking_started_at: str | None = None
@@ -356,7 +358,7 @@ class TelemetrySettingsResponse(BaseModel):
     eta_refresh_seconds: int = Field(1, ge=1, le=1)
     eta_ws_push_seconds: int = Field(1, ge=1, le=1)
     driver_stale_seconds: int = Field(90, ge=30, le=600)
-    gps_retention_days: int = Field(90, ge=0, le=3650)
+    gps_retention_days: int = Field(365, ge=0, le=3650)
     driver_gps_max_per_minute: int = Field(120, ge=0, le=600)
     fleet_webhook_enabled: bool = True
     fleet_webhook_min_interval_sec: int = Field(30, ge=0, le=600)

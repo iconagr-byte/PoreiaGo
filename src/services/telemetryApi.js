@@ -299,7 +299,7 @@ export async function compareTripRoutes(tripA, tripB, { limit = 5000 } = {}, aut
 
 export async function fetchTripRoute(
   tripId,
-  { from, to, driverId, limit = 5000 } = {},
+  { from, to, driverId, limit = 10000 } = {},
   authHeaders = adminAuthHeaders(),
 ) {
   const params = new URLSearchParams();
@@ -322,7 +322,7 @@ export async function fetchTripRoute(
 /** Full vehicle GPS history (Teltonika / driver) — works without trip_id. */
 export async function fetchVehicleRoute(
   vehicleId,
-  { from, to, vehicleCode, limit = 5000 } = {},
+  { from, to, vehicleCode, limit = 10000 } = {},
   authHeaders = adminAuthHeaders(),
 ) {
   const params = new URLSearchParams();

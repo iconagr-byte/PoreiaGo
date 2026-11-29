@@ -86,6 +86,7 @@ def _point_payload(
     recorded_at: datetime | str | None = None,
     trip_id: int | None = None,
     driver_id: str | None = None,
+    vehicle_code: str | None = None,
 ) -> dict[str, Any]:
     if isinstance(recorded_at, datetime):
         ts = recorded_at.astimezone(timezone.utc).isoformat()
@@ -93,6 +94,7 @@ def _point_payload(
         ts = str(recorded_at)
     else:
         ts = datetime.now(timezone.utc).isoformat()
+    plate = str(vehicle_code or "").strip() or None
     return {
         "lat": round(float(lat), 6),
         "lng": round(float(lng), 6),
@@ -101,6 +103,8 @@ def _point_payload(
         "t": ts,
         "trip_id": trip_id,
         "driver_id": str(driver_id) if driver_id else None,
+        "vehicle_code": plate,
+        "bus_plate": plate,
     }
 
 
@@ -121,6 +125,7 @@ async def append_trail_point(
     recorded_at: datetime | str | None = None,
     trip_id: int | None = None,
     driver_id: str | None = None,
+    vehicle_code: str | None = None,
 ) -> bool:
     """Append one GPS point to the vehicle trail (deduped by min move)."""
     tid = str(tenant_id or "").strip()
@@ -138,6 +143,7 @@ async def append_trail_point(
         recorded_at=recorded_at,
         trip_id=trip_id,
         driver_id=driver_id,
+        vehicle_code=vehicle_code,
     )
     key = _trail_key(tid, vid)
     max_n = _max_points()

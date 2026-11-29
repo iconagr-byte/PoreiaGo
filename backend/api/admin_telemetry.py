@@ -264,7 +264,7 @@ async def admin_trip_route_playback(
     from_time: datetime | None = Query(default=None, alias="from"),
     to_time: datetime | None = Query(default=None, alias="to"),
     driver_id: str | None = Query(default=None),
-    limit: int = Query(5000, ge=1, le=10000),
+    limit: int = Query(10000, ge=1, le=50000),
 ):
     """Ιστορική διαδρομή δρομολογίου από live GPS οδηγού (buffer + PostGIS)."""
     payload = await fetch_trip_route(
@@ -287,7 +287,7 @@ async def admin_vehicle_route_playback(
     from_time: datetime | None = Query(default=None, alias="from"),
     to_time: datetime | None = Query(default=None, alias="to"),
     vehicle_code: str | None = Query(default=None),
-    limit: int = Query(5000, ge=1, le=10000),
+    limit: int = Query(10000, ge=1, le=50000),
 ):
     """Πλήρες ιστορικό κίνησης οχήματος (Teltonika / οδηγός) — χωρίς απαίτηση trip_id."""
     from travel_platform.telemetry.trip_route_service import fetch_vehicle_route
@@ -296,7 +296,7 @@ async def admin_vehicle_route_playback(
         session,
         tenant_id=tenant_id,
         vehicle_id=vehicle_id,
-        vehicle_code=(vehicle_code or "").strip().upper() or None,
+        vehicle_code=(vehicle_code or "").strip() or None,
         from_time=from_time,
         to_time=to_time,
         limit=limit,

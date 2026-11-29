@@ -392,12 +392,14 @@ export default function FleetRoutePlayback() {
     setPlaying(false);
   }, [route]);
 
-  const applyRouteData = useCallback((data, { emptyHint } = {}) => {
+  const applyRouteData = useCallback((data, { emptyHint, loadedHint } = {}) => {
     setRoute(data);
     setSelectedSessionId('all');
     if (!data?.point_count && !data?.points?.length) {
       setError(emptyHint || 'Δεν βρέθηκαν GPS σημεία για την επιλεγμένη περίοδο.');
+      return;
     }
+    setError(loadedHint ? String(loadedHint).trim() : '');
   }, []);
 
   const loadRoute = useCallback(async () => {
@@ -405,8 +407,10 @@ export default function FleetRoutePlayback() {
     const hasTrip = Number.isFinite(tid) && tid >= 1;
     const vid = String(vehicleId || '').trim();
     const code = String(vehicleCode || '').trim();
-    // Catalog driver may only carry a plate — still loadable by vehicle_code.
-    if (!hasTrip && !vid && !code) {
+    // History is plate/vehicle scoped so prior days stay visible even when a
+    // live trip_id is filled — trip-only fetch hides other excursions.
+    const preferVehicle = Boolean(code || (vid && vid !== 'by-plate'));
+    if (!preferVehicle && !hasTrip) {
       setError('Επιλέξτε οδηγό ή λεωφορείο (ή πινακίδα / δρομολόγιο) και πατήστε Φόρτωση');
       return;
     }
@@ -415,16 +419,19 @@ export default function FleetRoutePlayback() {
     setError('');
     setPlaying(false);
     try {
-      const data = hasTrip
-        ? await fetchTripRoute(tid, {
-            from,
-            to,
-            driverId: driverId.trim() || undefined,
-          })
-        : await fetchVehicleRoute(vid || 'by-plate', {
+      const HISTORY_LIMIT = 10000;
+      const data = preferVehicle
+        ? await fetchVehicleRoute(vid || 'by-plate', {
             from,
             to,
             vehicleCode: code || undefined,
+            limit: HISTORY_LIMIT,
+          })
+        : await fetchTripRoute(tid, {
+            from,
+            to,
+            driverId: driverId.trim() || undefined,
+            limit: HISTORY_LIMIT,
           });
       const scope =
         dateFilter === 'today'
@@ -440,8 +447,13 @@ export default function FleetRoutePlayback() {
         liveVehicles.length > 0
           ? ' Δοκιμάστε ενεργό όχημα από τον live χάρτη παρακάτω.'
           : ' Αν δεν υπάρχει ιστορικό, ελέγξτε ότι το όχημα/οδηγός έστελνε GPS στην περίοδο.';
+      const truncNote =
+        data?.truncated || (Number(data?.total_matched) > Number(data?.point_count || 0))
+          ? ' Εμφανίζονται τα πιο πρόσφατα σημεία της περιόδου (πολύ πυκνό GPS).'
+          : '';
       applyRouteData(data, {
         emptyHint: `Δεν βρέθηκαν GPS σημεία ${scope}.${emptyExtra}`,
+        loadedHint: truncNote || undefined,
       });
     } catch (err) {
       setError(err.message || 'Αποτυχία φόρτωσης διαδρομής');
@@ -463,32 +475,32 @@ export default function FleetRoutePlayback() {
   const loadFromLiveVehicle = useCallback(
     (vehicle) => {
       if (!vehicle) return;
+      // Keep trip id for export/context, but always load by plate so multi-day
+      // history is not scoped to a single excursion.
       setTripId(vehicle.trip_id ? String(vehicle.trip_id) : '');
       setDriverId(vehicle.driver_id || '');
       setDriverLabel(vehicle.name || '');
       setVehicleId(vehicle.vehicle_id || '');
       setVehicleCode(vehicle.plate || '');
-      setDateFilter('today');
-      const { from, to } = resolveDateRange('today', customDate);
+      const { from, to } = resolveDateRange(dateFilter, customDate);
       setLoading(true);
       setError('');
       setPlaying(false);
-      const promise = vehicle.trip_id
-        ? fetchTripRoute(Number(vehicle.trip_id), {
-            from,
-            to,
-            driverId: vehicle.driver_id || undefined,
-          })
-        : fetchVehicleRoute(vehicle.vehicle_id || 'by-plate', {
-            from,
-            to,
-            vehicleCode: vehicle.plate || undefined,
-          });
-      promise
+      fetchVehicleRoute(vehicle.vehicle_id || 'by-plate', {
+        from,
+        to,
+        vehicleCode: vehicle.plate || undefined,
+        limit: 10000,
+      })
         .then((data) => {
+          const truncNote =
+            data?.truncated || (Number(data?.total_matched) > Number(data?.point_count || 0))
+              ? ' Εμφανίζονται τα πιο πρόσφατα σημεία της περιόδου (πολύ πυκνό GPS).'
+              : '';
           applyRouteData(data, {
             emptyHint:
-              'Δεν υπάρχουν ακόμα αποθηκευμένα σημεία για αυτό το όχημα — μόλις σταλεί GPS θα εμφανιστούν εδώ ως είσοδος/έξοδος.',
+              'Δεν υπάρχουν ακόμα αποθηκευμένα σημεία για αυτό το όχημα — μόλις σταλεί GPS θα εμφανιστούν εδώ.',
+            loadedHint: truncNote || undefined,
           });
         })
         .catch((err) => {
@@ -497,7 +509,7 @@ export default function FleetRoutePlayback() {
         })
         .finally(() => setLoading(false));
     },
-    [customDate, applyRouteData],
+    [dateFilter, customDate, applyRouteData],
   );
 
   // URL deep-link → load immediately (no Φόρτωση click).
