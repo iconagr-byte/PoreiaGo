@@ -67,8 +67,9 @@ const BUS_ICON_CACHE = new Map();
 const BUS_ICON_CACHE_MAX = 80;
 
 const busIcon = (vehicle) => {
+  // Fine steps so Waze-smooth heading does not jump in 15° chunks.
   const headingRaw = Number.isFinite(Number(vehicle?.heading)) ? Number(vehicle.heading) : 0;
-  const heading = Math.round(headingRaw / 15) * 15;
+  const heading = Math.round(headingRaw / 3) * 3;
   const speed = formatSpeedKmh(vehicle);
   const img = resolveSiteAssetUrl(resolveFleetMarkerImage(vehicle));
   const label = formatFleetBusPillLabel(vehicle);
