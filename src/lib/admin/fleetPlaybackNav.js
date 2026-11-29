@@ -18,8 +18,21 @@ export function localDaysRangeIso(days = 7) {
   return { from: start.toISOString(), to: end.toISOString() };
 }
 
+/** Χθεσινή ημερολογιακή ημέρα (τοπική ζώνη προγράμματος). */
+export function yesterdayIsoDate(base = new Date()) {
+  const d = new Date(base);
+  d.setDate(d.getDate() - 1);
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
 export function resolvePlaybackDateRange(dateKey, customDate = '') {
   if (dateKey === 'today') return localDayRangeIso();
+  if (dateKey === 'yesterday') {
+    const y = yesterdayIsoDate();
+    const [yy, mm, dd] = y.split('-').map(Number);
+    return localDayRangeIso(new Date(yy, mm - 1, dd));
+  }
   if (dateKey === '7d') return localDaysRangeIso(7);
   if (dateKey === 'custom' && /^\d{4}-\d{2}-\d{2}$/.test(customDate)) {
     const [y, m, d] = customDate.split('-').map(Number);
@@ -84,6 +97,8 @@ export function parsePlaybackFilters(searchParams) {
   let to;
   if (dateKey === 'today') {
     ({ from, to } = localDayRangeIso());
+  } else if (dateKey === 'yesterday') {
+    ({ from, to } = resolvePlaybackDateRange('yesterday'));
   } else if (dateKey === '7d') {
     ({ from, to } = localDaysRangeIso(7));
   } else if (/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) {

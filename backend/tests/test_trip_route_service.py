@@ -3,10 +3,17 @@
 from __future__ import annotations
 
 import unittest
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from unittest.mock import AsyncMock, MagicMock, patch
+from uuid import UUID
 
-from travel_platform.telemetry.trip_route_service import _row_to_point, fetch_trip_route
+from travel_platform.telemetry.trip_route_service import (
+    _as_utc_naive,
+    _in_time_window,
+    _row_to_point,
+    fetch_trip_route,
+    fetch_vehicle_route,
+)
 
 DEMO_TENANT = "00000000-0000-0000-0000-000000000001"
 
@@ -29,6 +36,22 @@ class TripRoutePointTests(unittest.TestCase):
         self.assertAlmostEqual(point["lat"], 38.246)
         self.assertAlmostEqual(point["lng"], 21.735)
         self.assertEqual(point["speed_kmh"], 55.5)
+
+    def test_as_utc_naive_strips_offset(self):
+        aware = datetime(2026, 11, 28, 22, 0, tzinfo=timezone.utc)
+        naive = _as_utc_naive(aware)
+        self.assertIsNone(naive.tzinfo)
+        self.assertEqual(naive.hour, 22)
+
+    def test_in_time_window_accepts_yesterday_iso(self):
+        yesterday = datetime.now(timezone.utc) - timedelta(days=1)
+        start = yesterday.replace(hour=0, minute=0, second=0, microsecond=0)
+        end = yesterday.replace(hour=23, minute=59, second=59, microsecond=999000)
+        mid = yesterday.replace(hour=12, minute=0, second=0, microsecond=0)
+        self.assertTrue(_in_time_window(mid.isoformat(), start, end))
+        self.assertFalse(
+            _in_time_window((start - timedelta(hours=1)).isoformat(), start, end),
+        )
 
 
 class FetchTripRouteTests(unittest.IsolatedAsyncioTestCase):
@@ -85,6 +108,72 @@ class FetchTripRouteTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(payload["point_count"], 1)
         self.assertEqual(payload["trip_id"], 5)
         self.assertAlmostEqual(payload["points"][0]["lat"], 38.1)
+
+
+class FetchVehicleRouteTests(unittest.IsolatedAsyncioTestCase):
+    async def test_fetch_vehicle_passes_naive_bounds_and_imei(self):
+        yesterday = datetime(2026, 11, 28, 12, 0, tzinfo=timezone.utc)
+        row = {
+            "id": 9,
+            "trip_id": None,
+            "driver_id": None,
+            "vehicle_id": "11111111-1111-1111-1111-111111111111",
+            "recorded_at": yesterday,
+            "speed_kmh": 40,
+            "heading_deg": None,
+            "lat": 38.2,
+            "lng": 23.8,
+            "raw_payload": {"imei": "861076085468260", "bus_plate": "EEX1234"},
+        }
+        mapping = MagicMock()
+        mapping.all.return_value = [row]
+        result_mock = MagicMock()
+        result_mock.mappings.return_value = mapping
+        result_mock.scalar.return_value = 1
+
+        expand_mapping = MagicMock()
+        expand_mapping.all.return_value = [{"vid": "11111111-1111-1111-1111-111111111111"}]
+        expand_mock = MagicMock()
+        expand_mock.mappings.return_value = expand_mapping
+
+        session = AsyncMock()
+        # expand → count → select
+        session.execute = AsyncMock(side_effect=[expand_mock, result_mock, result_mock])
+
+        live = MagicMock()
+        live.find_vehicle_id.return_value = None
+        live.vehicle_meta_async = AsyncMock(return_value={})
+
+        with (
+            patch("travel_platform.telemetry.processor.get_live_fleet", return_value=live),
+            patch(
+                "travel_platform.telemetry.trip_route_service._resolve_plate_imei",
+                return_value="861076085468260",
+            ),
+            patch("travel_platform.telemetry.coordinate_buffer.peek_matching", return_value=[]),
+            patch(
+                "travel_platform.telemetry.live_fleet_trail_redis.load_trail",
+                new_callable=AsyncMock,
+                return_value=[],
+            ),
+        ):
+            payload = await fetch_vehicle_route(
+                session,
+                tenant_id=UUID(DEMO_TENANT),
+                vehicle_id="by-plate",
+                vehicle_code="EEX-1234",
+                from_time=datetime(2026, 11, 27, 22, 0, tzinfo=timezone.utc),
+                to_time=datetime(2026, 11, 28, 21, 59, 59, tzinfo=timezone.utc),
+                limit=500,
+            )
+
+        self.assertEqual(payload["point_count"], 1)
+        self.assertAlmostEqual(payload["points"][0]["lat"], 38.2)
+        # Bounds sent to SQL must be timezone-naive UTC.
+        count_params = session.execute.await_args_list[1].args[1]
+        self.assertIsNone(count_params["from_time"].tzinfo)
+        self.assertEqual(count_params["from_time"], datetime(2026, 11, 27, 22, 0))
+        self.assertEqual(count_params["imei"], "861076085468260")
 
 
 if __name__ == "__main__":

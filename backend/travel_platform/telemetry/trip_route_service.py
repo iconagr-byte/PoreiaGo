@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any
 from uuid import UUID
 
@@ -38,6 +38,72 @@ def _is_uuid(value: str | None) -> bool:
         return False
 
 
+def _as_utc_naive(value: datetime | None) -> datetime | None:
+    """Normalize query bounds for TIMESTAMP WITHOUT TIME ZONE columns."""
+    if value is None:
+        return None
+    if not isinstance(value, datetime):
+        return value
+    if value.tzinfo is None:
+        return value
+    return value.astimezone(timezone.utc).replace(tzinfo=None)
+
+
+def _parse_point_ts(value: str | datetime | None) -> datetime | None:
+    if value is None:
+        return None
+    if isinstance(value, datetime):
+        return value if value.tzinfo else value.replace(tzinfo=timezone.utc)
+    try:
+        raw = str(value).strip()
+        if raw.endswith("Z"):
+            raw = raw[:-1] + "+00:00"
+        ts = datetime.fromisoformat(raw)
+        return ts if ts.tzinfo else ts.replace(tzinfo=timezone.utc)
+    except Exception:
+        return None
+
+
+def _in_time_window(
+    recorded_at: str | datetime | None,
+    from_time: datetime | None,
+    to_time: datetime | None,
+) -> bool:
+    """Inclusive window check that tolerates aware/naive mixes."""
+    if from_time is None and to_time is None:
+        return True
+    ts = _parse_point_ts(recorded_at)
+    if ts is None:
+        return True
+    lo = _parse_point_ts(from_time) if from_time is not None else None
+    hi = _parse_point_ts(to_time) if to_time is not None else None
+    try:
+        if lo is not None and ts < lo:
+            return False
+        if hi is not None and ts > hi:
+            return False
+    except TypeError:
+        return True
+    return True
+
+
+def _resolve_plate_imei(tenant_id: UUID, vehicle_code: str | None) -> str | None:
+    if not vehicle_code:
+        return None
+    try:
+        from travel_platform.telemetry.teltonika.device_store import (
+            get_enabled_device_by_vehicle_code,
+            normalize_imei,
+        )
+
+        device = get_enabled_device_by_vehicle_code(str(tenant_id), vehicle_code)
+        imei = normalize_imei((device or {}).get("imei"))
+        return imei or None
+    except Exception:
+        logger.debug("plate→imei resolve skipped", exc_info=True)
+        return None
+
+
 async def fetch_trip_route(
     session: AsyncSession,
     *,
@@ -59,8 +125,8 @@ async def fetch_trip_route(
     params: dict[str, Any] = {
         "tenant_id": str(tenant_id),
         "trip_id": trip_id,
-        "from_time": from_time,
-        "to_time": to_time,
+        "from_time": _as_utc_naive(from_time),
+        "to_time": _as_utc_naive(to_time),
         "driver_uuid": driver_uuid,
         "driver_key": driver_key,
         "limit": cap,
@@ -331,14 +397,21 @@ async def fetch_vehicle_route(
             if _is_uuid(candidate):
                 vehicle_uuid = candidate
                 break
+
+    # Teltonika IMEI survives ephemeral vehicle UUIDs — critical for prior days.
+    imei = _resolve_plate_imei(tenant_id, code_norm or code_display or vid)
+
+    from_bound = _as_utc_naive(from_time)
+    to_bound = _as_utc_naive(to_time)
     params: dict[str, Any] = {
         "tenant_id": str(tenant_id),
         "vehicle_uuid": vehicle_uuid,
         "vehicle_id": vid,
         "vehicle_code": code_display,
         "vehicle_code_norm": code_norm,
-        "from_time": from_time,
-        "to_time": to_time,
+        "imei": imei,
+        "from_time": from_bound,
+        "to_time": to_bound,
         "limit": cap,
     }
     # Extra live UUID matches (ephemeral ids change after restart).
@@ -353,12 +426,7 @@ async def fetch_vehicle_route(
     plate_bus = _plate_sql_norm("raw_payload->>'bus_plate'")
     plate_code = _plate_sql_norm("raw_payload->>'vehicle_code'")
     plate_plate = _plate_sql_norm("raw_payload->>'plate'")
-    match_sql = f"""
-              (
-                (:vehicle_uuid IS NOT NULL AND vehicle_id = CAST(:vehicle_uuid AS uuid))
-                OR ({live_sql})
-                OR (:vehicle_id IS NOT NULL AND raw_payload->>'vehicle_id' = :vehicle_id)
-                OR (
+    plate_match_sql = f"""
                   :vehicle_code_norm IS NOT NULL AND (
                     {plate_bus} = :vehicle_code_norm
                     OR {plate_code} = :vehicle_code_norm
@@ -367,7 +435,59 @@ async def fetch_vehicle_route(
                     OR UPPER(COALESCE(raw_payload->>'vehicle_code', '')) = :vehicle_code
                     OR UPPER(COALESCE(raw_payload->>'plate', '')) = :vehicle_code
                   )
-                )
+    """
+    imei_match_sql = """
+                  :imei IS NOT NULL AND (
+                    raw_payload->>'imei' = :imei
+                    OR regexp_replace(COALESCE(raw_payload->>'imei', ''), '[^0-9]', '', 'g') = :imei
+                  )
+    """
+    identity_sql = f"""
+              (
+                (:vehicle_uuid IS NOT NULL AND vehicle_id = CAST(:vehicle_uuid AS uuid))
+                OR ({live_sql})
+                OR (:vehicle_id IS NOT NULL AND raw_payload->>'vehicle_id' = :vehicle_id)
+                OR ({plate_match_sql})
+                OR ({imei_match_sql})
+              )
+    """
+
+    # Expand historical vehicle UUIDs that shared this plate/IMEI (even if some
+    # older rows lack plate stamps after a live-id rotation).
+    hist_vids: list[str] = []
+    try:
+        expand_sql = f"""
+            SELECT DISTINCT vehicle_id::text AS vid
+            FROM trip_coordinates
+            WHERE tenant_id = CAST(:tenant_id AS uuid)
+              AND vehicle_id IS NOT NULL
+              AND (
+                ({plate_match_sql})
+                OR ({imei_match_sql})
+                OR (:vehicle_uuid IS NOT NULL AND vehicle_id = CAST(:vehicle_uuid AS uuid))
+                OR ({live_sql})
+              )
+            LIMIT 40
+        """
+        expand_result = await session.execute(text(expand_sql), params)
+        for row in expand_result.mappings().all():
+            cand = str(row.get("vid") or "").strip()
+            if cand and _is_uuid(cand) and cand not in hist_vids:
+                hist_vids.append(cand)
+    except Exception:
+        logger.debug("historical vehicle_id expand skipped", exc_info=True)
+
+    hist_clauses: list[str] = []
+    for idx, hist_vid in enumerate(hist_vids):
+        key = f"hist_vid_{idx}"
+        params[key] = hist_vid
+        hist_clauses.append(f"vehicle_id = CAST(:{key} AS uuid)")
+    hist_sql = (" OR ".join(hist_clauses)) if hist_clauses else "FALSE"
+
+    match_sql = f"""
+              (
+                {identity_sql}
+                OR ({hist_sql})
               )
     """
     sql = f"""
@@ -413,11 +533,84 @@ async def fetch_vehicle_route(
         logger.warning("vehicle route query failed: %s", exc)
         db_error = "database_unavailable"
 
+    # Merge not-yet-flushed buffer points for this plate / vehicle.
+    try:
+        from travel_platform.telemetry.coordinate_buffer import peek_matching
+
+        pending = peek_matching(
+            tenant_id=str(tenant_id),
+            from_time=from_time,
+            to_time=to_time,
+            limit=cap,
+        )
+        existing = {
+            (p.get("recorded_at"), round(p["lat"], 6), round(p["lng"], 6)) for p in points
+        }
+        plate_keys = {x for x in (code_norm, code_display, (code_norm or "").upper()) if x}
+        for idx, row in enumerate(pending or []):
+            raw = row.raw if isinstance(row.raw, dict) else {}
+            row_vid = str(row.vehicle_id or raw.get("vehicle_id") or "")
+            row_plate = str(
+                raw.get("bus_plate") or raw.get("vehicle_code") or raw.get("plate") or ""
+            ).strip()
+            row_imei = str(raw.get("imei") or "").strip()
+            matched = False
+            if vid and row_vid and row_vid == str(vid):
+                matched = True
+            elif row_vid and row_vid in set(live_vids) | set(hist_vids):
+                matched = True
+            elif plate_keys and row_plate:
+                try:
+                    from travel_platform.telemetry.tracker_priority import normalize_vehicle_plate
+
+                    matched = normalize_vehicle_plate(row_plate) in {
+                        normalize_vehicle_plate(p) for p in plate_keys
+                    }
+                except Exception:
+                    matched = row_plate.upper() in {p.upper() for p in plate_keys}
+            elif imei and row_imei and "".join(ch for ch in row_imei if ch.isdigit()) == imei:
+                matched = True
+            if not matched:
+                continue
+            recorded_at = (
+                row.recorded_at.isoformat()
+                if isinstance(row.recorded_at, datetime)
+                else str(row.recorded_at or "")
+            )
+            if not _in_time_window(recorded_at, from_time, to_time):
+                continue
+            key = (recorded_at, round(float(row.lat), 6), round(float(row.lng), 6))
+            if key in existing:
+                continue
+            points.append(
+                {
+                    "id": -(10_000 + idx),
+                    "trip_id": row.trip_id,
+                    "driver_id": row.driver_id,
+                    "vehicle_id": row_vid or vid,
+                    "lat": float(row.lat),
+                    "lng": float(row.lng),
+                    "speed_kmh": float(row.speed_kmh or 0),
+                    "heading_deg": float(row.heading_deg) if row.heading_deg is not None else None,
+                    "altitude_m": None,
+                    "satellites": None,
+                    "recorded_at": recorded_at or None,
+                    "source": str(raw.get("source") or "buffer"),
+                    "imei": row_imei or imei,
+                    "bus_plate": row_plate or code,
+                },
+            )
+            existing.add(key)
+    except Exception:
+        logger.debug("vehicle buffer merge skipped", exc_info=True)
+
     # Merge live Redis trail for the active vehicle session(s).
     try:
         from travel_platform.telemetry.live_fleet_trail_redis import load_trail
 
-        trail_ids = list(dict.fromkeys([*(live_vids or []), *( [vid] if vid else [])]))
+        trail_ids = list(
+            dict.fromkeys([*(live_vids or []), *(hist_vids or []), *([vid] if vid else [])]),
+        )
         existing = {
             (p.get("recorded_at"), round(p["lat"], 6), round(p["lng"], 6)) for p in points
         }
@@ -432,15 +625,8 @@ async def fetch_vehicle_route(
                 key = (recorded_at, round(lat, 6), round(lng, 6))
                 if key in existing:
                     continue
-                if from_time or to_time:
-                    try:
-                        ts = datetime.fromisoformat(recorded_at.replace("Z", "+00:00"))
-                        if from_time is not None and ts < from_time:
-                            continue
-                        if to_time is not None and ts > to_time:
-                            continue
-                    except Exception:
-                        pass
+                if not _in_time_window(recorded_at, from_time, to_time):
+                    continue
                 points.append(
                     {
                         "id": -(idx + 1),
@@ -455,7 +641,7 @@ async def fetch_vehicle_route(
                         "satellites": None,
                         "recorded_at": recorded_at or None,
                         "source": "live_trail",
-                        "imei": None,
+                        "imei": imei,
                         "bus_plate": code,
                     },
                 )
@@ -465,6 +651,10 @@ async def fetch_vehicle_route(
             points = points[-cap:]
     except Exception:
         logger.debug("vehicle live trail merge skipped", exc_info=True)
+
+    points.sort(key=lambda p: p.get("recorded_at") or "")
+    if len(points) > cap:
+        points = points[-cap:]
 
     if not started:
         started = points[0]["recorded_at"] if points else None
