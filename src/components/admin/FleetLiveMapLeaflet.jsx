@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo } from 'react';
 import { MapContainer, TileLayer, Marker, Popup, ZoomControl, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import '../../styles/fleet-live-map.css';
 import { useAnimatedFleetVehicles } from '../../hooks/useAnimatedFleetVehicles.js';
+import { useLiveFleetFollowCamera } from '../../hooks/useLiveFleetFollowCamera.js';
 import { useFleetVehicleTrails } from '../../hooks/useFleetVehicleTrails.js';
 import FleetHeatmapLayer from './FleetHeatmapLayer.jsx';
 import FleetLiveVehiclePopupCard from './FleetLiveVehiclePopupCard.jsx';
@@ -27,14 +28,31 @@ import FleetMapFlyTo from './FleetMapFlyTo.jsx';
 import FleetLiveTrailsLeaflet from './FleetLiveTrailsLeaflet.jsx';
 import GreecePlacesLeafletLayer from './GreecePlacesLeafletLayer.jsx';
 import { APPLE_LEAFLET_TILES } from '../../lib/maps/appleMapTheme.js';
-import { resolveFleetFitMaxZoom, resolveFleetFitPadding } from '../../lib/admin/fleetMapFit.js';
-import {
-  boundsBoxFromLeaflet,
-  haversineMeters,
-  lngLatInPaddedBounds,
-  pickFollowTarget,
-  shouldPanToFollowTarget,
-} from '../../lib/admin/fleetMapFollow.js';
+import { boundsBoxFromLeaflet } from '../../lib/admin/fleetMapFollow.js';
+
+const LEAFLET_FOLLOW_ADAPTER = {
+  getMapCenter: (map) => {
+    const c = map.getCenter();
+    return { lat: c.lat, lng: c.lng };
+  },
+  getBoundsBox: (map) => boundsBoxFromLeaflet(map.getBounds()),
+  getZoom: (map) => map.getZoom(),
+  jumpTo: (map, lat, lng) => {
+    map.setView([lat, lng], map.getZoom(), { animate: false });
+  },
+  flyToOne: (map, lat, lng, zoom) => {
+    map.setView([lat, lng], zoom, { animate: true });
+  },
+  fitMany: (map, pts, { pad, maxZoom, durationMs }) => {
+    const bounds = L.latLngBounds(pts.map((v) => [v.lat, v.lng]));
+    map.fitBounds(bounds, {
+      padding: [pad, pad],
+      maxZoom,
+      animate: true,
+      duration: (durationMs || 700) / 1000,
+    });
+  },
+};
 
 function escapeAttr(value) {
   return String(value || '')
@@ -93,9 +111,7 @@ const busIcon = (vehicle) => {
 };
 
 function LeafletAnimatedMarkers({ vehicles, onVehicleHistory }) {
-  const display = useAnimatedFleetVehicles(vehicles);
-
-  return display.map((v) => (
+  return vehicles.map((v) => (
     <Marker
       key={v.id}
       position={[v.lat, v.lng]}
@@ -117,111 +133,21 @@ function LeafletAnimatedMarkers({ vehicles, onVehicleHistory }) {
   ));
 }
 
-/** Fit on pin-set / «Κέντρο στόλου»; keep the tracked pin centered on GPS ticks. */
-function FitBounds({ vehicles, fitNonce = 0, followId = null }) {
+/** Fit on pin-set / «Κέντρο στόλου»; RAF-lock the tracked pin to map center. */
+function FitBounds({ displayVehicles, sourceVehicles, fitNonce = 0, followId = null }) {
   const map = useMap();
-  const fittedIdsRef = useRef('');
-  const programmaticRef = useRef(false);
-  const draggingRef = useRef(false);
-  const lastNonceRef = useRef(fitNonce);
-  const [recapture, setRecapture] = useState(0);
-
-  useEffect(() => {
-    const onDragStart = () => {
-      if (programmaticRef.current) return;
-      draggingRef.current = true;
-    };
-    const onDragEnd = () => {
-      draggingRef.current = false;
-      setRecapture((n) => n + 1);
-    };
-    const onMoveEnd = () => {
-      programmaticRef.current = false;
-    };
-    map.on('dragstart', onDragStart);
-    map.on('dragend', onDragEnd);
-    map.on('moveend', onMoveEnd);
-    return () => {
-      map.off('dragstart', onDragStart);
-      map.off('dragend', onDragEnd);
-      map.off('moveend', onMoveEnd);
-    };
-  }, [map]);
-
-  useEffect(() => {
-    if (!vehicles?.length) return;
-    const pts = vehicles.filter(
-      (v) => Number.isFinite(Number(v.lat)) && Number.isFinite(Number(v.lng)),
-    );
-    if (!pts.length) return;
-    const ids = pts
-      .map((v) => v.id || v.vehicle_id || `${v.lat},${v.lng}`)
-      .sort()
-      .join('|');
-    const force = fitNonce !== lastNonceRef.current;
-    const pinSetChanged = ids !== fittedIdsRef.current;
-    if (force || pinSetChanged) {
-      lastNonceRef.current = fitNonce;
-      fittedIdsRef.current = ids;
-      const count = pts.length;
-      const maxZoom = resolveFleetFitMaxZoom(count);
-      const pad = resolveFleetFitPadding(count);
-      programmaticRef.current = true;
-      if (count === 1) {
-        map.setView([pts[0].lat, pts[0].lng], maxZoom, { animate: true });
-        return;
-      }
-      const bounds = L.latLngBounds(pts.map((v) => [v.lat, v.lng]));
-      map.fitBounds(bounds, { padding: [pad, pad], maxZoom, animate: true });
-      return;
-    }
-
-    const follow = pickFollowTarget(
-      pts.filter((v) => !String(v.id || '').startsWith('sos-')),
-      followId,
-    );
-    if (follow) {
-      const center = map.getCenter();
-      const dist = haversineMeters(center.lat, center.lng, follow.lat, follow.lng);
-      const pinInView = lngLatInPaddedBounds(
-        follow.lng,
-        follow.lat,
-        boundsBoxFromLeaflet(map.getBounds()),
-        0.1,
-      );
-      if (
-        !shouldPanToFollowTarget({
-          speedKmh: follow.speed ?? follow.speed_kmh,
-          distanceFromCenterM: dist,
-          pinInView,
-          dragging: draggingRef.current,
-        })
-      ) {
-        return;
-      }
-      programmaticRef.current = true;
-      map.panTo([follow.lat, follow.lng], { animate: true, duration: 0.7, noMoveStart: true });
-      return;
-    }
-
-    if (draggingRef.current) return;
-    const view = map.getBounds().pad(-0.1);
-    const left = pts.some((p) => !view.contains([p.lat, p.lng]));
-    if (!left) return;
-    const pad = resolveFleetFitPadding(pts.length);
-    programmaticRef.current = true;
-    const bounds = L.latLngBounds(pts.map((v) => [v.lat, v.lng]));
-    map.fitBounds(bounds, {
-      padding: [pad, pad],
-      maxZoom: map.getZoom(),
-      animate: true,
-    });
-  }, [vehicles, map, fitNonce, followId, recapture]);
-
+  useLiveFleetFollowCamera({
+    map,
+    displayVehicles,
+    sourceVehicles,
+    followId,
+    fitNonce,
+    adapter: LEAFLET_FOLLOW_ADAPTER,
+  });
   return null;
 }
 
-/** Leaflet fallback — high-tech dark basemap + ελληνικές ετικέτες. */
+/** Leaflet fallback — OSM light basemap + ελληνικές ετικέτες. */
 export default function FleetLiveMapLeaflet({
   vehicles,
   trailVehicles,
@@ -241,11 +167,17 @@ export default function FleetLiveMapLeaflet({
   onVehicleHistory,
   onClearSos = null,
 }) {
-  const fitPoints = useMemo(() => {
+  const display = useAnimatedFleetVehicles(vehicles);
+  const sourcePoints = useMemo(() => {
     const pts = vehicles.map((v) => ({ ...v, id: v.id || v.vehicle_id }));
     sosAlerts.forEach((a, i) => pts.push({ id: `sos-${a.id || i}`, lat: a.lat, lng: a.lng }));
     return pts;
   }, [vehicles, sosAlerts]);
+  const displayPoints = useMemo(() => {
+    const pts = display.map((v) => ({ ...v, id: v.id || v.vehicle_id }));
+    sosAlerts.forEach((a, i) => pts.push({ id: `sos-${a.id || i}`, lat: a.lat, lng: a.lng }));
+    return pts;
+  }, [display, sosAlerts]);
 
   // Blue trail only for vehicles with an active excursion (parent may pass a subset).
   const trailSource = trailVehicles ?? vehicles;
@@ -273,13 +205,18 @@ export default function FleetLiveMapLeaflet({
       />
       <ZoomControl position="bottomright" />
       <GreecePlacesLeafletLayer visible={showPlaces} />
-      <FitBounds vehicles={fitPoints} fitNonce={fitNonce} followId={followId} />
+      <FitBounds
+        displayVehicles={displayPoints}
+        sourceVehicles={sourcePoints}
+        fitNonce={fitNonce}
+        followId={followId}
+      />
       {focusSosAlert ? <FleetMapFlyTo alert={focusSosAlert} /> : null}
       <FleetGeofenceLayers layers={geofenceLayers} mapAlerts={mapAlerts} visible={showGeofence} />
       <FleetLiveTrailsLeaflet trails={trails} visible={showTrails} />
       <FleetSosPins alerts={sosAlerts} visible={showSosPins} onClearSos={onClearSos} />
       <FleetHeatmapLayer points={heatmap} visible={showHeat} />
-      <LeafletAnimatedMarkers vehicles={vehicles} onVehicleHistory={onVehicleHistory} />
+      <LeafletAnimatedMarkers vehicles={display} onVehicleHistory={onVehicleHistory} />
     </MapContainer>
   );
 }

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import Map, { Marker, Popup, NavigationControl, useMap } from 'react-map-gl/mapbox';
 import { LngLatBounds } from 'mapbox-gl';
 import 'mapbox-gl/dist/mapbox-gl.css';
@@ -6,6 +6,7 @@ import '../../styles/fleet-live-map.css';
 import { MAPBOX_TOKEN } from '../../lib/maps/mapboxConfig.js';
 import { APPLE_MAPBOX_STYLE } from '../../lib/maps/appleMapTheme.js';
 import { useAnimatedFleetVehicles } from '../../hooks/useAnimatedFleetVehicles.js';
+import { useLiveFleetFollowCamera } from '../../hooks/useLiveFleetFollowCamera.js';
 import { useFleetVehicleTrails } from '../../hooks/useFleetVehicleTrails.js';
 import FleetGeofenceMapboxLayers from './FleetGeofenceMapboxLayers.jsx';
 import FleetSosPinsMapbox from './FleetSosPinsMapbox.jsx';
@@ -28,14 +29,33 @@ import {
   resolveFleetGpsSources,
 } from '../../lib/admin/fleetGpsSourceBadge.js';
 import { resolveSiteAssetUrl } from '../../services/siteAppearanceApi.js';
-import { resolveFleetFitMaxZoom, resolveFleetFitPadding } from '../../lib/admin/fleetMapFit.js';
-import {
-  boundsBoxFromMapbox,
-  haversineMeters,
-  lngLatInPaddedBounds,
-  pickFollowTarget,
-  shouldPanToFollowTarget,
-} from '../../lib/admin/fleetMapFollow.js';
+import { resolveFleetFitMaxZoom } from '../../lib/admin/fleetMapFit.js';
+import { boundsBoxFromMapbox } from '../../lib/admin/fleetMapFollow.js';
+
+const MAPBOX_FOLLOW_ADAPTER = {
+  getMapCenter: (map) => {
+    const c = map.getCenter?.();
+    return { lat: c?.lat, lng: c?.lng ?? c?.lon };
+  },
+  getBoundsBox: (map) => boundsBoxFromMapbox(map.getBounds?.()),
+  getZoom: (map) => map.getZoom?.(),
+  jumpTo: (map, lat, lng) => {
+    map.jumpTo({ center: [lng, lat] });
+  },
+  flyToOne: (map, lat, lng, zoom) => {
+    map.flyTo({ center: [lng, lat], zoom, duration: 700 });
+  },
+  fitMany: (map, pts, { pad, maxZoom, durationMs }) => {
+    const bounds = new LngLatBounds();
+    pts.forEach((v) => bounds.extend([v.lng, v.lat]));
+    if (bounds.isEmpty()) return;
+    map.fitBounds(bounds, {
+      padding: pad,
+      maxZoom,
+      duration: durationMs || 700,
+    });
+  },
+};
 
 function HeatmapDots({ points = [], visible = true }) {
   if (!visible || !points.length) return null;
@@ -151,129 +171,22 @@ function BusMarker({ vehicle, onVehicleHistory }) {
 }
 
 function MapboxAnimatedMarkers({ vehicles, onVehicleHistory }) {
-  const display = useAnimatedFleetVehicles(vehicles);
-  return display.map((v) => (
+  return vehicles.map((v) => (
     <BusMarker key={v.id} vehicle={v} onVehicleHistory={onVehicleHistory} />
   ));
 }
 
-function FitBounds({ vehicles, fitNonce = 0, followId = null }) {
-  const map = useMap();
-  const fittedIdsRef = useRef('');
-  const programmaticRef = useRef(false);
-  const draggingRef = useRef(false);
-  const lastNonceRef = useRef(fitNonce);
-  const [recapture, setRecapture] = useState(0);
-
-  useEffect(() => {
-    const mapInstance = map?.getMap?.() || map;
-    if (!mapInstance?.on) return undefined;
-    const onDragStart = () => {
-      if (programmaticRef.current) return;
-      draggingRef.current = true;
-    };
-    const onDragEnd = () => {
-      draggingRef.current = false;
-      setRecapture((n) => n + 1);
-    };
-    const onMoveEnd = () => {
-      programmaticRef.current = false;
-    };
-    mapInstance.on('dragstart', onDragStart);
-    mapInstance.on('dragend', onDragEnd);
-    mapInstance.on('moveend', onMoveEnd);
-    return () => {
-      mapInstance.off('dragstart', onDragStart);
-      mapInstance.off('dragend', onDragEnd);
-      mapInstance.off('moveend', onMoveEnd);
-    };
-  }, [map]);
-
-  useEffect(() => {
-    const mapInstance = map?.getMap?.() || map;
-    if (!mapInstance || !vehicles?.length) return;
-    const pts = vehicles.filter(
-      (v) => Number.isFinite(Number(v.lng)) && Number.isFinite(Number(v.lat)),
-    );
-    if (!pts.length) return;
-    const ids = pts
-      .map((v) => v.id || v.vehicle_id || `${v.lat},${v.lng}`)
-      .sort()
-      .join('|');
-    const force = fitNonce !== lastNonceRef.current;
-    const pinSetChanged = ids !== fittedIdsRef.current;
-    if (force || pinSetChanged) {
-      lastNonceRef.current = fitNonce;
-      fittedIdsRef.current = ids;
-      const count = pts.length;
-      const maxZoom = resolveFleetFitMaxZoom(count);
-      const pad = resolveFleetFitPadding(count);
-      programmaticRef.current = true;
-      if (count === 1) {
-        mapInstance.flyTo({
-          center: [pts[0].lng, pts[0].lat],
-          zoom: maxZoom,
-          duration: 700,
-        });
-        return;
-      }
-      const bounds = new LngLatBounds();
-      pts.forEach((v) => bounds.extend([v.lng, v.lat]));
-      if (bounds.isEmpty()) return;
-      mapInstance.fitBounds(bounds, { padding: pad, maxZoom, duration: 700 });
-      return;
-    }
-
-    const follow = pickFollowTarget(
-      pts.filter((v) => !String(v.id || '').startsWith('sos-')),
-      followId,
-    );
-    if (follow) {
-      const center = mapInstance.getCenter?.();
-      const cLng = center?.lng ?? center?.lon;
-      const cLat = center?.lat;
-      const dist = haversineMeters(cLat, cLng, follow.lat, follow.lng);
-      const pinInView = lngLatInPaddedBounds(
-        follow.lng,
-        follow.lat,
-        boundsBoxFromMapbox(mapInstance.getBounds?.()),
-        0.1,
-      );
-      if (
-        !shouldPanToFollowTarget({
-          speedKmh: follow.speed ?? follow.speed_kmh,
-          distanceFromCenterM: dist,
-          pinInView,
-          dragging: draggingRef.current,
-        })
-      ) {
-        return;
-      }
-      programmaticRef.current = true;
-      mapInstance.easeTo({
-        center: [follow.lng, follow.lat],
-        duration: 700,
-        essential: true,
-      });
-      return;
-    }
-
-    if (draggingRef.current) return;
-    const box = boundsBoxFromMapbox(mapInstance.getBounds?.());
-    const left = pts.some((p) => !lngLatInPaddedBounds(p.lng, p.lat, box, 0.1));
-    if (!left) return;
-    const pad = resolveFleetFitPadding(pts.length);
-    const bounds = new LngLatBounds();
-    pts.forEach((v) => bounds.extend([v.lng, v.lat]));
-    if (bounds.isEmpty()) return;
-    programmaticRef.current = true;
-    mapInstance.fitBounds(bounds, {
-      padding: pad,
-      maxZoom: mapInstance.getZoom?.(),
-      duration: 600,
-    });
-  }, [vehicles, map, fitNonce, followId, recapture]);
-
+function FitBounds({ displayVehicles, sourceVehicles, fitNonce = 0, followId = null }) {
+  const mapRef = useMap();
+  const map = mapRef?.getMap?.() || mapRef;
+  useLiveFleetFollowCamera({
+    map: map?.on ? map : null,
+    displayVehicles,
+    sourceVehicles,
+    followId,
+    fitNonce,
+    adapter: MAPBOX_FOLLOW_ADAPTER,
+  });
   return null;
 }
 
@@ -310,10 +223,15 @@ export default function FleetLiveMapMapbox({
     return { longitude: 23.0, latitude: 38.5, zoom: 6.4 };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps -- initial only
 
-  const fitVehicles = useMemo(() => {
+  const display = useAnimatedFleetVehicles(vehicles);
+  const sourceVehicles = useMemo(() => {
     const extra = sosAlerts.map((a, i) => ({ id: `sos-${a.id || i}`, lat: a.lat, lng: a.lng }));
     return [...vehicles, ...extra];
   }, [vehicles, sosAlerts]);
+  const displayVehicles = useMemo(() => {
+    const extra = sosAlerts.map((a, i) => ({ id: `sos-${a.id || i}`, lat: a.lat, lng: a.lng }));
+    return [...display, ...extra];
+  }, [display, sosAlerts]);
 
   // Blue trail only for vehicles with an active excursion (parent may pass a subset).
   const trailSource = trailVehicles ?? vehicles;
@@ -333,13 +251,18 @@ export default function FleetLiveMapMapbox({
     >
       <NavigationControl position="bottom-right" showCompass={false} />
       <GreecePlacesMapboxLayer visible={showPlaces} />
-      <FitBounds vehicles={fitVehicles} fitNonce={fitNonce} followId={followId} />
+      <FitBounds
+        displayVehicles={displayVehicles}
+        sourceVehicles={sourceVehicles}
+        fitNonce={fitNonce}
+        followId={followId}
+      />
       {focusSosAlert ? <FleetMapFlyToMapbox alert={focusSosAlert} /> : null}
       <FleetGeofenceMapboxLayers layers={geofenceLayers} mapAlerts={mapAlerts} visible={showGeofence} />
       <FleetLiveTrailsMapbox trails={trails} visible={showTrails} />
       <FleetSosPinsMapbox alerts={sosAlerts} visible={showSosPins} onClearSos={onClearSos} />
       <HeatmapDots points={heatmap} visible={showHeat} />
-      <MapboxAnimatedMarkers vehicles={vehicles} onVehicleHistory={onVehicleHistory} />
+      <MapboxAnimatedMarkers vehicles={display} onVehicleHistory={onVehicleHistory} />
     </Map>
   );
 }

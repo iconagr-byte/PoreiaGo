@@ -29,6 +29,14 @@ assert.equal(
     distanceFromCenterM: 5,
     pinInView: true,
   }),
+  true,
+);
+assert.equal(
+  shouldPanToFollowTarget({
+    speedKmh: 72,
+    distanceFromCenterM: 0.3,
+    pinInView: true,
+  }),
   false,
 );
 assert.equal(
