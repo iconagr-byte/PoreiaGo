@@ -49,6 +49,50 @@ class TripRoutePointTests(unittest.TestCase):
         self.assertLess(min(mid_idxs), 40)
         self.assertGreater(max(mid_idxs), 60)
 
+    def test_downsample_span_time_even_with_dense_parking(self):
+        """Parked jitter must not starve morning/afternoon driving samples."""
+        base = datetime(2026, 11, 29, 6, 0, tzinfo=timezone.utc)
+        points = []
+        # Morning drive: 10 points over 1h
+        for i in range(10):
+            points.append(
+                {
+                    "i": i,
+                    "recorded_at": (base + timedelta(minutes=i * 6)).isoformat(),
+                    "lat": 39.7 + i * 0.01,
+                    "lng": 21.6,
+                },
+            )
+        # Parked: 200 points over 4h at same spot
+        park = base + timedelta(hours=1)
+        for i in range(200):
+            points.append(
+                {
+                    "i": 10 + i,
+                    "recorded_at": (park + timedelta(minutes=i)).isoformat(),
+                    "lat": 39.8,
+                    "lng": 21.6,
+                },
+            )
+        # Afternoon drive: 10 points
+        aft = park + timedelta(hours=4)
+        for i in range(10):
+            points.append(
+                {
+                    "i": 210 + i,
+                    "recorded_at": (aft + timedelta(minutes=i * 6)).isoformat(),
+                    "lat": 39.8 - i * 0.01,
+                    "lng": 21.7,
+                },
+            )
+        sampled = _downsample_span(points, 20)
+        self.assertEqual(sampled[0]["i"], 0)
+        self.assertEqual(sampled[-1]["i"], 219)
+        morning = [p for p in sampled if p["i"] < 10]
+        afternoon = [p for p in sampled if p["i"] >= 210]
+        self.assertGreaterEqual(len(morning), 2)
+        self.assertGreaterEqual(len(afternoon), 2)
+
     def test_as_utc_naive_strips_offset(self):
         aware = datetime(2026, 11, 28, 22, 0, tzinfo=timezone.utc)
         naive = _as_utc_naive(aware)

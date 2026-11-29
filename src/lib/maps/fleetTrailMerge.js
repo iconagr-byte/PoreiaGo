@@ -40,7 +40,7 @@ export function normalizeServerTrail(raw) {
  * - Never wipe a longer local trail with a 1-point server stub.
  * - Always append the live pin when it moved ≥ minMoveM.
  */
-export function mergeVehicleTrail(prev, serverPts, livePt, { maxPoints = 20000, minMoveM = 3 } = {}) {
+export function mergeVehicleTrail(prev, serverPts, livePt, { maxPoints = 100000, minMoveM = 3 } = {}) {
   let pts = Array.isArray(prev) && prev.length ? prev.slice() : [];
 
   if (serverPts && serverPts.length > 1) {

@@ -43,6 +43,45 @@ def test_append_and_load_trail_memory():
     asyncio.run(run())
 
 
+def test_plate_trail_survives_vehicle_id_rotation():
+    """Full-day history must stay on the plate key when the live UUID changes."""
+    from travel_platform.telemetry.live_fleet_trail_redis import (
+        load_trail_by_plate,
+        load_trails_matching_plate,
+    )
+
+    async def run():
+        tid = "tenant-plate"
+        assert await append_trail_point(
+            tid,
+            "uuid-old",
+            lat=39.7,
+            lng=21.6,
+            speed_kmh=40,
+            vehicle_code="EEX-5670",
+        )
+        assert await append_trail_point(
+            tid,
+            "uuid-new",
+            lat=39.75,
+            lng=21.65,
+            speed_kmh=50,
+            vehicle_code="EEX5670",
+        )
+        plate_trail = await load_trail_by_plate(tid, "EEX5670")
+        assert len(plate_trail) >= 2
+        merged = await load_trails_matching_plate(
+            tid,
+            "EEX5670",
+            known_vehicle_ids=["uuid-new"],
+        )
+        assert len(merged) >= 2
+        assert merged[0]["lat"] == pytest.approx(39.7, abs=1e-5)
+        assert merged[-1]["lat"] == pytest.approx(39.75, abs=1e-5)
+
+    asyncio.run(run())
+
+
 def test_process_telemetry_buffers_history_and_trail(monkeypatch):
     """Shared ingest path (Teltonika + driver) must enqueue PostGIS history + trail."""
 

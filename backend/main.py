@@ -410,6 +410,12 @@ async def lifespan(app: FastAPI):
     except ImportError:
         pass
     try:
+        from travel_platform.telemetry.trail_history_flush import start_trail_snapshot_worker
+
+        start_trail_snapshot_worker()
+    except ImportError:
+        pass
+    try:
         from travel_platform.telemetry.stale_driver_watcher import start_stale_driver_watcher
 
         start_stale_driver_watcher()
