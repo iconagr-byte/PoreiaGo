@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import unittest
 from datetime import datetime, timezone
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, patch
 
 from travel_platform.telemetry.trip_route_service import _row_to_point, fetch_trip_route
 
@@ -35,12 +35,21 @@ class FetchTripRouteTests(unittest.IsolatedAsyncioTestCase):
     async def test_fetch_returns_empty_on_db_error(self):
         session = AsyncMock()
         session.execute = AsyncMock(side_effect=RuntimeError("no table"))
-
-        result = await fetch_trip_route(
-            session,
-            tenant_id=__import__("uuid").UUID(DEMO_TENANT),
-            trip_id=1,
-        )
+        with (
+            patch("travel_platform.telemetry.coordinate_buffer.peek_matching", return_value=[]),
+            patch(
+                "travel_platform.telemetry.live_fleet_trail_redis.load_trails_for_tenant",
+                new_callable=AsyncMock,
+                return_value={},
+            ),
+            patch("travel_platform.telemetry.processor.get_live_fleet") as mock_live,
+        ):
+            mock_live.return_value.list_active_for_admin_async = AsyncMock(return_value=[])
+            result = await fetch_trip_route(
+                session,
+                tenant_id=__import__("uuid").UUID(DEMO_TENANT),
+                trip_id=1,
+            )
         self.assertEqual(result["point_count"], 0)
         self.assertEqual(result["points"], [])
         self.assertEqual(result["error"], "database_unavailable")

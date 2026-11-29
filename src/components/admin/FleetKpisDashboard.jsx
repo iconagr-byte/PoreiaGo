@@ -58,16 +58,29 @@ export default function FleetKpisDashboard() {
       })),
     [data],
   );
+  const hasHistory = Boolean(summary?.gps_points);
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h2 className="font-headline-md font-bold">Δείκτες στόλου</h2>
-          <p className="text-sm text-on-surface-variant">
-            Απόδοση στόλου με βάση πραγματικά GPS traces και ζωντανή θέση οχημάτων.
-          </p>
-        </div>
+      <div className="rounded-[30px] border border-black/[0.05] bg-gradient-to-br from-white via-sky-50/40 to-emerald-50/30 p-5 md:p-6 shadow-sm">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h2 className="font-headline-md font-bold">Δείκτες στόλου</h2>
+            <p className="text-sm text-on-surface-variant mt-1">
+              Πραγματικά GPS traces, ζωντανή θέση οχημάτων και ιστορικό που παραμένει αποθηκευμένο.
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <span className="rounded-full bg-white px-3 py-1 text-xs font-bold text-slate-700 ring-1 ring-black/[0.06]">
+                {summary?.active_drivers_now ?? 0} ενεργοί τώρα
+              </span>
+              <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-800">
+                GPS ιστορικό μόνιμο
+              </span>
+              <span className="rounded-full bg-sky-50 px-3 py-1 text-xs font-bold text-sky-800">
+                Περίοδος {days} ημερών
+              </span>
+            </div>
+          </div>
         <label className="text-sm">
           <span className="block text-[10px] uppercase font-bold text-gray-400 mb-1">Περίοδος</span>
           <select
@@ -80,6 +93,7 @@ export default function FleetKpisDashboard() {
             <option value={90}>90 ημέρες</option>
           </select>
         </label>
+      </div>
       </div>
 
       {error ? (
@@ -162,6 +176,14 @@ export default function FleetKpisDashboard() {
             />
           </div>
 
+          {!hasHistory && summary.active_drivers_now > 0 ? (
+            <div className="rounded-[24px] border border-sky-100 bg-sky-50/80 px-4 py-3 text-sm text-sky-900">
+              Ο στόλος είναι online τώρα, αλλά στην επιλεγμένη περίοδο δεν έχουν βρεθεί ακόμα αρκετά
+              αποθηκευμένα ιστορικά GPS σημεία για KPI σύγκρισης. Δοκίμασε μεγαλύτερη περίοδο ή φόρτωσε
+              συγκεκριμένο όχημα από το Ιστορικό Διαδρομής.
+            </div>
+          ) : null}
+
           <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
             <div className="xl:col-span-2 rounded-[28px] border border-black/[0.06] bg-white p-6">
               <h3 className="font-bold mb-4">Ημερήσια δραστηριότητα GPS</h3>
@@ -180,7 +202,9 @@ export default function FleetKpisDashboard() {
                   </ResponsiveContainer>
                 </div>
               ) : (
-                <p className="text-sm text-gray-500">Δεν υπάρχουν GPS δεδομένα για την περίοδο.</p>
+              <p className="text-sm text-gray-500">
+                Δεν υπάρχουν αποθηκευμένα GPS δεδομένα για την επιλεγμένη περίοδο.
+              </p>
               )}
             </div>
 
