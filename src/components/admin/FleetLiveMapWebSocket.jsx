@@ -14,7 +14,7 @@ import {
 } from '../../lib/admin/fleetVehicleDetails.js';
 import {
   resolveVehicleTripTitle,
-  vehicleHasActiveExcursion,
+  vehicleShowsLiveTrail,
 } from '../../lib/admin/fleetBusPillLabel.js';
 import {
   formatFleetGpsSourceChipLabel,
@@ -36,7 +36,8 @@ export default function FleetLiveMapWebSocket() {
   const { connected, vehicles, tenantId, transport, pollError, lastPollAt, pollIntervalMs } =
     useFleetTelemetryEgress();
   const mapbox = isMapboxEnabled();
-  const [fitNonce] = useState(0);
+  // Side-list click still recenters the map (no separate «Κέντρο στόλου» chip).
+  const [fitNonce, setFitNonce] = useState(0);
   const [selectedId, setSelectedId] = useState(null);
   const [historyVehicle, setHistoryVehicle] = useState(null);
   // Place labels + excursion trails stay on — no chrome toggles (they only ate map space).
@@ -73,9 +74,9 @@ export default function FleetLiveMapWebSocket() {
     [vehicles, rentalOverlays],
   );
 
-  // Blue breadcrumb trail only while an excursion is active — not idle Teltonika pins.
+  // Blue breadcrumb trail for active bus excursions and active rentals — not idle pins.
   const trailVehicles = useMemo(
-    () => mapVehicles.filter((v) => vehicleHasActiveExcursion(v)),
+    () => mapVehicles.filter((v) => vehicleShowsLiveTrail(v)),
     [mapVehicles],
   );
 
@@ -270,6 +271,13 @@ export default function FleetLiveMapWebSocket() {
                             </div>
                             <div className="truncate text-xs text-[var(--fleet-secondary)]">
                               {(() => {
+                                if (v.is_rental) {
+                                  const plate = v.bus_plate || v.vehicle_code || '';
+                                  const model = v.rental_overlay?.model || '';
+                                  return [plate, model || 'ενεργή ενοικίαση']
+                                    .filter(Boolean)
+                                    .join(' · ');
+                                }
                                 const trip = resolveVehicleTripTitle(v);
                                 return trip
                                   ? `${v.bus_plate} · ${trip}`
@@ -318,8 +326,8 @@ export default function FleetLiveMapWebSocket() {
                   Αναμονή ζωντανού σήματος
                 </p>
                 <p className="mt-1 text-[11px] text-[var(--fleet-secondary)] leading-relaxed">
-                  Όταν ένα λεωφορείο στείλει GPS (Teltonika ή App), εμφανίζεται εδώ με ταχύτητα,
-                  κατεύθυνση και πηγή σήματος.
+                  Όταν λεωφορείο ή όχημα ενοικίασης στείλει GPS (Teltonika ή App), εμφανίζεται εδώ
+                  με ταχύτητα, κατεύθυνση και πηγή σήματος.
                 </p>
               </div>
             )}

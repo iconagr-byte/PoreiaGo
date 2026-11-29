@@ -21,4 +21,12 @@ assert.equal(out[0].driver_name, 'Ενοικίαση · ΡΕΝΤ-001');
 assert.equal(rentalFleetMapLabel({ gps_device_id: 'x1' }), 'Ενοικίαση · device x1');
 assert.doesNotMatch(out[0].trip_title, /Μαρία/);
 
+// Overlay-only GPS match by device id (rent cars often share Teltonika IMEI field).
+const byDevice = mergeRentalOverlays(
+  [{ id: 'v2', gps_device_id: 'dev-9', bus_plate: 'EEX9999', speed: 0 }],
+  overlays,
+);
+assert.equal(byDevice[0].is_rental, true);
+assert.match(byDevice[0].trip_title, /Ενοικίαση/);
+
 console.log('mergeRentalOverlays: OK');

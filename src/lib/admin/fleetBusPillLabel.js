@@ -39,6 +39,16 @@ export function vehicleHasActiveExcursion(vehicle) {
   return Boolean(resolveVehicleTripTitle(vehicle));
 }
 
+/**
+ * Live map blue trail — active bus excursion OR active rental overlay.
+ * Idle Teltonika pins without either stay trail-free.
+ */
+export function vehicleShowsLiveTrail(vehicle) {
+  if (!vehicle) return false;
+  if (vehicle.is_rental || vehicle.rental_overlay) return true;
+  return vehicleHasActiveExcursion(vehicle);
+}
+
 export function formatFleetBusPillLabel(vehicle, { shortDriver = true } = {}) {
   const speed = Math.round(Number(vehicle?.speed) || Number(vehicle?.speed_kmh) || 0);
   if (vehicle?.is_rental || vehicle?.rental_overlay) {
