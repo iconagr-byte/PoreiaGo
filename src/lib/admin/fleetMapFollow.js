@@ -3,7 +3,10 @@
  * One pin (or an explicit selection) is followed; many pins stay in view.
  */
 
+/** Parked pins: recapture when this far from map center. */
 export const FOLLOW_CENTER_MIN_METERS = 18;
+/** Moving pins: keep locked — jump when off by more than this (noise floor). */
+export const FOLLOW_MOVING_LOCK_METERS = 0.8;
 export const FOLLOW_MOVING_KMH = 8;
 
 export function haversineMeters(aLat, aLng, bLat, bLng) {
@@ -75,7 +78,8 @@ export function boundsBoxFromMapbox(bounds) {
 
 /**
  * Pan the camera onto `target` unless the user is dragging.
- * Moving pins stay centered; parked pins only recapture if they left the view.
+ * Moving pins stay locked to center; parked pins only recapture if they left the view
+ * or drifted far from center.
  */
 export function shouldPanToFollowTarget({
   speedKmh,
@@ -86,6 +90,6 @@ export function shouldPanToFollowTarget({
   if (dragging) return false;
   if (!pinInView) return true;
   const moving = Number(speedKmh) >= FOLLOW_MOVING_KMH;
-  if (moving) return Number(distanceFromCenterM) > FOLLOW_CENTER_MIN_METERS;
+  if (moving) return Number(distanceFromCenterM) > FOLLOW_MOVING_LOCK_METERS;
   return Number(distanceFromCenterM) > FOLLOW_CENTER_MIN_METERS * 4;
 }
