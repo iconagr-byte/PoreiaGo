@@ -157,7 +157,9 @@ class TripRoutePointResponse(BaseModel):
     heading_deg: float | None = None
     altitude_m: float | None = None
     satellites: int | None = None
-    recorded_at: str
+    # Optional: live-trail / buffer merges can omit a clock stamp; never 500 the
+    # whole Ιστορικό Διαδρομής response for one incomplete point.
+    recorded_at: str | None = None
     source: str | None = None
     imei: str | None = None
     bus_plate: str | None = None
