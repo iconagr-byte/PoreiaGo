@@ -1,4 +1,4 @@
-"""Fleet KPIs — aggregates από trip_coordinates, live fleet & alerts."""
+"""Fleet KPIs — aggregates από trip_coordinates, Redis trails & live buffer."""
 
 from __future__ import annotations
 
@@ -20,6 +20,8 @@ logger = logging.getLogger(__name__)
 DEFAULT_DAYS = 30
 SLOW_SPEED_KMH = 8.0
 EARTH_RADIUS_M = 6_371_000.0
+# Cap point load for distance / top-trips — never dump the whole GPS table.
+_DISTANCE_SAMPLE_CAP = 8_000
 
 
 def _parse_ts(value: str | datetime | None) -> datetime | None:
@@ -82,7 +84,11 @@ def _safe_point_distance_km(points: list[dict[str, Any]]) -> float:
             lng2 = float(b["lng"])
         except (KeyError, TypeError, ValueError):
             continue
-        total_m += _haversine_m(lat1, lng1, lat2, lng2)
+        # Cap single-hop jumps (GPS glitches / overnight holes).
+        hop = _haversine_m(lat1, lng1, lat2, lng2)
+        if hop > 50_000:
+            continue
+        total_m += hop
     return total_m / 1000.0
 
 
@@ -96,6 +102,29 @@ def _trip_bucket_key(row: dict[str, Any]) -> str:
     return f"loose:{vehicle_id or driver_id or 'unknown'}:{day}"
 
 
+def _day_key(value: Any) -> str:
+    if value is None:
+        return ""
+    if hasattr(value, "isoformat"):
+        try:
+            return str(value.isoformat())[:10]
+        except Exception:
+            pass
+    text_value = str(value)
+    return text_value[:10]
+
+
+def _in_window(recorded_at: Any, from_time: datetime, to_time: datetime | None) -> bool:
+    ts = _parse_ts(recorded_at)
+    if ts is None:
+        return False
+    if ts < from_time:
+        return False
+    if to_time and ts > to_time:
+        return False
+    return True
+
+
 def _build_payload_from_points(
     tenant_id: UUID,
     *,
@@ -103,6 +132,7 @@ def _build_payload_from_points(
     to_time: datetime | None,
     days: int,
     point_rows: list[dict[str, Any]],
+    error: str | None = None,
 ) -> dict[str, Any]:
     live = get_live_fleet()
     active = len(live.list_active(tenant_id))
@@ -113,13 +143,17 @@ def _build_payload_from_points(
     trips_tracked = len({int(r["trip_id"]) for r in point_rows if r.get("trip_id") is not None})
     speeds = [float(r.get("speed_kmh") or 0) for r in point_rows]
     avg_speed = round(sum(speeds) / len(speeds), 1) if speeds else 0.0
-    slow_pct = round((100.0 * sum(1 for s in speeds if s < SLOW_SPEED_KMH) / len(speeds)), 1) if speeds else 0.0
+    slow_pct = (
+        round((100.0 * sum(1 for s in speeds if s < SLOW_SPEED_KMH) / len(speeds)), 1) if speeds else 0.0
+    )
 
     by_day: dict[str, dict[str, Any]] = {}
     by_trip: dict[str, list[dict[str, Any]]] = defaultdict(list)
     named_trips: dict[int, list[dict[str, Any]]] = defaultdict(list)
     for row in point_rows:
-        day = str(row["day"])
+        day = _day_key(row.get("day") or row.get("recorded_at"))
+        if not day:
+            continue
         bucket = by_day.setdefault(day, {"day": day, "gps_points": 0, "drivers": set(), "trips": set()})
         bucket["gps_points"] += 1
         if row.get("driver_id") is not None:
@@ -127,11 +161,11 @@ def _build_payload_from_points(
         if row.get("trip_id") is not None:
             bucket["trips"].add(int(row["trip_id"]))
             named_trips[int(row["trip_id"])].append(row)
-        by_trip[_trip_bucket_key(row)].append(row)
+        by_trip[_trip_bucket_key({**row, "day": day})].append(row)
 
     total_distance_km = 0.0
     for rows in by_trip.values():
-        rows.sort(key=lambda r: r["recorded_at"])
+        rows.sort(key=lambda r: str(r.get("recorded_at") or ""))
         total_distance_km += _safe_point_distance_km(rows)
 
     daily = []
@@ -148,14 +182,16 @@ def _build_payload_from_points(
 
     top_trips = []
     for trip_id, rows in named_trips.items():
-        rows.sort(key=lambda r: r["recorded_at"])
+        rows.sort(key=lambda r: str(r.get("recorded_at") or ""))
+        first = rows[0].get("recorded_at")
+        last = rows[-1].get("recorded_at")
         top_trips.append(
             {
                 "trip_id": int(trip_id),
                 "distance_km": round(_safe_point_distance_km(rows), 2),
                 "point_count": len(rows),
-                "first_at": rows[0]["recorded_at"].isoformat() if rows else None,
-                "last_at": rows[-1]["recorded_at"].isoformat() if rows else None,
+                "first_at": first.isoformat() if hasattr(first, "isoformat") else (str(first) if first else None),
+                "last_at": last.isoformat() if hasattr(last, "isoformat") else (str(last) if last else None),
             },
         )
     top_trips.sort(key=lambda r: r["distance_km"], reverse=True)
@@ -181,7 +217,7 @@ def _build_payload_from_points(
         "daily": daily,
         "top_trips": top_trips[:10],
         "alerts_by_type": alerts["by_type"],
-        "error": None,
+        "error": error,
     }
 
 
@@ -193,32 +229,290 @@ def _empty_payload(
     days: int,
     error: str | None = None,
 ) -> dict[str, Any]:
-    live = get_live_fleet()
-    active = len(live.list_active(tenant_id))
-    alerts = count_alerts_since(str(tenant_id), from_time=from_time, to_time=to_time)
-    return {
+    return _build_payload_from_points(
+        tenant_id,
+        from_time=from_time,
+        to_time=to_time,
+        days=days,
+        point_rows=[],
+        error=error,
+    )
+
+
+def _merge_aggregate_with_samples(
+    tenant_id: UUID,
+    *,
+    from_time: datetime,
+    to_time: datetime | None,
+    days: int,
+    summary_row: dict[str, Any] | None,
+    daily_rows: list[dict[str, Any]],
+    sample_rows: list[dict[str, Any]],
+) -> dict[str, Any]:
+    """Prefer SQL aggregate counts; use sampled points for distance / top trips."""
+    payload = _build_payload_from_points(
+        tenant_id,
+        from_time=from_time,
+        to_time=to_time,
+        days=days,
+        point_rows=sample_rows,
+        error=None,
+    )
+    if not summary_row:
+        return payload
+
+    gps_points = int(summary_row.get("gps_points") or 0)
+    drivers = int(summary_row.get("drivers_with_gps") or 0)
+    trips = int(summary_row.get("trips_tracked") or 0)
+    avg_speed = float(summary_row.get("avg_speed_kmh") or 0.0)
+    slow_pct = float(summary_row.get("slow_motion_pct") or 0.0)
+
+    # Keep distance from samples; override volume KPIs from exact aggregates.
+    payload["summary"]["gps_points"] = gps_points
+    payload["summary"]["drivers_with_gps"] = drivers
+    payload["summary"]["trips_tracked"] = trips
+    if gps_points > 0:
+        payload["summary"]["avg_speed_kmh"] = round(avg_speed, 1)
+        payload["summary"]["slow_motion_pct"] = round(slow_pct, 1)
+
+    if daily_rows:
+        payload["daily"] = [
+            {
+                "day": _day_key(row.get("day")),
+                "gps_points": int(row.get("gps_points") or 0),
+                "drivers": int(row.get("drivers") or 0),
+                "trips": int(row.get("trips") or 0),
+            }
+            for row in daily_rows
+            if _day_key(row.get("day"))
+        ]
+    return payload
+
+
+async def _query_db_points(
+    session: AsyncSession,
+    *,
+    tenant_id: UUID,
+    from_time: datetime,
+    to_time: datetime | None,
+) -> tuple[dict[str, Any] | None, list[dict[str, Any]], list[dict[str, Any]]]:
+    """Return (summary_aggregate, daily_rows, sampled_points)."""
+    params: dict[str, Any] = {
         "tenant_id": str(tenant_id),
-        "from_time": from_time.isoformat(),
-        "to_time": to_time.isoformat() if to_time else None,
-        "days": days,
-        "summary": {
-            "active_drivers_now": active,
-            "gps_points": 0,
-            "trips_tracked": 0,
-            "drivers_with_gps": 0,
-            "total_distance_km": 0.0,
-            "avg_speed_kmh": 0.0,
-            "slow_motion_pct": 0.0,
-            "alerts_total": alerts["total"],
-            "alerts_route_deviation": alerts["by_type"].get("ROUTE_DEVIATION", 0),
-            "alerts_driver_online": alerts["by_type"].get("DRIVER_ONLINE", 0),
-            "alerts_driver_offline": alerts["by_type"].get("DRIVER_OFFLINE", 0),
-        },
-        "daily": [],
-        "top_trips": [],
-        "alerts_by_type": alerts["by_type"],
-        "error": error,
+        "from_time": from_time,
+        "to_time": to_time,
+        "slow_speed": SLOW_SPEED_KMH,
+        "sample_cap": _DISTANCE_SAMPLE_CAP,
     }
+
+    summary_sql = """
+        SELECT
+            COUNT(*)::bigint AS gps_points,
+            COUNT(DISTINCT driver_id)::int AS drivers_with_gps,
+            COUNT(DISTINCT trip_id)::int AS trips_tracked,
+            COALESCE(AVG(speed_kmh), 0)::float AS avg_speed_kmh,
+            CASE
+              WHEN COUNT(*) = 0 THEN 0
+              ELSE (100.0 * SUM(CASE WHEN speed_kmh < :slow_speed THEN 1 ELSE 0 END) / COUNT(*))
+            END::float AS slow_motion_pct
+        FROM trip_coordinates
+        WHERE tenant_id = CAST(:tenant_id AS uuid)
+          AND recorded_at >= :from_time
+          AND (:to_time IS NULL OR recorded_at <= :to_time)
+    """
+    daily_sql = """
+        SELECT
+            (date_trunc('day', recorded_at AT TIME ZONE 'UTC'))::date AS day,
+            COUNT(*)::int AS gps_points,
+            COUNT(DISTINCT driver_id)::int AS drivers,
+            COUNT(DISTINCT trip_id)::int AS trips
+        FROM trip_coordinates
+        WHERE tenant_id = CAST(:tenant_id AS uuid)
+          AND recorded_at >= :from_time
+          AND (:to_time IS NULL OR recorded_at <= :to_time)
+        GROUP BY 1
+        ORDER BY 1
+    """
+    # Even-span sample for distance / top trips (same idea as route history).
+    sample_sql = """
+        SELECT
+            trip_id,
+            driver_id,
+            vehicle_id,
+            recorded_at,
+            speed_kmh,
+            lat,
+            lng,
+            day
+        FROM (
+            SELECT
+                trip_id,
+                driver_id,
+                vehicle_id,
+                recorded_at,
+                speed_kmh,
+                ST_Y(geom::geometry) AS lat,
+                ST_X(geom::geometry) AS lng,
+                (date_trunc('day', recorded_at AT TIME ZONE 'UTC'))::date AS day,
+                ROW_NUMBER() OVER (ORDER BY recorded_at ASC) AS rn,
+                COUNT(*) OVER () AS cnt
+            FROM trip_coordinates
+            WHERE tenant_id = CAST(:tenant_id AS uuid)
+              AND recorded_at >= :from_time
+              AND (:to_time IS NULL OR recorded_at <= :to_time)
+        ) ranked
+        WHERE rn = 1
+           OR rn = cnt
+           OR (
+             :sample_cap > 2
+             AND MOD(
+               (rn - 1)::bigint,
+               GREATEST(1, CEIL((cnt - 1)::numeric / GREATEST(1, :sample_cap - 1)))::bigint
+             ) = 0
+           )
+        ORDER BY recorded_at ASC
+        LIMIT :sample_cap
+    """
+
+    summary = (await session.execute(text(summary_sql), params)).mappings().first()
+    daily = (await session.execute(text(daily_sql), params)).mappings().all()
+    samples = (await session.execute(text(sample_sql), params)).mappings().all()
+    return (
+        dict(summary) if summary else None,
+        [dict(r) for r in daily],
+        [
+            {
+                "trip_id": row.get("trip_id"),
+                "driver_id": row.get("driver_id"),
+                "vehicle_id": row.get("vehicle_id"),
+                "recorded_at": row.get("recorded_at"),
+                "speed_kmh": row.get("speed_kmh"),
+                "lat": row.get("lat"),
+                "lng": row.get("lng"),
+                "day": row.get("day"),
+            }
+            for row in samples
+        ],
+    )
+
+
+async def _fallback_live_points(
+    tenant_id: UUID,
+    *,
+    from_time: datetime,
+    to_time: datetime | None,
+) -> list[dict[str, Any]]:
+    """Build KPI points from Redis trails + in-memory buffer when PostGIS is empty/down."""
+    points: list[dict[str, Any]] = []
+
+    # Pending flush buffer (near-real-time).
+    try:
+        from travel_platform.telemetry.coordinate_buffer import peek_matching
+
+        pending = peek_matching(
+            tenant_id=str(tenant_id),
+            from_time=from_time,
+            to_time=to_time,
+            limit=_DISTANCE_SAMPLE_CAP,
+        )
+        for row in pending or []:
+            points.append(
+                {
+                    "trip_id": row.trip_id,
+                    "driver_id": row.driver_id,
+                    "vehicle_id": row.vehicle_id,
+                    "recorded_at": row.recorded_at,
+                    "speed_kmh": row.speed_kmh,
+                    "lat": row.lat,
+                    "lng": row.lng,
+                    "day": _day_key(row.recorded_at),
+                },
+            )
+    except Exception:
+        logger.debug("KPI buffer fallback skipped", exc_info=True)
+
+    # Live Redis trails for active (and recently active) fleet vehicles.
+    try:
+        from travel_platform.telemetry.live_fleet_trail_redis import (
+            load_trail,
+            load_trail_by_plate,
+        )
+
+        live = get_live_fleet()
+        vehicles = []
+        try:
+            vehicles = await live.list_active_for_admin_async(tenant_id)
+        except Exception:
+            vehicles = live.list_active(tenant_id)
+
+        seen_keys: set[tuple[Any, float, float]] = {
+            (
+                str(p.get("recorded_at") or ""),
+                round(float(p["lat"]), 5),
+                round(float(p["lng"]), 5),
+            )
+            for p in points
+            if p.get("lat") is not None and p.get("lng") is not None
+        }
+
+        for vehicle in vehicles or []:
+            vid = str(getattr(vehicle, "vehicle_id", "") or "")
+            plate = (
+                getattr(vehicle, "vehicle_code", None)
+                or getattr(vehicle, "bus_plate", None)
+                or getattr(vehicle, "plate", None)
+            )
+            meta = {}
+            try:
+                meta = await live.vehicle_meta_async(tenant_id, vid) or {}
+            except Exception:
+                meta = {}
+            plate = plate or meta.get("bus_plate") or meta.get("vehicle_code") or meta.get("plate")
+            driver_id = meta.get("driver_id") or getattr(vehicle, "driver_id", None)
+            trip_id = meta.get("trip_id") or getattr(vehicle, "trip_id", None)
+
+            trails: list[list[dict[str, Any]]] = []
+            if vid:
+                try:
+                    trails.append(await load_trail(str(tenant_id), vid, limit=4000) or [])
+                except Exception:
+                    pass
+            if plate:
+                try:
+                    trails.append(await load_trail_by_plate(str(tenant_id), str(plate), limit=4000) or [])
+                except Exception:
+                    pass
+
+            for trail in trails:
+                for p in trail:
+                    if not _in_window(p.get("t") or p.get("recorded_at"), from_time, to_time):
+                        continue
+                    try:
+                        lat = float(p["lat"])
+                        lng = float(p["lng"])
+                    except (KeyError, TypeError, ValueError):
+                        continue
+                    recorded_at = p.get("t") or p.get("recorded_at")
+                    key = (str(recorded_at or ""), round(lat, 5), round(lng, 5))
+                    if key in seen_keys:
+                        continue
+                    seen_keys.add(key)
+                    points.append(
+                        {
+                            "trip_id": p.get("trip_id") or trip_id,
+                            "driver_id": p.get("driver_id") or driver_id,
+                            "vehicle_id": vid or None,
+                            "recorded_at": recorded_at,
+                            "speed_kmh": p.get("s") if p.get("s") is not None else p.get("speed_kmh"),
+                            "lat": lat,
+                            "lng": lng,
+                            "day": _day_key(recorded_at),
+                        },
+                    )
+    except Exception:
+        logger.debug("KPI Redis trail fallback skipped", exc_info=True)
+
+    return points
 
 
 async def fetch_fleet_kpis(
@@ -236,60 +530,83 @@ async def fetch_fleet_kpis(
     if effective_from is None:
         effective_from = datetime.now(timezone.utc) - timedelta(days=DEFAULT_DAYS)
 
-    params: dict[str, Any] = {
-        "tenant_id": str(tenant_id),
-        "from_time": effective_from,
-        "to_time": to_time,
-        "slow_speed": SLOW_SPEED_KMH,
-    }
+    db_error: str | None = None
+    summary_row: dict[str, Any] | None = None
+    daily_rows: list[dict[str, Any]] = []
+    sample_rows: list[dict[str, Any]] = []
 
-    points_sql = """
-        SELECT
-            trip_id,
-            driver_id,
-            vehicle_id,
-            recorded_at,
-            speed_kmh,
-            ST_Y(geom::geometry) AS lat,
-            ST_X(geom::geometry) AS lng,
-            (date_trunc('day', recorded_at AT TIME ZONE 'UTC'))::date AS day
-        FROM trip_coordinates
-        WHERE tenant_id = CAST(:tenant_id AS uuid)
-          AND recorded_at >= :from_time
-          AND (:to_time IS NULL OR recorded_at <= :to_time)
-        ORDER BY recorded_at ASC
-    """
+    for attempt in range(2):
+        try:
+            summary_row, daily_rows, sample_rows = await _query_db_points(
+                session,
+                tenant_id=tenant_id,
+                from_time=effective_from,
+                to_time=to_time,
+            )
+            db_error = None
+            break
+        except Exception as exc:
+            logger.warning("fleet KPIs query failed (attempt %s): %s", attempt + 1, exc)
+            db_error = "database_unavailable"
+            try:
+                await session.rollback()
+            except Exception:
+                pass
+            if attempt == 0:
+                try:
+                    from travel_platform.telemetry.ensure_gps_schema import (
+                        ensure_trip_coordinates_schema,
+                    )
 
-    try:
-        point_rows = (await session.execute(text(points_sql), params)).mappings().all()
-    except Exception as exc:
-        logger.warning("fleet KPIs query failed: %s", exc)
-        return _empty_payload(
+                    await ensure_trip_coordinates_schema(session)
+                except Exception:
+                    logger.debug("KPI schema ensure skipped", exc_info=True)
+
+    gps_from_db = int((summary_row or {}).get("gps_points") or 0)
+    if gps_from_db > 0:
+        return _merge_aggregate_with_samples(
             tenant_id,
             from_time=effective_from,
             to_time=to_time,
             days=effective_days,
-            error="database_unavailable",
+            summary_row=summary_row,
+            daily_rows=daily_rows,
+            sample_rows=sample_rows,
         )
 
-    normalized_rows = [
-        {
-            "trip_id": row.get("trip_id"),
-            "driver_id": row.get("driver_id"),
-            "vehicle_id": row.get("vehicle_id"),
-            "recorded_at": row.get("recorded_at"),
-            "speed_kmh": row.get("speed_kmh"),
-            "lat": row.get("lat"),
-            "lng": row.get("lng"),
-            "day": row.get("day"),
-        }
-        for row in point_rows
-    ]
+    # DB empty or down → show Redis / buffer history so the office still sees km.
+    fallback_points = await _fallback_live_points(
+        tenant_id,
+        from_time=effective_from,
+        to_time=to_time,
+    )
+    if fallback_points:
+        return _build_payload_from_points(
+            tenant_id,
+            from_time=effective_from,
+            to_time=to_time,
+            days=effective_days,
+            point_rows=fallback_points,
+            # Soft: do not keep the permanent "σε προετοιμασία" banner when we have data.
+            error=None,
+        )
 
-    return _build_payload_from_points(
+    if sample_rows:
+        return _merge_aggregate_with_samples(
+            tenant_id,
+            from_time=effective_from,
+            to_time=to_time,
+            days=effective_days,
+            summary_row=summary_row,
+            daily_rows=daily_rows,
+            sample_rows=sample_rows,
+        )
+
+    # Truly empty — never stick a permanent "database prep" banner; empty KPIs are enough.
+    return _empty_payload(
         tenant_id,
         from_time=effective_from,
         to_time=to_time,
         days=effective_days,
-        point_rows=normalized_rows,
+        error=None,
     )
