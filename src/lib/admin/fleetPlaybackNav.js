@@ -33,9 +33,10 @@ export function yesterdayIsoDate(base = new Date()) {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
-export function resolvePlaybackDateRange(dateKey, customDate = '') {
-  // 3h pad covers Europe/Athens vs UTC-naive storage without pulling whole week.
-  const dayPad = { padHours: 3 };
+export function resolvePlaybackDateRange(dateKey, customDate = '', { padHours } = {}) {
+  // Wide pad: Teltonika/PostGIS often mix UTC-aware and Athens-local naive stamps.
+  // 3h was not enough for «Χθες» when the bus ran late or DB session TZ ≠ UTC.
+  const dayPad = { padHours: padHours ?? 8 };
   if (dateKey === 'today') return localDayRangeIso(new Date(), dayPad);
   if (dateKey === 'yesterday') {
     const y = yesterdayIsoDate();
