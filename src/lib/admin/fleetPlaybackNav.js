@@ -1,10 +1,17 @@
 /** Πλοήγηση σε playback διαδρομής οδηγού (σήμερα). */
 
-export function localDayRangeIso(date = new Date()) {
+/**
+ * Local calendar day → ISO bounds.
+ * ``padHours`` softens UTC/naive DB skew so «Χθες» still finds Teltonika points
+ * stamped a couple of hours outside the strict local midnight window.
+ */
+export function localDayRangeIso(date = new Date(), { padHours = 0 } = {}) {
   const start = new Date(date);
   start.setHours(0, 0, 0, 0);
+  if (padHours) start.setTime(start.getTime() - padHours * 3600_000);
   const end = new Date(date);
   end.setHours(23, 59, 59, 999);
+  if (padHours) end.setTime(end.getTime() + padHours * 3600_000);
   return { from: start.toISOString(), to: end.toISOString() };
 }
 
@@ -27,20 +34,22 @@ export function yesterdayIsoDate(base = new Date()) {
 }
 
 export function resolvePlaybackDateRange(dateKey, customDate = '') {
-  if (dateKey === 'today') return localDayRangeIso();
+  // 3h pad covers Europe/Athens vs UTC-naive storage without pulling whole week.
+  const dayPad = { padHours: 3 };
+  if (dateKey === 'today') return localDayRangeIso(new Date(), dayPad);
   if (dateKey === 'yesterday') {
     const y = yesterdayIsoDate();
     const [yy, mm, dd] = y.split('-').map(Number);
-    return localDayRangeIso(new Date(yy, mm - 1, dd));
+    return localDayRangeIso(new Date(yy, mm - 1, dd), dayPad);
   }
   if (dateKey === '7d') return localDaysRangeIso(7);
   if (dateKey === 'custom' && /^\d{4}-\d{2}-\d{2}$/.test(customDate)) {
     const [y, m, d] = customDate.split('-').map(Number);
-    return localDayRangeIso(new Date(y, m - 1, d));
+    return localDayRangeIso(new Date(y, m - 1, d), dayPad);
   }
   if (/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) {
     const [y, m, d] = dateKey.split('-').map(Number);
-    return localDayRangeIso(new Date(y, m - 1, d));
+    return localDayRangeIso(new Date(y, m - 1, d), dayPad);
   }
   return { from: undefined, to: undefined };
 }

@@ -194,6 +194,9 @@ export default function FleetRoutePlayback() {
     [location.search],
   );
   const autoLoadedRef = useRef(false);
+  const loadSeqRef = useRef(0);
+  const dateFilterRef = useRef('today');
+  const customDateRef = useRef(todayIsoDate());
 
   const [tripId, setTripId] = useState(urlFilters.tripId || '');
   const [driverId, setDriverId] = useState(urlFilters.driverId || '');
@@ -214,6 +217,8 @@ export default function FleetRoutePlayback() {
       ? urlFilters.dateKey
       : todayIsoDate(),
   );
+  dateFilterRef.current = dateFilter;
+  customDateRef.current = customDate;
   const [driverLabel, setDriverLabel] = useState(urlFilters.driverName || '');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -412,7 +417,8 @@ export default function FleetRoutePlayback() {
     setPlaying(false);
   }, [route]);
 
-  const applyRouteData = useCallback((data, { emptyHint, loadedHint } = {}) => {
+  const applyRouteData = useCallback((data, { emptyHint, loadedHint, seq } = {}) => {
+    if (seq != null && seq !== loadSeqRef.current) return;
     setRoute(data);
     setSelectedSessionId('all');
     if (!data?.point_count && !data?.points?.length) {
@@ -449,6 +455,11 @@ export default function FleetRoutePlayback() {
         if (!vid && fromDriver.vehicle_id) vid = String(fromDriver.vehicle_id).trim();
       }
     }
+    // Never send a plate-looking vehicleId as UUID path id.
+    if (vid && !/^[0-9a-f-]{36}$/i.test(vid) && plateNorm(vid) === plateNorm(code || vid)) {
+      if (!code) code = vid;
+      vid = '';
+    }
     return { vid, code };
   }, [vehicleId, vehicleCode, busOptions, liveVehicles, driverId, driverOptions]);
 
@@ -465,7 +476,10 @@ export default function FleetRoutePlayback() {
     }
     if (code && code !== vehicleCode) setVehicleCode(code);
     if (vid && vid !== vehicleId) setVehicleId(vid);
-    const { from, to } = resolveDateRange(dateFilter, customDate);
+    const activeDate = dateFilterRef.current;
+    const activeCustom = customDateRef.current;
+    const { from, to } = resolveDateRange(activeDate, activeCustom);
+    const seq = ++loadSeqRef.current;
     setLoading(true);
     setError('');
     setPlaying(false);
@@ -484,17 +498,18 @@ export default function FleetRoutePlayback() {
             driverId: driverId.trim() || undefined,
             limit: HISTORY_LIMIT,
           });
+      if (seq !== loadSeqRef.current) return;
       const scope =
-        dateFilter === 'today'
+        activeDate === 'today'
           ? 'σήμερα'
-          : dateFilter === 'yesterday'
+          : activeDate === 'yesterday'
             ? 'χθες'
-            : dateFilter === '7d'
+            : activeDate === '7d'
               ? 'τις τελευταίες 7 ημέρες'
-              : dateFilter === 'custom'
-                ? `την ${customDate}`
-                : dateFilter !== 'all'
-                  ? `την ${dateFilter}`
+              : activeDate === 'custom'
+                ? `την ${activeCustom}`
+                : activeDate !== 'all'
+                  ? `την ${activeDate}`
                   : 'την επιλεγμένη περίοδο';
       const emptyExtra =
         liveVehicles.length > 0
@@ -507,20 +522,20 @@ export default function FleetRoutePlayback() {
       applyRouteData(data, {
         emptyHint: `Δεν βρέθηκαν GPS σημεία ${scope}.${emptyExtra}`,
         loadedHint: truncNote || undefined,
+        seq,
       });
     } catch (err) {
+      if (seq !== loadSeqRef.current) return;
       setError(err.message || 'Αποτυχία φόρτωσης διαδρομής');
       setRoute(null);
     } finally {
-      setLoading(false);
+      if (seq === loadSeqRef.current) setLoading(false);
     }
   }, [
     tripId,
     driverId,
     vehicleId,
     vehicleCode,
-    dateFilter,
-    customDate,
     liveVehicles.length,
     resolveLoadIdentity,
     applyRouteData,
@@ -536,7 +551,8 @@ export default function FleetRoutePlayback() {
       setDriverLabel(vehicle.name || '');
       setVehicleId(vehicle.vehicle_id || '');
       setVehicleCode(vehicle.plate || '');
-      const { from, to } = resolveDateRange(dateFilter, customDate);
+      const { from, to } = resolveDateRange(dateFilterRef.current, customDateRef.current);
+      const seq = ++loadSeqRef.current;
       setLoading(true);
       setError('');
       setPlaying(false);
@@ -547,6 +563,7 @@ export default function FleetRoutePlayback() {
         limit: 10000,
       })
         .then((data) => {
+          if (seq !== loadSeqRef.current) return;
           const truncNote =
             data?.truncated || (Number(data?.total_matched) > Number(data?.point_count || 0))
               ? ' Εμφανίζονται τα πιο πρόσφατα σημεία της περιόδου (πολύ πυκνό GPS).'
@@ -555,15 +572,19 @@ export default function FleetRoutePlayback() {
             emptyHint:
               'Δεν υπάρχουν ακόμα αποθηκευμένα σημεία για αυτό το όχημα — μόλις σταλεί GPS θα εμφανιστούν εδώ.',
             loadedHint: truncNote || undefined,
+            seq,
           });
         })
         .catch((err) => {
+          if (seq !== loadSeqRef.current) return;
           setError(err.message || 'Αποτυχία φόρτωσης διαδρομής');
           setRoute(null);
         })
-        .finally(() => setLoading(false));
+        .finally(() => {
+          if (seq === loadSeqRef.current) setLoading(false);
+        });
     },
-    [dateFilter, customDate, applyRouteData],
+    [applyRouteData],
   );
 
   // URL deep-link → load immediately (no Φόρτωση click).
@@ -720,7 +741,8 @@ export default function FleetRoutePlayback() {
               min={1}
               value={tripId}
               onChange={(e) => setTripId(e.target.value)}
-              placeholder="από live"
+              placeholder="προαιρετικό"
+              title="Αριθμός δρομολογίου (προαιρετικό) — το ιστορικό φορτώνει κυρίως από πινακίδα"
               className="w-28 rounded-xl border border-gray-200 px-3 py-2 font-mono"
             />
           </label>
