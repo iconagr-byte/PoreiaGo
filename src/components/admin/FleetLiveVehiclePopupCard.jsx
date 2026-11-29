@@ -18,7 +18,8 @@ import {
 import { resolveSiteAssetUrl } from '../../services/siteAppearanceApi.js';
 
 function isMoving(vehicle) {
-  return Number(vehicle?.speed ?? vehicle?.speed_kmh ?? 0) >= 3;
+  // Match live-pin freeze threshold — GPS noise often reports 3–7 km/h when parked.
+  return Number(vehicle?.speed ?? vehicle?.speed_kmh ?? 0) >= 8;
 }
 
 export default function FleetLiveVehiclePopupCard({ vehicle, onOpenHistory }) {

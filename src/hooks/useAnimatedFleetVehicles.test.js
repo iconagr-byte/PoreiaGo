@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import {
+  DR_MIN_KMH,
   expSmoothAlpha,
+  isStationarySpeed,
   lerpAngleDeg,
   offsetLatLngByMotion,
   stepVehicleMotion,
@@ -60,5 +62,32 @@ const corrected = stepVehicleMotion(
   1032,
 );
 assert.ok(corrected.lat > stepped.lat);
+
+// Parked GPS noise (6 km/h) must NOT dead-reckon / loop the pin
+assert.ok(isStationarySpeed(6));
+assert.ok(isStationarySpeed(DR_MIN_KMH - 0.1));
+assert.equal(isStationarySpeed(DR_MIN_KMH), false);
+const parkedNoise = offsetLatLngByMotion(39.5, 20.9, 0, 6, 1, 1);
+assert.equal(parkedNoise.lat, 39.5);
+assert.equal(parkedNoise.lng, 20.9);
+
+const parkedStep = stepVehicleMotion(
+  {
+    lat: 39.5,
+    lng: 20.9,
+    targetLat: 39.5,
+    targetLng: 20.9,
+    heading: 0,
+    headingTarget: 0,
+    speed: 6,
+    speedTarget: 6,
+    fixTick: 1000,
+    lastTick: 1000,
+  },
+  1100,
+);
+assert.equal(parkedStep.lat, 39.5);
+assert.equal(parkedStep.lng, 20.9);
+assert.ok(parkedStep.speed < 6);
 
 console.log('useAnimatedFleetVehicles.test.js: ok');

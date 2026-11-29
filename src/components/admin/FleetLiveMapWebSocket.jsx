@@ -108,7 +108,7 @@ export default function FleetLiveMapWebSocket() {
   );
 
   const movingCount = useMemo(
-    () => mapVehicles.filter((v) => Number(v.speed ?? v.speed_kmh) >= 3).length,
+    () => mapVehicles.filter((v) => Number(v.speed ?? v.speed_kmh) >= 8).length,
     [mapVehicles],
   );
 
