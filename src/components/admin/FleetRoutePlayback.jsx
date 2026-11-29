@@ -1,6 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import { MapContainer, TileLayer, Polyline, CircleMarker, Popup, useMap } from 'react-leaflet';
+import {
+  MapContainer,
+  TileLayer,
+  Polyline,
+  CircleMarker,
+  Popup,
+  Tooltip,
+  useMap,
+  useMapEvents,
+} from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 import {
   fetchTripRoute,
@@ -63,7 +72,106 @@ function speedColor(kmh) {
   return '#dc2626';
 }
 
-function SpeedColoredTrail({ points }) {
+function formatHoverClock(iso) {
+  if (!iso) return '—';
+  try {
+    return new Date(iso).toLocaleString('el-GR', {
+      day: '2-digit',
+      month: 'short',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+    });
+  } catch {
+    return '—';
+  }
+}
+
+/** Nearest GPS point under the cursor (pixel distance, zoom-aware). */
+function findNearestRoutePoint(points, latlng, map, maxPx = 18) {
+  if (!map || !latlng || !points?.length) return null;
+  const cursor = map.latLngToContainerPoint(latlng);
+  let best = null;
+  let bestDist = maxPx;
+  // Stride keeps mousemove cheap on long day routes (~50k).
+  const stride = points.length > 8000 ? 3 : points.length > 3000 ? 2 : 1;
+  for (let i = 0; i < points.length; i += stride) {
+    const p = points[i];
+    const lat = Number(p?.lat);
+    const lng = Number(p?.lng);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) continue;
+    const pt = map.latLngToContainerPoint([lat, lng]);
+    const d = Math.hypot(pt.x - cursor.x, pt.y - cursor.y);
+    if (d < bestDist) {
+      bestDist = d;
+      best = p;
+    }
+  }
+  return best;
+}
+
+function RouteHoverProbe({ points }) {
+  const map = useMap();
+  const [hover, setHover] = useState(null);
+  const list = Array.isArray(points) ? points : [];
+
+  useMapEvents({
+    mousemove(e) {
+      if (!list.length) {
+        setHover(null);
+        return;
+      }
+      const nearest = findNearestRoutePoint(list, e.latlng, map, 20);
+      if (!nearest) {
+        setHover(null);
+        return;
+      }
+      const speed = Math.round(Number(nearest.speed_kmh) || 0);
+      setHover({
+        lat: Number(nearest.lat),
+        lng: Number(nearest.lng),
+        speed,
+        timeLabel: formatHoverClock(nearest.recorded_at),
+        color: speedColor(speed),
+      });
+    },
+    mouseout() {
+      setHover(null);
+    },
+  });
+
+  useEffect(() => {
+    if (!map) return undefined;
+    const el = map.getContainer();
+    if (hover) el.classList.add('fleet-route-hovering');
+    else el.classList.remove('fleet-route-hovering');
+    return () => el.classList.remove('fleet-route-hovering');
+  }, [hover, map]);
+
+  if (!hover) return null;
+  return (
+    <CircleMarker
+      center={[hover.lat, hover.lng]}
+      radius={7}
+      pathOptions={{
+        color: '#fff',
+        fillColor: hover.color,
+        fillOpacity: 1,
+        weight: 2,
+      }}
+      interactive={false}
+    >
+      <Tooltip permanent direction="top" offset={[0, -10]} opacity={1} className="fleet-route-hover-tip">
+        <div className="fleet-route-hover-tip__body">
+          <strong>{hover.speed} km/h</strong>
+          <span>{hover.timeLabel}</span>
+        </div>
+      </Tooltip>
+    </CircleMarker>
+  );
+}
+
+function SpeedColoredTrail({ points, interactiveHover = true }) {
   const segments = useMemo(() => {
     const list = Array.isArray(points) ? points : [];
     const out = [];
@@ -97,9 +205,11 @@ function SpeedColoredTrail({ points }) {
         <Polyline
           key={seg.key}
           positions={seg.positions}
+          interactive={false}
           pathOptions={{ color: seg.color, weight: 5, opacity: 0.9, lineCap: 'round' }}
         />
       ))}
+      {interactiveHover ? <RouteHoverProbe points={points} /> : null}
     </>
   );
 }
@@ -1183,16 +1293,22 @@ export default function FleetRoutePlayback() {
                 {selectedSessionId === 'all' && sessions.length > 1
                   ? sessions.map((session) =>
                       session.points?.length > 1 ? (
-                        <SpeedColoredTrail key={session.id} points={session.points} />
+                        <SpeedColoredTrail
+                          key={session.id}
+                          points={session.points}
+                          interactiveHover={false}
+                        />
                       ) : null,
                     )
                   : null}
                 {selectedSessionId === 'all' && sessions.length <= 1 && points.length > 1 ? (
-                  <SpeedColoredTrail points={points} />
+                  <SpeedColoredTrail points={points} interactiveHover={false} />
                 ) : null}
                 {selectedSessionId !== 'all' && points.length > 1 ? (
-                  <SpeedColoredTrail points={points} />
+                  <SpeedColoredTrail points={points} interactiveHover={false} />
                 ) : null}
+                {/* One hover probe for the visible path — speed + ώρα under the cursor. */}
+                {points.length > 1 ? <RouteHoverProbe points={points} /> : null}
                 {/* Ghost other sessions while one is selected — full day context. */}
                 {selectedSessionId !== 'all'
                   ? sessions
