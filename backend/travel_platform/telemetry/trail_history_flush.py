@@ -17,7 +17,8 @@ from travel_platform.telemetry.live_fleet_trail_redis import (
 
 logger = logging.getLogger(__name__)
 
-_SNAPSHOT_INTERVAL_SEC = float(os.getenv("FLEET_TRAIL_SNAPSHOT_SEC", "300"))
+# Default 2 min — Redis→PostGIS safety net while office browsers are closed.
+_SNAPSHOT_INTERVAL_SEC = float(os.getenv("FLEET_TRAIL_SNAPSHOT_SEC", "120"))
 
 
 def _parse_recorded_at(value: Any) -> datetime:
