@@ -70,23 +70,52 @@ export function buildFleetPlaybackSearchParams({
   auto = true,
 }) {
   const params = new URLSearchParams();
+  // Dual keys: tab (legacy deep link) + fleetOpsTab (BackOffice hub reader).
   params.set('tab', 'fleet_route_playback');
+  params.set('fleetOpsTab', 'fleet_route_playback');
   params.set('subtab', 'playback');
   if (tripId != null && tripId !== '') params.set('trip_id', String(tripId));
   if (driverId) params.set('driver_id', String(driverId));
   if (driverName) params.set('driver_name', String(driverName));
-  if (vehicleId) params.set('vehicle_id', String(vehicleId));
+  // Prefer plate/code for Teltonika rows — live map `id` is often not a DB vehicle UUID.
   if (vehicleCode) params.set('vehicle_code', String(vehicleCode));
+  if (vehicleId && String(vehicleId) !== String(vehicleCode)) {
+    params.set('vehicle_id', String(vehicleId));
+  }
   if (date) params.set('date', date);
   if (auto) params.set('auto', '1');
   return params;
 }
 
-/** Μεταβαίνει στο BackOffice playback για σημερινή διαδρομή (bus ή rent). */
-export function navigateToDriverTodayPlayback(navigate, vehicle, { replace = false } = {}) {
+/** Tell BackOffice to open the fleet-ops playback panel (URL + state). */
+export function openFleetPlaybackAdminTab() {
+  try {
+    window.dispatchEvent(
+      new CustomEvent('poreiago-open-admin-tab', {
+        detail: { tab: 'fleet_route_playback' },
+      }),
+    );
+  } catch {
+    /* ignore */
+  }
+}
+
+/** Μεταβαίνει στο BackOffice playback για διαδρομή οχήματος (bus ή rent). */
+export function navigateToDriverTodayPlayback(
+  navigate,
+  vehicle,
+  { replace = false, date = 'today' } = {},
+) {
   const tripId = vehicle?.trip_id ?? vehicle?.tripId;
-  const vehicleId = vehicle?.vehicle_id ?? vehicle?.id ?? vehicle?.vehicleId;
   const vehicleCode = vehicle?.bus_plate ?? vehicle?.vehicle_code ?? vehicle?.plate;
+  const rawId = vehicle?.vehicle_id ?? vehicle?.vehicleId ?? vehicle?.id;
+  // Skip ephemeral live-map ids (plate keys / teltonika:IMEI) — plate is enough.
+  const vehicleId =
+    rawId &&
+    !String(rawId).includes(':') &&
+    String(rawId) !== String(vehicleCode || '')
+      ? rawId
+      : undefined;
   if (!tripId && !vehicleId && !vehicleCode) return false;
   const params = buildFleetPlaybackSearchParams({
     tripId: tripId || undefined,
@@ -94,8 +123,9 @@ export function navigateToDriverTodayPlayback(navigate, vehicle, { replace = fal
     driverName: vehicle?.driver_name ?? vehicle?.driverName,
     vehicleId: vehicleId || undefined,
     vehicleCode: vehicleCode || undefined,
-    date: 'today',
+    date,
   });
+  openFleetPlaybackAdminTab();
   navigate(`/admin?${params.toString()}`, { replace });
   return true;
 }
