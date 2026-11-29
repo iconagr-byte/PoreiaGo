@@ -68,6 +68,16 @@ async def admin_patch_settings(
     return TelemetrySettingsResponse(**s.__dict__)
 
 
+@router.get("/gps-history/status")
+async def admin_gps_history_status(
+    tenant_id: Annotated[UUID, Depends(get_tenant_id)],
+):
+    """Confirm excursion GPS is durable without the office browser open."""
+    from travel_platform.telemetry.gps_history_durability import history_durability_status
+
+    return history_durability_status(tenant_id=str(tenant_id))
+
+
 @router.post("/gps-retention/purge", response_model=GpsRetentionPurgeResponse)
 async def admin_purge_gps_retention(
     tenant_id: Annotated[UUID, Depends(get_tenant_id)],

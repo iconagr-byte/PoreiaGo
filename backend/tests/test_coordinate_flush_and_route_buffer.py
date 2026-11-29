@@ -10,9 +10,12 @@ from travel_platform.telemetry.coordinate_buffer import (
     BufferedCoordinate,
     clear_buffer_for_tests,
     peek_matching,
+    pending_count,
     push_coordinate,
+    requeue_batch,
 )
 from travel_platform.telemetry.coordinate_flush_worker import _as_uuid_or_none, flush_coordinates_batch
+from travel_platform.telemetry.gps_history_durability import history_durability_status
 from travel_platform.telemetry.trip_route_service import fetch_trip_route
 
 DEMO_TENANT = "00000000-0000-0000-0000-000000000001"
@@ -154,6 +157,89 @@ class FetchMergesLiveBufferTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(payload["points"][0]["source"], "live_buffer")
         self.assertAlmostEqual(payload["points"][0]["lat"], 38.5)
         clear_buffer_for_tests()
+
+
+class DurabilityLockTests(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        clear_buffer_for_tests()
+
+    def tearDown(self):
+        clear_buffer_for_tests()
+
+    def test_requeue_restores_order_at_front(self):
+        now = datetime.now(timezone.utc)
+        a = BufferedCoordinate(
+            tenant_id=DEMO_TENANT,
+            trip_id=1,
+            driver_id=None,
+            vehicle_id=None,
+            lat=1.0,
+            lng=1.0,
+            speed_kmh=1,
+            heading_deg=None,
+            recorded_at=now,
+            raw={},
+        )
+        b = BufferedCoordinate(
+            tenant_id=DEMO_TENANT,
+            trip_id=2,
+            driver_id=None,
+            vehicle_id=None,
+            lat=2.0,
+            lng=2.0,
+            speed_kmh=2,
+            heading_deg=None,
+            recorded_at=now,
+            raw={},
+        )
+        push_coordinate(a)
+        drained = [b]
+        requeue_batch(drained)
+        self.assertEqual(pending_count(), 2)
+        # requeued batch sits in front of existing pending
+        from travel_platform.telemetry.coordinate_buffer import drain_batch
+
+        first = drain_batch(limit=1)[0]
+        self.assertEqual(first.trip_id, 2)
+
+    async def test_commit_failure_requeues_batch(self):
+        clear_buffer_for_tests()
+        now = datetime.now(timezone.utc)
+        push_coordinate(
+            BufferedCoordinate(
+                tenant_id=DEMO_TENANT,
+                trip_id=7,
+                driver_id=None,
+                vehicle_id=None,
+                lat=38.2,
+                lng=23.8,
+                speed_kmh=50,
+                heading_deg=10,
+                recorded_at=now,
+                raw={"source": "teltonika"},
+            ),
+        )
+
+        session = AsyncMock()
+        session.execute = AsyncMock()
+        session.commit = AsyncMock(side_effect=RuntimeError("db down"))
+        session.rollback = AsyncMock()
+        session.__aenter__ = AsyncMock(return_value=session)
+        session.__aexit__ = AsyncMock(return_value=None)
+        session_factory = MagicMock(return_value=session)
+
+        with patch("app.core.database.AsyncSessionLocal", session_factory):
+            inserted = await flush_coordinates_batch()
+
+        self.assertEqual(inserted, 0)
+        self.assertEqual(pending_count(), 1)
+
+    def test_durability_status_lock(self):
+        status = history_durability_status(tenant_id=DEMO_TENANT)
+        self.assertTrue(status["durable_without_office_browser"])
+        self.assertTrue(status["auto_purge_disabled"])
+        self.assertIn("teltonika_tcp", status["sources"])
+        self.assertEqual(status["storage"], "postgres_trip_coordinates")
 
 
 if __name__ == "__main__":

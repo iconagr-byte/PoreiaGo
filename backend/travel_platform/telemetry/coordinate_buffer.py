@@ -42,6 +42,20 @@ def drain_batch(limit: int = 500) -> list[BufferedCoordinate]:
     return batch
 
 
+def requeue_batch(rows: list[BufferedCoordinate]) -> int:
+    """Put a failed flush batch back at the front (oldest first).
+
+    Used when PostGIS commit fails so excursion history is not dropped
+    while the office laptop is closed — recording stays durable.
+    """
+    if not rows:
+        return 0
+    with _lock:
+        for row in reversed(rows):
+            _buffer.appendleft(row)
+    return len(rows)
+
+
 def pending_count() -> int:
     with _lock:
         return len(_buffer)
