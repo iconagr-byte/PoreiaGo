@@ -232,13 +232,6 @@ export default function FleetRoutePlayback() {
   const positions = useMemo(() => points.map((p) => [p.lat, p.lng]), [points]);
   const { index, position, setIndex } = useRoutePlayback(points, { playing, speed });
   const routeStats = useMemo(() => summarizeRoutePoints(points), [points]);
-  const stampsRef = useRef(null);
-
-  useEffect(() => {
-    if (!stampsRef.current) return;
-    const row = stampsRef.current.querySelector(`[data-stamp-idx="${index}"]`);
-    row?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-  }, [index]);
 
   // Office catalog — drivers + buses even when nobody is live on the map.
   useEffect(() => {
@@ -612,7 +605,7 @@ export default function FleetRoutePlayback() {
         <div>
           <h2 className="font-headline-md font-bold">Ιστορικό Διαδρομής</h2>
           <p className="text-sm text-on-surface-variant">
-            Πλήρη στίγματα GPS · ταχύτητα · κατεύθυνση · είσοδος/έξοδος · λεωφορείο ή rent
+            Αποθηκευμένες διαδρομές λεωφορείου · φόρτωση & αναπαραγωγή οποιαδήποτε στιγμή
           </p>
         </div>
         <div className="flex flex-wrap items-end gap-2">
@@ -839,11 +832,10 @@ export default function FleetRoutePlayback() {
           <aside className="rounded-[22px] border border-black/[0.07] bg-white shadow-sm overflow-hidden flex flex-col max-h-[min(72vh,640px)]">
             <div className="px-4 py-3 border-b border-black/[0.06] bg-slate-50/80">
               <p className="text-[11px] font-bold uppercase tracking-wide text-slate-400">
-                Εμφανίσεις στον χάρτη
+                Αποθηκευμένες διαδρομές
               </p>
               <p className="text-sm font-bold text-slate-900 mt-0.5">
-                {sessions.length} {sessions.length === 1 ? 'συνεδρία' : 'συνεδρίες'} · {allPoints.length}{' '}
-                στίγματα
+                {sessions.length} {sessions.length === 1 ? 'διαδρομή' : 'διαδρομές'} · πάτα για φόρτωση
               </p>
             </div>
             <div className="flex-1 overflow-y-auto p-2 space-y-1.5">
@@ -893,7 +885,7 @@ export default function FleetRoutePlayback() {
                       <div className="flex items-center justify-between gap-2">
                         <span className="inline-flex items-center gap-1.5 text-sm font-bold">
                           <span className="material-symbols-outlined text-[16px]">timeline</span>
-                          Συνεδρία {session.index}
+                          Διαδρομή {session.index}
                         </span>
                         {session.active ? (
                           <span
@@ -928,7 +920,7 @@ export default function FleetRoutePlayback() {
                         </div>
                       </div>
                       <p className={`mt-2 text-[11px] ${selected ? 'text-white/70' : 'text-slate-500'}`}>
-                        {session.pointCount} στίγματα · {formatDuration(session.durationMin)}
+                        {formatDuration(session.durationMin)}
                         {session.tripId ? ` · #${session.tripId}` : ''}
                         {Number.isFinite(session.avgSpeed)
                           ? ` · μέση ~${Math.round(session.avgSpeed)} km/h`
@@ -1025,9 +1017,8 @@ export default function FleetRoutePlayback() {
 
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-600 font-mono">
               <span>
-                Σημείο {index + 1} / {points.length}
-                {liveBufferCount ? ` · ${liveBufferCount} live` : ''}
-                {activeSession ? ` · συνεδρία ${activeSession.index}` : ''}
+                {activeSession ? `Διαδρομή ${activeSession.index}` : 'Όλη η διαδρομή'}
+                {liveBufferCount ? ' · ζωντανό GPS' : ''}
               </span>
               {position ? (
                 <span>
@@ -1042,11 +1033,7 @@ export default function FleetRoutePlayback() {
               ) : null}
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-              <div className="rounded-2xl border border-black/[0.06] bg-white px-3 py-2.5">
-                <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">Στίγματα</p>
-                <p className="text-lg font-bold tabular-nums text-slate-900">{points.length}</p>
-              </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
               <div className="rounded-2xl border border-black/[0.06] bg-white px-3 py-2.5">
                 <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">Απόσταση</p>
                 <p className="text-lg font-bold tabular-nums text-slate-900">{formatKm(totalKm)}</p>
@@ -1165,82 +1152,6 @@ export default function FleetRoutePlayback() {
               <span className="inline-flex items-center gap-1">
                 <span className="h-2 w-4 rounded-sm" style={{ background: '#dc2626' }} /> 90+
               </span>
-            </div>
-
-            <div className="rounded-[22px] border border-black/[0.07] bg-white shadow-sm overflow-hidden">
-              <div className="px-4 py-3 border-b border-black/[0.06] bg-slate-50/80 flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <p className="text-[11px] font-bold uppercase tracking-wide text-slate-400">
-                    Καταγραφή πορείας
-                  </p>
-                  <p className="text-sm font-bold text-slate-900 mt-0.5">
-                    Όλα τα στίγματα · ώρα · ταχύτητα · κατεύθυνση · συντεταγμένες
-                  </p>
-                </div>
-                <span className="text-xs font-semibold text-slate-500 tabular-nums">
-                  {points.length} σημεία
-                </span>
-              </div>
-              <div className="overflow-x-auto">
-                <table className="min-w-full text-left text-sm">
-                  <thead className="bg-slate-50 text-[10px] uppercase tracking-wide text-slate-400">
-                    <tr>
-                      <th className="px-3 py-2 font-bold">#</th>
-                      <th className="px-3 py-2 font-bold">Ώρα</th>
-                      <th className="px-3 py-2 font-bold">Ταχύτητα</th>
-                      <th className="px-3 py-2 font-bold">Κατεύθυνση</th>
-                      <th className="px-3 py-2 font-bold">Συντεταγμένες</th>
-                      <th className="px-3 py-2 font-bold">Πηγή</th>
-                    </tr>
-                  </thead>
-                  <tbody ref={stampsRef} className="divide-y divide-slate-100">
-                    {points.map((p, idx) => {
-                      const selected = idx === index;
-                      const heading = formatHeading(p.heading_deg);
-                      return (
-                        <tr
-                          key={`${p.recorded_at}-${idx}`}
-                          data-stamp-idx={idx}
-                          className={`cursor-pointer transition ${
-                            selected ? 'bg-[#0040df]/[0.08]' : 'hover:bg-slate-50'
-                          }`}
-                          onClick={() => {
-                            setPlaying(false);
-                            setIndex(idx);
-                          }}
-                        >
-                          <td className="px-3 py-2.5 tabular-nums font-bold text-slate-700">
-                            <span
-                              className="inline-flex h-7 w-7 items-center justify-center rounded-full text-[11px]"
-                              style={{
-                                background: selected ? '#0040df' : `${speedColor(p.speed_kmh)}22`,
-                                color: selected ? '#fff' : speedColor(p.speed_kmh),
-                              }}
-                            >
-                              {idx + 1}
-                            </span>
-                          </td>
-                          <td className="px-3 py-2.5 tabular-nums font-semibold text-slate-900 whitespace-nowrap">
-                            {formatDayClock(p.recorded_at)}
-                          </td>
-                          <td className="px-3 py-2.5 tabular-nums font-bold text-slate-900 whitespace-nowrap">
-                            {Math.round(p.speed_kmh || 0)} km/h
-                          </td>
-                          <td className="px-3 py-2.5 tabular-nums text-slate-600">
-                            {heading || '—'}
-                          </td>
-                          <td className="px-3 py-2.5 font-mono text-[11px] text-slate-500 whitespace-nowrap">
-                            {formatCoords(p.lat, p.lng)}
-                          </td>
-                          <td className="px-3 py-2.5 text-[11px] font-bold uppercase tracking-wide text-slate-400">
-                            {sourceLabel(p.source)}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
             </div>
           </div>
         </div>

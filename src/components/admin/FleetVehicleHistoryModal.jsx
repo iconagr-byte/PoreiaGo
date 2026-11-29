@@ -61,12 +61,11 @@ async function copyText(text) {
 
 const TABS = [
   { id: 'overview', label: 'Επισκόπηση', icon: 'dashboard' },
-  { id: 'sessions', label: 'Είσοδος / έξοδος', icon: 'login' },
-  { id: 'points', label: 'Στίγματα', icon: 'my_location' },
+  { id: 'sessions', label: 'Διαδρομές', icon: 'timeline' },
   { id: 'boarding', label: 'Check-in', icon: 'group' },
 ];
 
-/** Modal ιστορικού διαδρομής — sessions, στίγματα, check-in. */
+/** Modal ιστορικού διαδρομής — αποθηκευμένες διαδρομές + check-in. */
 export default function FleetVehicleHistoryModal({
   vehicle,
   open,
@@ -328,7 +327,7 @@ export default function FleetVehicleHistoryModal({
 
           {data ? (
             <>
-              <section className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+              <section className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
                 <StatCard
                   label="Έναρξη"
                   value={formatClock(data.trackingStartedAt || data.fromTime)}
@@ -340,7 +339,6 @@ export default function FleetVehicleHistoryModal({
                   value={formatDuration(data.durationMin)}
                   icon="timelapse"
                 />
-                <StatCard label="Στίγματα" value={String(data.pointCount)} icon="radar" />
                 <StatCard
                   label="Μέγ. ταχύτητα"
                   value={
@@ -372,25 +370,13 @@ export default function FleetVehicleHistoryModal({
                 />
               ) : null}
 
-              {tab === 'sessions' ? (
-                <SessionsPanel sessions={sessions} onJumpToPoints={() => setTab('points')} />
-              ) : null}
-
-              {tab === 'points' ? (
-                <PointsPanel
-                  points={points}
-                  selectedPointIdx={selectedPointIdx}
-                  onSelect={setSelectedPointIdx}
-                  onCopy={handleCopy}
-                  copied={copied}
-                />
-              ) : null}
+              {tab === 'sessions' ? <SessionsPanel sessions={sessions} /> : null}
 
               {tab === 'boarding' ? <BoardingPanel data={data} /> : null}
 
-              {selectedPoint && tab !== 'points' ? (
+              {selectedPoint ? (
                 <p className="text-xs text-slate-500 font-mono px-1">
-                  Επιλεγμένο στίγμα · {formatClock(selectedPoint.recorded_at)} ·{' '}
+                  Επιλεγμένη θέση · {formatClock(selectedPoint.recorded_at)} ·{' '}
                   {Math.round(selectedPoint.speed_kmh || 0)} km/h ·{' '}
                   {formatCoords(selectedPoint.lat, selectedPoint.lng)}
                 </p>
@@ -439,8 +425,8 @@ function OverviewPanel({
             <h3 className="text-sm font-bold text-slate-900">Διαδρομή σήμερα</h3>
             <p className="mt-1 text-sm text-slate-600">
               {data.pointCount
-                ? `${formatClock(data.fromTime)} → ${formatClock(data.toTime)} · ${data.pointCount} στίγματα · ${sessions.length} ${sessions.length === 1 ? 'εμφάνιση' : 'εμφανίσεις'} στον χάρτη`
-                : 'Δεν υπάρχουν ακόμα καταγεγραμμένα GPS σημεία για σήμερα.'}
+                ? `${formatClock(data.fromTime)} → ${formatClock(data.toTime)} · ${sessions.length} ${sessions.length === 1 ? 'διαδρομή' : 'διαδρομές'} αποθηκευμένες`
+                : 'Δεν υπάρχει ακόμα αποθηκευμένη διαδρομή για σήμερα.'}
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -478,7 +464,7 @@ function OverviewPanel({
             tone="green"
           />
           <InfoTile
-            title={activeSession?.active ? 'Τελευταίο στίγμα (ζωντανό)' : 'Τέλος GPS'}
+            title={activeSession?.active ? 'Τελευταία θέση (ζωντανό)' : 'Τέλος διαδρομής'}
             primary={formatClock(data.toTime)}
             secondary={formatCoords(data.endLat, data.endLng)}
             onCopy={() => onCopy('end', formatCoords(data.endLat, data.endLng))}
@@ -508,7 +494,7 @@ function OverviewPanel({
       {sessions.length ? (
         <section className="rounded-[22px] border border-black/[0.06] bg-white px-4 py-3 shadow-sm">
           <div className="flex items-center justify-between gap-2 mb-2">
-            <h3 className="text-sm font-bold text-slate-900">Τελευταία είσοδος / έξοδος</h3>
+            <h3 className="text-sm font-bold text-slate-900">Τελευταία διαδρομή</h3>
             <span className="text-[11px] font-semibold text-slate-500">
               {sessions.length} σύνολο
             </span>
@@ -520,30 +506,21 @@ function OverviewPanel({
   );
 }
 
-function SessionsPanel({ sessions, onJumpToPoints }) {
+function SessionsPanel({ sessions }) {
   if (!sessions.length) {
     return (
       <EmptyState
-        icon="login"
-        title="Καμία εμφάνιση στον χάρτη"
-        body="Μόλις καταγραφούν στίγματα GPS, θα φαίνεται εδώ πότε μπήκε και βγήκε το όχημα."
+        icon="timeline"
+        title="Καμία αποθηκευμένη διαδρομή"
+        body="Μόλις το λεωφορείο στείλει GPS, οι διαδρομές αποθηκεύονται εδώ για φόρτωση οποιαδήποτε στιγμή."
       />
     );
   }
   return (
     <div className="space-y-2">
-      <div className="flex items-center justify-between px-1">
-        <p className="text-sm text-slate-600">
-          Κάθε συνεδρία = συνεχής παρουσία στον live χάρτη (διάστημα &gt; 20λ = νέα είσοδος).
-        </p>
-        <button
-          type="button"
-          onClick={onJumpToPoints}
-          className="text-xs font-bold text-[#0040df] hover:underline shrink-0"
-        >
-          Όλα τα στίγματα
-        </button>
-      </div>
+      <p className="text-sm text-slate-600 px-1">
+        Κάθε διαδρομή = συνεχής κίνηση στον χάρτη (διάστημα &gt; 20λ = νέα διαδρομή).
+      </p>
       <ul className="space-y-2">
         {sessions
           .slice()
@@ -571,7 +548,7 @@ function SessionCard({ session, featured = false }) {
       <div className="flex items-center justify-between gap-2">
         <p className="text-sm font-bold text-slate-900 inline-flex items-center gap-1.5">
           <span className="material-symbols-outlined text-[17px] text-[#0040df]">timeline</span>
-          Συνεδρία {session.index}
+          Διαδρομή {session.index}
         </p>
         {session.active ? (
           <span className="rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 ring-1 ring-emerald-100">
@@ -603,8 +580,8 @@ function SessionCard({ session, featured = false }) {
           </p>
         </div>
         <div>
-          <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">Στίγματα</p>
-          <p className="font-bold tabular-nums text-slate-900">{session.pointCount}</p>
+          <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">Απόσταση</p>
+          <p className="font-bold tabular-nums text-slate-900">{formatKm(session.km)}</p>
         </div>
       </div>
       <p className="mt-2 text-[11px] text-slate-500 font-mono truncate">
@@ -615,91 +592,6 @@ function SessionCard({ session, featured = false }) {
           : ''}
         {session.source ? ` · ${sourceLabel(session.source)}` : ''}
       </p>
-    </div>
-  );
-}
-
-function PointsPanel({ points, selectedPointIdx, onSelect, onCopy, copied }) {
-  if (!points.length) {
-    return (
-      <EmptyState
-        icon="my_location"
-        title="Χωρίς στίγματα σήμερα"
-        body="Όταν το Teltonika ή το app στείλει GPS, εμφανίζονται εδώ με ώρα και συντεταγμένες."
-      />
-    );
-  }
-  const display = points.slice().reverse();
-  return (
-    <div className="rounded-[22px] border border-black/[0.06] bg-white overflow-hidden shadow-sm">
-      <div className="px-4 py-3 border-b border-black/[0.05] flex items-center justify-between">
-        <h3 className="text-sm font-bold text-slate-900">Καταγεγραμμένα στίγματα</h3>
-        <span className="text-xs font-semibold text-slate-500">{points.length} σημεία</span>
-      </div>
-      <ul className="max-h-[min(48vh,420px)] overflow-y-auto divide-y divide-slate-100">
-        {display.map((p, revIdx) => {
-          const idx = points.length - 1 - revIdx;
-          const selected = selectedPointIdx === idx;
-          const coords = formatCoords(p.lat, p.lng);
-          return (
-            <li key={`${p.recorded_at}-${idx}`}>
-              <button
-                type="button"
-                onClick={() => onSelect(idx)}
-                className={`w-full text-left px-4 py-3 flex items-start gap-3 transition ${
-                  selected ? 'bg-[#0040df]/[0.07]' : 'hover:bg-slate-50'
-                }`}
-              >
-                <span
-                  className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${
-                    selected
-                      ? 'bg-[#0040df] text-white'
-                      : idx === 0
-                        ? 'bg-emerald-100 text-emerald-800'
-                        : idx === points.length - 1
-                          ? 'bg-rose-100 text-rose-800'
-                          : 'bg-slate-100 text-slate-600'
-                  }`}
-                >
-                  {idx + 1}
-                </span>
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-sm font-bold text-slate-900 tabular-nums">
-                      {formatClock(p.recorded_at)}
-                      <span className="ml-2 font-semibold text-slate-500">
-                        {Math.round(p.speed_kmh || 0)} km/h
-                      </span>
-                      {Number.isFinite(Number(p.heading_deg)) ? (
-                        <span className="ml-2 font-semibold text-slate-400">
-                          {Math.round((((Number(p.heading_deg) % 360) + 360) % 360))}°
-                        </span>
-                      ) : null}
-                    </p>
-                    <span className="text-[10px] font-bold uppercase tracking-wide text-slate-400">
-                      {sourceLabel(p.source)}
-                    </span>
-                  </div>
-                  <p className="mt-0.5 font-mono text-[11px] text-slate-500 truncate">{coords}</p>
-                </div>
-                <button
-                  type="button"
-                  className="shrink-0 rounded-lg p-1.5 text-slate-400 hover:bg-white hover:text-slate-700"
-                  title="Αντιγραφή συντεταγμένων"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onCopy(`pt-${idx}`, coords);
-                  }}
-                >
-                  <span className="material-symbols-outlined text-[16px]">
-                    {copied === `pt-${idx}` ? 'check' : 'content_copy'}
-                  </span>
-                </button>
-              </button>
-            </li>
-          );
-        })}
-      </ul>
     </div>
   );
 }
