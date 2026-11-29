@@ -623,9 +623,9 @@
 }
 
 .fleet-live-popup-card {
-  min-width: 260px;
-  max-width: 320px;
-  max-height: min(52vh, 440px);
+  min-width: 220px;
+  max-width: 280px;
+  max-height: min(42vh, 360px);
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -1111,7 +1111,7 @@
   content: '';
   position: absolute;
   inset: auto 0 0 0;
-  height: 28px;
+  height: 16px;
   background: linear-gradient(to top, #f5f7fb, transparent);
   pointer-events: none;
 }
