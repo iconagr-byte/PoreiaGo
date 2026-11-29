@@ -203,7 +203,7 @@ export default function FleetLiveMapLeaflet({
   const trailSource = trailVehicles ?? vehicles;
   const trails = useFleetVehicleTrails(trailSource, {
     enabled: showTrails,
-    maxPoints: 3000,
+    maxPoints: 20000,
     minMoveM: 3,
   });
 

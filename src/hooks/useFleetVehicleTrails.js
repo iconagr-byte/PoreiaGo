@@ -24,7 +24,7 @@ function vehicleKey(v) {
  * @returns {{ id: string, points: Array<{lat:number,lng:number,s?:number}>, color?: string }[]}
  */
 export function useFleetVehicleTrails(vehicles, opts = {}) {
-  const maxPoints = opts.maxPoints ?? 3000;
+  const maxPoints = opts.maxPoints ?? 20000;
   const minMoveM = opts.minMoveM ?? 3;
   const enabled = opts.enabled !== false;
   const graceMs = opts.graceMs ?? 45000;
