@@ -57,6 +57,21 @@ console.assert(html.includes('<!DOCTYPE html>'), 'html doctype');
 console.assert(html.includes('EEX5670'), 'plate in html');
 console.assert(html.includes('window.print'), 'auto-print boot');
 console.assert(html.includes('Στάσεις που έκανε το λεωφορείο'), 'stops section');
+console.assert(html.includes('Μέρος στάθμευσης'), 'stop place column');
+
+const withPlace = {
+  ...report,
+  stops: report.stops.map((s) => ({
+    ...s,
+    placeLabel: 'Πλατεία Κεντρική',
+    placeDetail: 'Καρπενήσι · Ευρυτανία',
+    mapsUrl: 'https://www.openstreetmap.org/?mlat=38.12&mlon=23.72#map=17/38.12/23.72',
+  })),
+};
+const htmlPlace = buildExcursionReportHtml(withPlace);
+console.assert(htmlPlace.includes('Πλατεία Κεντρική'), 'place name in stop row');
+console.assert(htmlPlace.includes('Χάρτης'), 'maps link in stop row');
+console.assert(htmlPlace.includes('openstreetmap.org'), 'osm link');
 console.assert(
   html.includes('arcgisonline.com') || html.includes('tile.openstreetmap.org'),
   'free map tiles without API key',

@@ -3,6 +3,8 @@
  * Built from route history points (Teltonika / driver app) for the office.
  */
 
+import { reverseGeocodePlace } from '../maps/reverseGeocodeRoad.js';
+
 const EARTH_RADIUS_M = 6_371_000;
 const STOP_SPEED_KMH = 3;
 const MIN_STOP_DWELL_MS = 90_000;
@@ -188,6 +190,55 @@ export function detectGpsStops(
     index: i + 1,
     label: `Στάση ${i + 1}`,
   }));
+}
+
+function stopMapsUrl(lat, lng) {
+  const la = Number(lat);
+  const ln = Number(lng);
+  if (!Number.isFinite(la) || !Number.isFinite(ln)) return null;
+  return `https://www.openstreetmap.org/?mlat=${la.toFixed(5)}&mlon=${ln.toFixed(5)}#map=17/${la.toFixed(5)}/${ln.toFixed(5)}`;
+}
+
+function formatStopAltitude(altitudeM) {
+  if (!Number.isFinite(altitudeM)) return null;
+  // Many devices report 0 when altitude is missing — don't show fake sea level.
+  if (Math.abs(altitudeM) < 0.5) return null;
+  return `${Math.round(altitudeM)} m`;
+}
+
+/**
+ * Attach Nominatim place names to GPS stops (parking / village / road).
+ * Sequential + short pause to respect public Nominatim usage.
+ */
+export async function enrichExcursionStops(stops = [], { signal } = {}) {
+  const list = Array.isArray(stops) ? stops : [];
+  if (!list.length) return [];
+  const out = [];
+  for (let i = 0; i < list.length; i += 1) {
+    if (signal?.aborted) break;
+    const stop = list[i];
+    let place = null;
+    try {
+      place = await reverseGeocodePlace(stop.lat, stop.lng, { signal });
+    } catch {
+      place = null;
+    }
+    out.push({
+      ...stop,
+      placeName: place?.placeName || null,
+      placeDetail: place?.placeDetail || null,
+      placeLabel: place?.label || place?.placeName || null,
+      road: place?.road || null,
+      locality: place?.locality || null,
+      mapsUrl: stopMapsUrl(stop.lat, stop.lng),
+    });
+    if (i < list.length - 1) {
+      await new Promise((resolve) => {
+        setTimeout(resolve, 350);
+      });
+    }
+  }
+  return out;
 }
 
 export function summarizeAltitude(points = []) {
@@ -666,15 +717,30 @@ export function buildExcursionReportHtml(report, { autoPrint = false } = {}) {
     .filter((n) => n != null && Number.isFinite(n));
 
   const stopRows = (report.stops || [])
-    .map(
-      (s) => `<tr>
+    .map((s) => {
+      const placeTitle = s.placeLabel || s.placeName || 'Άγνωστο μέρος';
+      const placeSub = [s.placeDetail, formatStopAltitude(s.altitudeM)]
+        .filter(Boolean)
+        .join(' · ');
+      const maps = s.mapsUrl
+        ? `<a class="maps-link" href="${escapeHtml(s.mapsUrl)}" target="_blank" rel="noopener">Χάρτης</a>`
+        : '';
+      return `<tr>
         <td><span class="stop-badge">${s.index}</span></td>
-        <td>${escapeHtml(formatClock(s.startedAt))} – ${escapeHtml(formatClock(s.endedAt))}</td>
-        <td>${escapeHtml(formatDurationMin(s.dwellMin))}</td>
-        <td class="mono">${Number(s.lat).toFixed(5)}, ${Number(s.lng).toFixed(5)}</td>
-        <td>${Number.isFinite(s.altitudeM) ? `${Math.round(s.altitudeM)} m` : '—'}</td>
-      </tr>`,
-    )
+        <td>
+          <strong>${escapeHtml(formatClock(s.startedAt))} – ${escapeHtml(formatClock(s.endedAt))}</strong>
+          <div class="stop-sub">${escapeHtml(formatDurationMin(s.dwellMin))} παραμονή</div>
+        </td>
+        <td>
+          <strong>${escapeHtml(placeTitle)}</strong>
+          ${placeSub ? `<div class="stop-sub">${escapeHtml(placeSub)}</div>` : ''}
+        </td>
+        <td class="mono">
+          ${Number(s.lat).toFixed(5)}, ${Number(s.lng).toFixed(5)}
+          ${maps ? `<div class="stop-sub">${maps}</div>` : ''}
+        </td>
+      </tr>`;
+    })
     .join('');
 
   const printBoot = autoPrint
@@ -947,6 +1013,13 @@ export function buildExcursionReportHtml(report, { autoPrint = false } = {}) {
       gap: 12px;
     }
     .empty-stops { color: var(--muted); font-size: 13px; padding: 8px 0 16px; }
+    .stop-intro { margin: -4px 0 12px; font-size: 12px; color: var(--muted); }
+    .stop-sub { margin-top: 3px; font-size: 11px; color: var(--muted); font-weight: 500; }
+    .maps-link {
+      color: var(--blue); font-weight: 700; text-decoration: none;
+      border-bottom: 1px solid rgba(0,64,223,0.25);
+    }
+    table td strong { font-weight: 700; }
     @media print {
       body { background: #fff; }
       .sheet { padding: 0; max-width: none; }
@@ -1041,16 +1114,16 @@ export function buildExcursionReportHtml(report, { autoPrint = false } = {}) {
     </dl>
 
     <h2>Στάσεις που έκανε το λεωφορείο</h2>
+    <p class="stop-intro">Μέρη στάθμευσης από GPS (όνομα δρόμου / χωριού μέσω OpenStreetMap).</p>
     ${
       stopRows
         ? `<table>
       <thead>
         <tr>
           <th>#</th>
-          <th>Ώρα</th>
-          <th>Παραμονή</th>
-          <th>Θέση</th>
-          <th>Υψόμετρο</th>
+          <th>Ώρα &amp; παραμονή</th>
+          <th>Μέρος στάθμευσης</th>
+          <th>Συντεταγμένες</th>
         </tr>
       </thead>
       <tbody>${stopRows}</tbody>
@@ -1101,13 +1174,24 @@ export function buildExcursionReportHtml(report, { autoPrint = false } = {}) {
  * Open a branded printable HTML report for the office → driver handoff.
  * Uses a Blob URL (not document.write + noopener — that returns null in Chrome).
  * Falls back to downloading the HTML if the popup is blocked.
+ * Enriches GPS stops with place names (Nominatim) before opening.
  */
-export function exportExcursionReportHtml(
+export async function exportExcursionReportHtml(
   report,
-  { autoPrint = true, downloadOnly = false } = {},
+  { autoPrint = true, downloadOnly = false, signal } = {},
 ) {
-  const html = buildExcursionReportHtml(report, { autoPrint });
-  const m = report.meta || {};
+  let enriched = report;
+  try {
+    if (report?.stops?.length) {
+      const stops = await enrichExcursionStops(report.stops, { signal });
+      enriched = { ...report, stops };
+    }
+  } catch {
+    enriched = report;
+  }
+
+  const html = buildExcursionReportHtml(enriched, { autoPrint });
+  const m = enriched.meta || {};
   const fileName = `ekthesi-odigou-${safeFilePart(m.plate || m.tripTitle)}-${safeFilePart(
     m.dateLabel || 'mera',
     'mera',
@@ -1129,7 +1213,7 @@ export function exportExcursionReportHtml(
   if (downloadOnly) {
     triggerHtmlDownload(href, fileName);
     revokeLater();
-    return { mode: 'download', href, fileName };
+    return { mode: 'download', href, fileName, report: enriched };
   }
 
   // Do NOT pass noopener in the features string — Chrome then returns null
@@ -1144,7 +1228,7 @@ export function exportExcursionReportHtml(
   if (!win) {
     triggerHtmlDownload(href, fileName);
     revokeLater();
-    return { mode: 'download', href, fileName };
+    return { mode: 'download', href, fileName, report: enriched };
   }
 
   try {
@@ -1158,5 +1242,5 @@ export function exportExcursionReportHtml(
     /* ignore */
   }
   revokeLater();
-  return { mode: 'window', href, fileName, win };
+  return { mode: 'window', href, fileName, win, report: enriched };
 }

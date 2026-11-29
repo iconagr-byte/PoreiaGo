@@ -4,7 +4,7 @@
  */
 
 const cache = new Map();
-const CACHE_MAX = 80;
+const CACHE_MAX = 120;
 const ROUND = 4; // ~11 m — reuse while bus crawls the same cell
 
 function cellKey(lat, lng) {
@@ -113,6 +113,90 @@ function parseNominatim(payload) {
   };
 }
 
+function parseNominatimPlace(payload) {
+  if (!payload || typeof payload !== 'object') return null;
+  const addr = payload.address || {};
+  const extras = payload.extratags || {};
+  const road =
+    addr.road ||
+    addr.pedestrian ||
+    addr.footway ||
+    addr.path ||
+    null;
+  const amenity =
+    addr.amenity ||
+    addr.tourism ||
+    addr.building ||
+    extras.amenity ||
+    (payload.type === 'amenity' || payload.type === 'parking' ? payload.name : null) ||
+    null;
+  const locality =
+    addr.neighbourhood ||
+    addr.suburb ||
+    addr.village ||
+    addr.hamlet ||
+    addr.town ||
+    addr.city_district ||
+    addr.city ||
+    addr.municipality ||
+    null;
+  const region = addr.county || addr.state || addr.region || null;
+  const codes = pickRoadCodes(extras.ref || payload.namedetails?.ref);
+  const code = codes[0] || null;
+
+  const placeName =
+    (amenity && String(amenity).trim()) ||
+    (payload.name && String(payload.name).trim()) ||
+    (road && String(road).trim()) ||
+    (locality && String(locality).trim()) ||
+    null;
+
+  const detailParts = [];
+  if (road && placeName && road !== placeName) detailParts.push(road);
+  if (code) detailParts.push(code);
+  if (locality && locality !== placeName && locality !== road) detailParts.push(locality);
+  if (region && region !== locality) detailParts.push(region);
+  const placeDetail = detailParts.filter(Boolean).join(' · ') || null;
+
+  const label = formatRoadLabel({
+    name: placeName || road || locality,
+    code,
+    codes,
+  });
+  if (!label && !placeName && !placeDetail) return null;
+
+  return {
+    label: label || placeName || placeDetail,
+    placeName: placeName || null,
+    placeDetail,
+    road: road || null,
+    locality: locality || null,
+    amenity: amenity || null,
+    code,
+    codes,
+    displayName: payload.display_name || null,
+  };
+}
+
+async function fetchNominatimReverse(lat, lng, { signal, zoom = 17 } = {}) {
+  const url = new URL('https://nominatim.openstreetmap.org/reverse');
+  url.searchParams.set('format', 'jsonv2');
+  url.searchParams.set('lat', String(lat));
+  url.searchParams.set('lon', String(lng));
+  url.searchParams.set('zoom', String(zoom));
+  url.searchParams.set('addressdetails', '1');
+  url.searchParams.set('extratags', '1');
+  url.searchParams.set('namedetails', '1');
+  url.searchParams.set('accept-language', 'el');
+
+  const res = await fetch(url.toString(), {
+    signal,
+    headers: { Accept: 'application/json' },
+  });
+  if (!res.ok) return null;
+  return res.json();
+}
+
 /**
  * @param {number} lat
  * @param {number} lng
@@ -124,32 +208,38 @@ export async function reverseGeocodeRoad(lat, lng, { signal } = {}) {
   const ln = Number(lng);
   if (!Number.isFinite(la) || !Number.isFinite(ln)) return null;
 
-  const key = cellKey(la, ln);
+  const key = `road:${cellKey(la, ln)}`;
   if (cache.has(key)) return cache.get(key);
 
-  const url = new URL('https://nominatim.openstreetmap.org/reverse');
-  url.searchParams.set('format', 'jsonv2');
-  url.searchParams.set('lat', String(la));
-  url.searchParams.set('lon', String(ln));
-  url.searchParams.set('zoom', '17');
-  url.searchParams.set('addressdetails', '1');
-  url.searchParams.set('extratags', '1');
-  url.searchParams.set('namedetails', '1');
-  url.searchParams.set('accept-language', 'el');
+  try {
+    const data = await fetchNominatimReverse(la, ln, { signal, zoom: 17 });
+    const parsed = parseNominatim(data);
+    return remember(key, parsed);
+  } catch (err) {
+    if (err?.name === 'AbortError') return null;
+    remember(key, null);
+    return null;
+  }
+}
+
+/**
+ * Place / parking context for a GPS stop (village, road, amenity).
+ */
+export async function reverseGeocodePlace(lat, lng, { signal } = {}) {
+  const la = Number(lat);
+  const ln = Number(lng);
+  if (!Number.isFinite(la) || !Number.isFinite(ln)) return null;
+
+  const key = `place:${cellKey(la, ln)}`;
+  if (cache.has(key)) return cache.get(key);
 
   try {
-    const res = await fetch(url.toString(), {
-      signal,
-      headers: {
-        Accept: 'application/json',
-      },
-    });
-    if (!res.ok) {
-      remember(key, null);
-      return null;
+    let data = await fetchNominatimReverse(la, ln, { signal, zoom: 18 });
+    let parsed = parseNominatimPlace(data);
+    if (!parsed?.placeName && !parsed?.locality) {
+      data = await fetchNominatimReverse(la, ln, { signal, zoom: 16 });
+      parsed = parseNominatimPlace(data) || parsed;
     }
-    const data = await res.json();
-    const parsed = parseNominatim(data);
     return remember(key, parsed);
   } catch (err) {
     if (err?.name === 'AbortError') return null;
