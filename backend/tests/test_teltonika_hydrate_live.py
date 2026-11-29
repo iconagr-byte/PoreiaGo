@@ -11,7 +11,10 @@ from unittest.mock import AsyncMock, patch
 
 from travel_platform.telemetry.live_fleet import LiveFleetService
 from travel_platform.telemetry.teltonika import device_store as ds
-from travel_platform.telemetry.teltonika.hydrate_live import hydrate_tenant_live_from_devices
+from travel_platform.telemetry.teltonika.hydrate_live import (
+    ensure_teltonika_pins_on_live_map,
+    hydrate_tenant_live_from_devices,
+)
 
 
 class TeltonikaHydrateLiveTests(unittest.TestCase):
@@ -319,6 +322,80 @@ class TeltonikaHydrateLiveTests(unittest.TestCase):
 
         self.assertEqual(n, 0)
         process.assert_not_awaited()
+
+    def test_ensure_paints_missing_plate_when_other_pins_present(self):
+        """Other App/rental pins must not block Teltonika auto-paint (no Στίγμα click)."""
+        other = "veh-other"
+        LiveFleetService._code_index[f"{self.tenant}:OTHER1"] = other
+        LiveFleetService._vehicles[other] = {
+            "vehicle_id": other,
+            "tenant_id": self.tenant,
+            "vehicle_code": "OTHER1",
+            "lat": 38.0,
+            "lng": 20.0,
+            "source": "driver_pwa",
+            "updated_at": datetime.now(timezone.utc).isoformat(),
+        }
+        with patch(
+            "travel_platform.telemetry.teltonika.paint_live.process_telemetry_payload",
+            new_callable=AsyncMock,
+        ) as process:
+            n = asyncio.run(
+                ensure_teltonika_pins_on_live_map(
+                    self.tenant, present_vehicle_codes=["OTHER1"]
+                )
+            )
+
+        self.assertEqual(n, 1)
+        process.assert_awaited()
+        payload = process.await_args.args[0]
+        self.assertEqual(payload["vehicle_code"], "EEX5670")
+        self.assertEqual(payload["source"], "teltonika")
+
+    def test_ensure_skips_plate_already_on_map(self):
+        """Already-visible Teltonika pin is not re-stamped every poll."""
+        vid = "veh-1"
+        LiveFleetService._code_index[f"{self.tenant}:EEX5670"] = vid
+        LiveFleetService._vehicles[vid] = {
+            "vehicle_id": vid,
+            "tenant_id": self.tenant,
+            "vehicle_code": "EEX5670",
+            "lat": 38.25,
+            "lng": 20.65,
+            "source": "teltonika",
+            "updated_at": datetime.now(timezone.utc).isoformat(),
+            "tracker_signal_at": datetime.now(timezone.utc).isoformat(),
+        }
+        with patch(
+            "travel_platform.telemetry.teltonika.paint_live.process_telemetry_payload",
+            new_callable=AsyncMock,
+        ) as process:
+            n = asyncio.run(
+                ensure_teltonika_pins_on_live_map(
+                    self.tenant, present_vehicle_codes=["EEX5670"]
+                )
+            )
+
+        self.assertEqual(n, 0)
+        process.assert_not_awaited()
+
+    def test_force_paints_durable_fix_without_last_seen(self):
+        """Missing last_seen but durable coords — force recovery still paints."""
+        with ds._LOCK:  # noqa: SLF001
+            data = ds._read()  # noqa: SLF001
+            for row in data.get("devices") or []:
+                if row.get("imei") == "861076085468260":
+                    row["last_seen_at"] = None
+            ds._write(data)  # noqa: SLF001
+
+        with patch(
+            "travel_platform.telemetry.teltonika.paint_live.process_telemetry_payload",
+            new_callable=AsyncMock,
+        ) as process:
+            n = asyncio.run(hydrate_tenant_live_from_devices(self.tenant, force=True))
+
+        self.assertEqual(n, 1)
+        process.assert_awaited()
 
 
 if __name__ == "__main__":

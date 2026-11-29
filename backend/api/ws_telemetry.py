@@ -359,24 +359,35 @@ async def admin_fleet_egress_ws(
 
     live = get_live_fleet()
     active_rows = await live.list_active_for_admin_async(tenant_uuid)
-    if not active_rows:
-        try:
-            from travel_platform.telemetry.teltonika.device_store import list_devices
-            from travel_platform.telemetry.teltonika.hydrate_live import (
-                clear_hydrate_throttle,
-                hydrate_tenant_live_from_devices,
-            )
-            from travel_platform.telemetry.teltonika.shift_suppress import (
-                clear_shift_suppress,
-            )
+    try:
+        from travel_platform.telemetry.teltonika.device_store import list_devices
+        from travel_platform.telemetry.teltonika.hydrate_live import (
+            clear_hydrate_throttle,
+            ensure_teltonika_pins_on_live_map,
+            hydrate_tenant_live_from_devices,
+        )
+        from travel_platform.telemetry.teltonika.shift_suppress import (
+            clear_shift_suppress,
+        )
 
+        if not active_rows:
             for device in list_devices(tid):
                 clear_shift_suppress(tid, device.get("vehicle_code") or device.get("imei"))
             clear_hydrate_throttle(tid)
-            await hydrate_tenant_live_from_devices(tid, force=True)
+            n = await hydrate_tenant_live_from_devices(tid, force=True)
+        else:
+            n = await ensure_teltonika_pins_on_live_map(
+                tid,
+                present_vehicle_codes=[
+                    str(getattr(v, "vehicle_code", None) or "")
+                    for v in active_rows
+                    if getattr(v, "vehicle_code", None)
+                ],
+            )
+        if n:
             active_rows = await live.list_active_for_admin_async(tenant_uuid)
-        except Exception:
-            pass
+    except Exception:
+        pass
     snapshot = []
     from travel_platform.telemetry.trip_title_resolve import resolve_trip_title
 

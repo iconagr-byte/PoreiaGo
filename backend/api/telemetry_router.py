@@ -149,33 +149,45 @@ async def fleet_live(
         log.exception("fleet_live list_active failed tenant=%s", tenant_id)
         raise HTTPException(status_code=503, detail="Live fleet temporarily unavailable") from exc
 
-    # Empty map but online IMEI in device store — force paint once (Achillio).
-    if not vehicles:
-        try:
-            from travel_platform.telemetry.teltonika.device_store import list_devices
-            from travel_platform.telemetry.teltonika.hydrate_live import (
-                clear_hydrate_throttle,
-                hydrate_tenant_live_from_devices,
-            )
-            from travel_platform.telemetry.teltonika.shift_suppress import (
-                clear_shift_suppress,
-            )
+    # Always ensure bound Teltonika plates are on the map — not only when the
+    # whole list is empty (other App/rental pins used to skip recovery, so
+    # admins had to open Teltonika → Στίγμα).
+    try:
+        from travel_platform.telemetry.teltonika.device_store import list_devices
+        from travel_platform.telemetry.teltonika.hydrate_live import (
+            clear_hydrate_throttle,
+            ensure_teltonika_pins_on_live_map,
+            hydrate_tenant_live_from_devices,
+        )
+        from travel_platform.telemetry.teltonika.shift_suppress import (
+            clear_shift_suppress,
+        )
 
-            tid = str(tenant_id)
+        tid = str(tenant_id)
+        present_codes = [
+            str(getattr(v, "vehicle_code", None) or "")
+            for v in vehicles
+            if getattr(v, "vehicle_code", None)
+        ]
+        if not vehicles:
             for device in list_devices(tid):
                 clear_shift_suppress(tid, device.get("vehicle_code") or device.get("imei"))
             clear_hydrate_throttle(tid)
             n = await hydrate_tenant_live_from_devices(tid, force=True)
-            if n:
-                vehicles = await live.list_active_for_admin_async(tenant_id)
-                log.info(
-                    "fleet_live empty-map recovery wrote=%s tenant=%s now=%s",
-                    n,
-                    tenant_id,
-                    len(vehicles),
-                )
-        except Exception:
-            log.debug("fleet_live empty-map recovery skipped", exc_info=True)
+        else:
+            n = await ensure_teltonika_pins_on_live_map(
+                tid, present_vehicle_codes=present_codes
+            )
+        if n:
+            vehicles = await live.list_active_for_admin_async(tenant_id)
+            log.info(
+                "fleet_live teltonika pin ensure wrote=%s tenant=%s now=%s",
+                n,
+                tenant_id,
+                len(vehicles),
+            )
+    except Exception:
+        log.debug("fleet_live teltonika pin ensure skipped", exc_info=True)
 
     rows = []
     trails_by_vehicle: dict = {}
