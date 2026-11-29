@@ -1,7 +1,7 @@
 import { useNavigate } from 'react-router-dom';
 import { navigateToDriverTodayPlayback } from '../../lib/admin/fleetPlaybackNav.js';
 
-/** Κουμπί/σύνδεσμος — playback σημερινής διαδρομής οδηγού. */
+/** Κουμπί/σύνδεσμος — playback διαδρομής οχήματος / οδηγού. */
 export default function FleetDriverPlaybackButton({
   vehicle,
   variant = 'button',
@@ -10,11 +10,14 @@ export default function FleetDriverPlaybackButton({
 }) {
   const navigate = useNavigate();
   const tripId = vehicle?.trip_id ?? vehicle?.tripId;
-  if (!tripId) return null;
+  const plate = vehicle?.bus_plate ?? vehicle?.vehicle_code ?? vehicle?.plate;
+  // Teltonika live pins often have plate but no trip_id — still allow jump.
+  if (!tripId && !plate) return null;
 
   const handleClick = (e) => {
+    e?.preventDefault?.();
     e?.stopPropagation?.();
-    navigateToDriverTodayPlayback(navigate, vehicle);
+    navigateToDriverTodayPlayback(navigate, vehicle, { date: 'today' });
   };
 
   if (variant === 'link') {

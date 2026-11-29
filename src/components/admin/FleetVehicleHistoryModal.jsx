@@ -12,7 +12,7 @@ import {
   resolveFleetGpsSource,
 } from '../../lib/admin/fleetGpsSourceBadge.js';
 import { resolveVehicleTripTitle } from '../../lib/admin/fleetBusPillLabel.js';
-import { buildFleetPlaybackSearchParams } from '../../lib/admin/fleetPlaybackNav.js';
+import { navigateToDriverTodayPlayback } from '../../lib/admin/fleetPlaybackNav.js';
 import FleetDriverPlaybackButton from './FleetDriverPlaybackButton.jsx';
 
 function formatKm(km) {
@@ -133,20 +133,16 @@ export default function FleetVehicleHistoryModal({
       ? Math.round(Number(vehicle.heading ?? vehicle.heading_deg))
       : null;
 
-  const openFullHistory = () => {
-    const tripId = vehicle?.trip_id ?? vehicle?.tripId;
-    const vehicleId = vehicle?.vehicle_id ?? vehicle?.id ?? vehicle?.vehicleId;
-    const vehicleCode = vehicle?.bus_plate ?? vehicle?.vehicle_code ?? vehicle?.plate;
-    const params = buildFleetPlaybackSearchParams({
-      tripId: tripId || undefined,
-      driverId: vehicle?.driver_id ?? vehicle?.driverId,
-      driverName: vehicle?.driver_name ?? vehicle?.driverName,
-      vehicleId: vehicleId || undefined,
-      vehicleCode: vehicleCode || undefined,
-      date: 'today',
-    });
-    navigate(`/admin?${params.toString()}`);
+  const openFullHistory = (e) => {
+    e?.preventDefault?.();
+    e?.stopPropagation?.();
+    // 7d = «πλήρες» (σήμερα + πρόσφατες μέρες). Close first so live-map unmount
+    // does not race the tab switch.
     onClose?.();
+    const ok = navigateToDriverTodayPlayback(navigate, vehicle, { date: '7d' });
+    if (!ok) {
+      navigate('/admin?tab=fleet_route_playback&fleetOpsTab=fleet_route_playback&subtab=playback&date=7d');
+    }
   };
 
   const handleCopy = async (key, text) => {

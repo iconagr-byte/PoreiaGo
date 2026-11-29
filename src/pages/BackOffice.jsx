@@ -277,9 +277,14 @@ export default function BackOffice() {
   useEffect(() => {
     const onOpenTab = (ev) => {
       const tab = ev?.detail?.tab;
-      if (typeof tab === 'string' && tab.trim()) {
-        setActiveTab(tab.trim());
+      if (typeof tab !== 'string' || !tab.trim()) return;
+      const next = tab.trim();
+      if (isFleetOpsSubTab(next)) {
+        setFleetOpsSubTab(sanitizeFleetOpsSubTab(next));
+        setActiveTab('fleet_ops');
+        return;
       }
+      setActiveTab(next);
     };
     window.addEventListener('poreiago-open-admin-tab', onOpenTab);
     return () => window.removeEventListener('poreiago-open-admin-tab', onOpenTab);
