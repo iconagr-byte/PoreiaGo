@@ -58,7 +58,6 @@ export default function FleetKpisDashboard() {
       })),
     [data],
   );
-  const hasHistory = Boolean(summary?.gps_points);
 
   return (
     <div className="space-y-6">
@@ -98,22 +97,6 @@ export default function FleetKpisDashboard() {
 
       {error ? (
         <p className="text-sm text-amber-800 bg-amber-50 border border-amber-100 rounded-xl px-4 py-3">{error}</p>
-      ) : null}
-      {data?.error === 'database_unavailable' ? (
-        <div className="rounded-2xl border border-black/[0.06] bg-white/80 backdrop-blur-md px-4 py-3.5 shadow-sm">
-          <div className="flex items-start gap-3">
-            <span className="material-symbols-outlined text-[20px] text-amber-600 mt-0.5">info</span>
-            <div className="min-w-0">
-              <p className="text-sm font-semibold tracking-tight text-slate-900">
-                Ιστορικό GPS σε προετοιμασία
-              </p>
-              <p className="mt-0.5 text-sm text-slate-500 leading-snug">
-                Εμφανίζονται προς το παρόν μόνο ζωντανά δεδομένα και ειδοποιήσεις. Τα χιλιόμετρα και το
-                ιστορικό διαδρομών θα ενεργοποιηθούν αυτόματα μόλις ολοκληρωθεί η ενημέρωση βάσης.
-              </p>
-            </div>
-          </div>
-        </div>
       ) : null}
 
       {loading && !summary ? (
@@ -175,14 +158,6 @@ export default function FleetKpisDashboard() {
               tone="violet"
             />
           </div>
-
-          {!hasHistory && summary.active_drivers_now > 0 ? (
-            <div className="rounded-[24px] border border-sky-100 bg-sky-50/80 px-4 py-3 text-sm text-sky-900">
-              Ο στόλος είναι online τώρα, αλλά στην επιλεγμένη περίοδο δεν έχουν βρεθεί ακόμα αρκετά
-              αποθηκευμένα ιστορικά GPS σημεία για KPI σύγκρισης. Δοκίμασε μεγαλύτερη περίοδο ή φόρτωσε
-              συγκεκριμένο όχημα από το Ιστορικό Διαδρομής.
-            </div>
-          ) : null}
 
           <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
             <div className="xl:col-span-2 rounded-[28px] border border-black/[0.06] bg-white p-6">
