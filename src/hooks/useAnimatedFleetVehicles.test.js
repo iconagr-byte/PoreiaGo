@@ -1,5 +1,10 @@
 import assert from 'node:assert/strict';
-import { offsetLatLngByMotion } from './useAnimatedFleetVehicles.js';
+import {
+  expSmoothAlpha,
+  lerpAngleDeg,
+  offsetLatLngByMotion,
+  stepVehicleMotion,
+} from './useAnimatedFleetVehicles.js';
 
 // 1s at 90 km/h north ≈ 25 m → ~0.000225° latitude
 const north = offsetLatLngByMotion(39.5, 20.9, 0, 90, 1, 1);
@@ -16,5 +21,44 @@ assert.ok(Math.abs(east.lat - 39.5) < 1e-8);
 const still = offsetLatLngByMotion(39.5, 20.9, 45, 0, 1, 1);
 assert.equal(still.lat, 39.5);
 assert.equal(still.lng, 20.9);
+
+// Shortest-path heading blend (350 → 10 goes through 0, not 180)
+const turned = lerpAngleDeg(350, 10, 0.5);
+assert.ok(turned > 350 || turned < 10);
+assert.ok(Math.abs(turned - 0) < 5 || turned > 355 || turned < 5);
+
+assert.ok(expSmoothAlpha(0, 400) === 0);
+assert.ok(expSmoothAlpha(400, 400) > 0.5 && expSmoothAlpha(400, 400) < 0.7);
+
+// Dead reckon + soft attract: after a short step, pin moves forward (no freeze)
+const stepped = stepVehicleMotion(
+  {
+    lat: 39.5,
+    lng: 20.9,
+    targetLat: 39.5,
+    targetLng: 20.9,
+    heading: 0,
+    headingTarget: 0,
+    speed: 72,
+    speedTarget: 72,
+    fixTick: 1000,
+    lastTick: 1000,
+  },
+  1016,
+);
+assert.ok(stepped.lat > 39.5);
+assert.ok(stepped.lastTick === 1016);
+
+// New attract ahead: soft correction still continuous (no snap back)
+const corrected = stepVehicleMotion(
+  {
+    ...stepped,
+    targetLat: 39.5004,
+    targetLng: 20.9,
+    fixTick: 1016,
+  },
+  1032,
+);
+assert.ok(corrected.lat > stepped.lat);
 
 console.log('useAnimatedFleetVehicles.test.js: ok');
