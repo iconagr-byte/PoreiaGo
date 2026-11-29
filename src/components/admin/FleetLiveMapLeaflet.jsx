@@ -32,7 +32,7 @@ import FleetSosPins from './FleetSosPins.jsx';
 import FleetMapFlyTo from './FleetMapFlyTo.jsx';
 import FleetLiveTrailsLeaflet from './FleetLiveTrailsLeaflet.jsx';
 import GreecePlacesLeafletLayer from './GreecePlacesLeafletLayer.jsx';
-import { APPLE_LEAFLET_TILES } from '../../lib/maps/appleMapTheme.js';
+import { FLEET_TECH_LEAFLET_TILES } from '../../lib/maps/appleMapTheme.js';
 import { resolveFleetFitMaxZoom, resolveFleetFitPadding } from '../../lib/admin/fleetMapFit.js';
 import {
   boundsBoxFromLeaflet,
@@ -280,7 +280,7 @@ function FitBounds({ vehicles, fitNonce = 0, followId = null }) {
   return null;
 }
 
-/** Leaflet fallback — Apple-like soft basemap + ελληνικές ετικέτες. */
+/** Leaflet fallback — high-tech dark basemap + ελληνικές ετικέτες. */
 export default function FleetLiveMapLeaflet({
   vehicles,
   trailVehicles,
@@ -314,19 +314,21 @@ export default function FleetLiveMapLeaflet({
     minMoveM: 3,
   });
 
+  const tiles = FLEET_TECH_LEAFLET_TILES;
+
   return (
     <MapContainer
       center={center}
       zoom={6.4}
-      className="h-full w-full"
+      className="h-full w-full fleet-tech-leaflet"
       scrollWheelZoom
       zoomControl={false}
     >
       <TileLayer
-        attribution={APPLE_LEAFLET_TILES.attribution}
-        url={APPLE_LEAFLET_TILES.url}
-        subdomains={APPLE_LEAFLET_TILES.subdomains}
-        maxZoom={APPLE_LEAFLET_TILES.maxZoom}
+        attribution={tiles.attribution}
+        url={tiles.url}
+        {...(tiles.subdomains ? { subdomains: tiles.subdomains } : {})}
+        maxZoom={tiles.maxZoom}
       />
       <ZoomControl position="bottomright" />
       <GreecePlacesLeafletLayer visible={showPlaces} />
