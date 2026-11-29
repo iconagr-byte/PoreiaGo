@@ -26,7 +26,7 @@ import FleetSosPins from './FleetSosPins.jsx';
 import FleetMapFlyTo from './FleetMapFlyTo.jsx';
 import FleetLiveTrailsLeaflet from './FleetLiveTrailsLeaflet.jsx';
 import GreecePlacesLeafletLayer from './GreecePlacesLeafletLayer.jsx';
-import { FLEET_TECH_LEAFLET_TILES } from '../../lib/maps/appleMapTheme.js';
+import { APPLE_LEAFLET_TILES } from '../../lib/maps/appleMapTheme.js';
 import { resolveFleetFitMaxZoom, resolveFleetFitPadding } from '../../lib/admin/fleetMapFit.js';
 import {
   boundsBoxFromLeaflet,
@@ -255,13 +255,13 @@ export default function FleetLiveMapLeaflet({
     minMoveM: 3,
   });
 
-  const tiles = FLEET_TECH_LEAFLET_TILES;
+  const tiles = APPLE_LEAFLET_TILES;
 
   return (
     <MapContainer
       center={center}
       zoom={6.4}
-      className="h-full w-full fleet-tech-leaflet"
+      className="h-full w-full"
       scrollWheelZoom
       zoomControl={false}
     >

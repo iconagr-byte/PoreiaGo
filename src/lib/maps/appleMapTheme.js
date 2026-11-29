@@ -19,22 +19,8 @@ export const LEAFLET_BASEMAP = {
  */
 export const APPLE_LEAFLET_TILES = LEAFLET_BASEMAP;
 
-/**
- * High-tech live fleet basemap (Esri Dark Gray — no API key).
- * Greek place names still come from GreecePlacesLeafletLayer overlay.
- */
-export const FLEET_TECH_LEAFLET_TILES = {
-  url: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',
-  attribution: 'Tiles © Esri — Earthstar Geographics',
-  subdomains: '',
-  maxZoom: 16,
-};
-
 /** Mapbox style closest to Apple Maps light aesthetic. */
 export const APPLE_MAPBOX_STYLE = 'mapbox://styles/mapbox/light-v11';
-
-/** Mapbox dark style for the live fleet ops surface. */
-export const FLEET_TECH_MAPBOX_STYLE = 'mapbox://styles/mapbox/dark-v11';
 
 export const APPLE_MAP_COLORS = {
   ink: '#1d1d1f',

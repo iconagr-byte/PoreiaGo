@@ -4,7 +4,7 @@ import { LngLatBounds } from 'mapbox-gl';
 import 'mapbox-gl/dist/mapbox-gl.css';
 import '../../styles/fleet-live-map.css';
 import { MAPBOX_TOKEN } from '../../lib/maps/mapboxConfig.js';
-import { FLEET_TECH_MAPBOX_STYLE } from '../../lib/maps/appleMapTheme.js';
+import { APPLE_MAPBOX_STYLE } from '../../lib/maps/appleMapTheme.js';
 import { useAnimatedFleetVehicles } from '../../hooks/useAnimatedFleetVehicles.js';
 import { useFleetVehicleTrails } from '../../hooks/useFleetVehicleTrails.js';
 import FleetGeofenceMapboxLayers from './FleetGeofenceMapboxLayers.jsx';
@@ -327,7 +327,7 @@ export default function FleetLiveMapMapbox({
     <Map
       mapboxAccessToken={MAPBOX_TOKEN}
       initialViewState={initialViewState}
-      mapStyle={FLEET_TECH_MAPBOX_STYLE}
+      mapStyle={APPLE_MAPBOX_STYLE}
       style={{ width: '100%', height: '100%' }}
       attributionControl
     >
