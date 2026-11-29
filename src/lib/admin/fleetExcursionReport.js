@@ -264,10 +264,14 @@ export function summarizeAltitude(points = []) {
     if (d > 0.5) gain += d;
     else if (d < -0.5) loss += -d;
   }
+  const minM = Math.min(...alts);
+  const maxM = Math.max(...alts);
+  // Devices often stamp altitude=0 when missing — treat flat-zero as unavailable.
+  const available = !(Math.abs(minM) < 0.5 && Math.abs(maxM) < 0.5);
   return {
-    available: true,
-    minM: Math.min(...alts),
-    maxM: Math.max(...alts),
+    available,
+    minM,
+    maxM,
     startM: alts[0],
     endM: alts[alts.length - 1],
     gainM: gain,
@@ -705,6 +709,149 @@ function triggerHtmlDownload(href, fileName) {
 /**
  * Build the printable HTML document (no side effects) — useful for tests / download.
  */
+
+function clampPct(n) {
+  if (!Number.isFinite(n)) return 0;
+  return Math.max(0, Math.min(100, n));
+}
+
+function sourceChipLabel(src) {
+  const s = String(src || '').toLowerCase();
+  if (s.includes('teltonika')) return 'Teltonika';
+  if (s.includes('live_trail_snapshot')) return 'Ιστορικό trail';
+  if (s.includes('live_trail')) return 'Live trail';
+  if (s.includes('buffer') || s.includes('app')) return 'App οδηγού';
+  return String(src || 'GPS');
+}
+
+/** Visual insight hooks under the charts — motion mix, overspeed, stops, sources. */
+function metaInsightHtml(report) {
+  const alt = report.altitude || {};
+  const moving = Number(report.movingMin) || 0;
+  const stopped = Number(report.stoppedMin) || 0;
+  const tracked = moving + stopped;
+  const movePct = tracked > 0 ? clampPct((100 * moving) / tracked) : 0;
+  const stopPct = tracked > 0 ? clampPct(100 - movePct) : 0;
+  const overPct = clampPct(Number(report.overspeedPct) || 0);
+  const altOk =
+    Boolean(alt.available) &&
+    (Math.abs(Number(alt.maxM) || 0) > 0.5 || Math.abs(Number(alt.minM) || 0) > 0.5);
+  const sources = (report.sources || []).map(sourceChipLabel);
+  const uniqSources = [...new Set(sources)];
+  const longest = formatDurationMin(report.longestStopMin);
+  const stopCount = Number(report.stopCount) || 0;
+  const topStop = (report.stops || []).slice().sort((a, b) => (b.dwellMin || 0) - (a.dwellMin || 0))[0];
+  const stopPlace = topStop?.placeLabel || topStop?.placeName || null;
+
+  const sourceChips = uniqSources.length
+    ? uniqSources.map((s) => `<span class="src-chip">${escapeHtml(s)}</span>`).join('')
+    : '<span class="src-chip src-chip--muted">Άγνωστη</span>';
+
+  const satLine = Number.isFinite(report.avgSatellites)
+    ? `<span class="hook-note">~${Math.round(report.avgSatellites)} δορυφόροι</span>`
+    : '';
+
+  const coords = Number.isFinite(report.startLat)
+    ? `${report.startLat.toFixed(4)}, ${report.startLng.toFixed(4)} → ${report.endLat.toFixed(4)}, ${report.endLng.toFixed(4)}`
+    : '—';
+
+  return `<section class="hooks">
+    <article class="hook hook--motion">
+      <div class="hook-head">
+        <p class="hook-kicker">Μείγμα διαδρομής</p>
+        <p class="hook-title">Κίνηση vs στάθμευση</p>
+      </div>
+      <div class="split-bar" role="img" aria-label="Κίνηση ${movePct}% · Στάση ${stopPct}%">
+        <div class="split-bar__move" style="width:${movePct}%"></div>
+        <div class="split-bar__stop" style="width:${stopPct}%"></div>
+      </div>
+      <div class="hook-pair">
+        <div>
+          <span class="dot dot--move"></span>
+          <strong>${escapeHtml(formatDurationMin(moving))}</strong>
+          <em>κίνηση</em>
+        </div>
+        <div>
+          <span class="dot dot--stop"></span>
+          <strong>${escapeHtml(formatDurationMin(stopped))}</strong>
+          <em>στάθμευση</em>
+        </div>
+      </div>
+    </article>
+
+    <article class="hook hook--speed">
+      <div class="hook-head">
+        <p class="hook-kicker">Ταχύτητα</p>
+        <p class="hook-title">≥ ${report.overspeedThresholdKmh} km/h</p>
+      </div>
+      <div class="gauge">
+        <div class="gauge-track">
+          <div class="gauge-fill" style="width:${overPct}%"></div>
+        </div>
+        <p class="gauge-value">${overPct.toFixed(1)}<small>%</small></p>
+      </div>
+      <p class="hook-note">Μερίδιο χρόνου πάνω από όριο αναφοράς</p>
+    </article>
+
+    <article class="hook hook--stops">
+      <div class="hook-head">
+        <p class="hook-kicker">Στάσεις GPS</p>
+        <p class="hook-title">${stopCount} στάσ${stopCount === 1 ? 'η' : 'εις'}</p>
+      </div>
+      <p class="hook-metric">${escapeHtml(longest)} <span>μεγαλύτερη</span></p>
+      ${
+        stopPlace
+          ? `<p class="hook-place"><span class="pin"></span>${escapeHtml(stopPlace)}</p>`
+          : stopCount
+            ? '<p class="hook-note">Μέρη στάθμευσης στον πίνακα κάτω</p>'
+            : '<p class="hook-note">Χωρίς παρατεταμένη στάση</p>'
+      }
+    </article>
+
+    <article class="hook hook--alt">
+      <div class="hook-head">
+        <p class="hook-kicker">Υψόμετρο</p>
+        <p class="hook-title">${altOk ? 'Προφίλ διαδρομής' : 'Χωρίς δεδομένα'}</p>
+      </div>
+      ${
+        altOk
+          ? `<div class="alt-row">
+        <div><em>min</em><strong>${Math.round(alt.minM)} m</strong></div>
+        <div><em>max</em><strong>${Math.round(alt.maxM)} m</strong></div>
+        <div><em>↑</em><strong>+${Math.round(alt.gainM)} m</strong></div>
+        <div><em>↓</em><strong>−${Math.round(alt.lossM)} m</strong></div>
+      </div>`
+          : `<div class="alt-empty">
+        <div class="alt-empty-line"></div>
+        <p class="hook-note">Το GPS δεν έστειλε υψόμετρο σε αυτή τη διαδρομή</p>
+      </div>`
+      }
+    </article>
+
+    <article class="hook hook--signal">
+      <div class="hook-head">
+        <p class="hook-kicker">Πηγή &amp; σήμα</p>
+        <p class="hook-title">${report.pointCount.toLocaleString('el-GR')} σημεία</p>
+      </div>
+      <div class="src-row">${sourceChips}${satLine}</div>
+    </article>
+
+    <article class="hook hook--journey">
+      <div class="hook-head">
+        <p class="hook-kicker">Πορεία</p>
+        <p class="hook-title">Αφετηρία → τέλος</p>
+      </div>
+      <p class="journey-coords mono">${escapeHtml(coords)}</p>
+      <div class="journey-line" aria-hidden="true">
+        <span class="journey-dot journey-dot--start"></span>
+        <span class="journey-path"></span>
+        <span class="journey-dot journey-dot--end"></span>
+      </div>
+    </article>
+  </section>`;
+}
+
+
 export function buildExcursionReportHtml(report, { autoPrint = false } = {}) {
   if (!report || !report.pointCount) {
     throw new Error('Δεν υπάρχουν δεδομένα GPS για έκθεση.');
@@ -936,21 +1083,184 @@ export function buildExcursionReportHtml(report, { autoPrint = false } = {}) {
       font-size: 16px;
       letter-spacing: -0.02em;
     }
-    .meta-grid {
+    .hooks {
       display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 10px 16px;
-      font-size: 13px;
-      margin-bottom: 20px;
+      grid-template-columns: 1.2fr 1fr;
+      gap: 12px;
+      margin: 4px 0 22px;
     }
-    .meta-grid > div {
-      padding: 12px 14px;
-      border-radius: 16px;
-      background: rgba(255,255,255,0.78);
+    .hook {
+      position: relative;
+      overflow: hidden;
+      border-radius: 20px;
       border: 1px solid var(--line);
+      background: linear-gradient(160deg, rgba(255,255,255,0.96), rgba(245,248,255,0.9));
+      box-shadow: 0 12px 28px rgba(15, 23, 42, 0.05);
+      padding: 14px 16px 14px;
+      min-height: 118px;
     }
-    .meta-grid dt { color: var(--muted); font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; }
-    .meta-grid dd { margin: 4px 0 0; font-weight: 700; }
+    .hook--motion { grid-column: 1 / -1; }
+    .hook-kicker {
+      margin: 0;
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .hook-title {
+      margin: 4px 0 0;
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+    }
+    .hook-head { margin-bottom: 10px; }
+    .hook-note { margin: 8px 0 0; font-size: 12px; color: var(--muted); }
+    .hook-metric {
+      margin: 0;
+      font-size: 28px;
+      font-weight: 800;
+      letter-spacing: -0.04em;
+      font-variant-numeric: tabular-nums;
+    }
+    .hook-metric span {
+      display: inline-block;
+      margin-left: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--muted);
+      letter-spacing: 0;
+      vertical-align: middle;
+    }
+    .hook-place {
+      margin: 8px 0 0;
+      font-size: 13px;
+      font-weight: 700;
+      color: #0f172a;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .pin {
+      width: 8px; height: 8px;
+      border-radius: 999px;
+      background: #dc2626;
+      box-shadow: 0 0 0 3px rgba(220,38,38,0.18);
+      flex-shrink: 0;
+    }
+    .split-bar {
+      display: flex;
+      height: 14px;
+      border-radius: 999px;
+      overflow: hidden;
+      background: #e2e8f0;
+      box-shadow: inset 0 1px 2px rgba(15,23,42,0.08);
+    }
+    .split-bar__move { background: linear-gradient(90deg, #0ea5e9, #0040df); min-width: 0; }
+    .split-bar__stop { background: linear-gradient(90deg, #f59e0b, #ea580c); min-width: 0; }
+    .hook-pair {
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+      margin-top: 12px;
+    }
+    .hook-pair strong { display: block; font-size: 18px; letter-spacing: -0.03em; }
+    .hook-pair em { font-style: normal; font-size: 11px; color: var(--muted); font-weight: 700; }
+    .dot {
+      display: inline-block;
+      width: 8px; height: 8px;
+      border-radius: 999px;
+      margin-right: 6px;
+      vertical-align: middle;
+    }
+    .dot--move { background: #0040df; }
+    .dot--stop { background: #ea580c; }
+    .gauge { display: flex; align-items: center; gap: 12px; }
+    .gauge-track {
+      flex: 1;
+      height: 12px;
+      border-radius: 999px;
+      background: #eef2ff;
+      overflow: hidden;
+    }
+    .gauge-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #22c55e, #eab308, #ef4444);
+    }
+    .gauge-value {
+      margin: 0;
+      font-size: 26px;
+      font-weight: 800;
+      letter-spacing: -0.04em;
+      font-variant-numeric: tabular-nums;
+      min-width: 4.2rem;
+      text-align: right;
+    }
+    .gauge-value small { font-size: 14px; color: var(--muted); margin-left: 1px; }
+    .alt-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+    }
+    .alt-row em { display: block; font-style: normal; font-size: 10px; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; }
+    .alt-row strong { font-size: 15px; letter-spacing: -0.02em; }
+    .alt-empty { padding-top: 4px; }
+    .alt-empty-line {
+      height: 10px;
+      border-radius: 999px;
+      background: repeating-linear-gradient(90deg, #e2e8f0 0 10px, transparent 10px 18px);
+      margin-bottom: 8px;
+    }
+    .src-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .src-chip {
+      display: inline-flex;
+      align-items: center;
+      border-radius: 999px;
+      padding: 5px 10px;
+      font-size: 11px;
+      font-weight: 800;
+      background: #eff6ff;
+      color: #1d4ed8;
+      border: 1px solid #dbeafe;
+    }
+    .src-chip--muted { background: #f8fafc; color: #64748b; border-color: #e2e8f0; }
+    .journey-coords { margin: 0 0 10px; font-size: 12px; color: #334155; word-break: break-all; }
+    .journey-line {
+      display: flex;
+      align-items: center;
+      gap: 0;
+      margin-top: 4px;
+    }
+    .journey-dot {
+      width: 12px; height: 12px;
+      border-radius: 999px;
+      border: 2px solid #fff;
+      box-shadow: 0 0 0 1px rgba(15,23,42,0.12);
+      flex-shrink: 0;
+    }
+    .journey-dot--start { background: #16a34a; }
+    .journey-dot--end { background: #dc2626; }
+    .journey-path {
+      flex: 1;
+      height: 3px;
+      margin: 0 2px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #16a34a, #0040df, #dc2626);
+      opacity: 0.85;
+    }
+    .extra {
+      position: relative;
+      overflow: hidden;
+    }
+    .extra::before {
+      content: "";
+      position: absolute;
+      inset: auto -30% -50% auto;
+      width: 110px; height: 110px;
+      border-radius: 999px;
+      background: radial-gradient(circle, rgba(0,64,223,0.12), transparent 70%);
+    }
     table {
       width: 100%;
       border-collapse: separate;
@@ -1027,7 +1337,8 @@ export function buildExcursionReportHtml(report, { autoPrint = false } = {}) {
       .map-tile { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     }
     @media (max-width: 720px) {
-      .kpis, .charts, .extras, .meta-grid { grid-template-columns: 1fr 1fr; }
+      .kpis, .charts, .extras, .hooks { grid-template-columns: 1fr 1fr; }
+      .hook--motion { grid-column: auto; }
       .hero { flex-direction: column; align-items: flex-start; }
       .stamp { text-align: left; }
     }
@@ -1082,36 +1393,7 @@ export function buildExcursionReportHtml(report, { autoPrint = false } = {}) {
       })}
     </div>
 
-    <dl class="meta-grid">
-      <div><dt>Κίνηση</dt><dd>${escapeHtml(formatDurationMin(report.movingMin))}</dd></div>
-      <div><dt>Στάθμευση / στάσεις</dt><dd>${escapeHtml(formatDurationMin(report.stoppedMin))}</dd></div>
-      <div><dt>Στάσεις GPS</dt><dd>${report.stopCount}</dd></div>
-      <div><dt>Μεγαλύτερη στάση</dt><dd>${escapeHtml(formatDurationMin(report.longestStopMin))}</dd></div>
-      <div><dt>Υψόμετρο min / max</dt><dd>${
-        alt.available
-          ? `${Math.round(alt.minM)} m · ${Math.round(alt.maxM)} m`
-          : '— (χωρίς δεδομένα)'
-      }</dd></div>
-      <div><dt>Ανάβαση / κατάβαση</dt><dd>${
-        alt.available
-          ? `+${Math.round(alt.gainM)} m / −${Math.round(alt.lossM)} m`
-          : '—'
-      }</dd></div>
-      <div><dt>Χρόνος ≥ ${report.overspeedThresholdKmh} km/h</dt><dd>${report.overspeedPct.toFixed(1)}%</dd></div>
-      <div><dt>Πηγή GPS</dt><dd>${
-        report.sources.length ? escapeHtml(report.sources.join(', ')) : '—'
-      }${
-        Number.isFinite(report.avgSatellites)
-          ? ` · ~${Math.round(report.avgSatellites)} δορυφόροι`
-          : ''
-      }</dd></div>
-      <div><dt>Σημεία GPS</dt><dd>${report.pointCount}</dd></div>
-      <div><dt>Συντεταγμένες</dt><dd class="mono">${
-        Number.isFinite(report.startLat)
-          ? `${report.startLat.toFixed(4)}, ${report.startLng.toFixed(4)} → ${report.endLat.toFixed(4)}, ${report.endLng.toFixed(4)}`
-          : '—'
-      }</dd></div>
-    </dl>
+    ${metaInsightHtml(report)}
 
     <h2>Στάσεις που έκανε το λεωφορείο</h2>
     <p class="stop-intro">Μέρη στάθμευσης από GPS (όνομα δρόμου / χωριού μέσω OpenStreetMap).</p>

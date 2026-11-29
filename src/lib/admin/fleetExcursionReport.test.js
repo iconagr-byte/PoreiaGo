@@ -58,6 +58,9 @@ console.assert(html.includes('EEX5670'), 'plate in html');
 console.assert(html.includes('window.print'), 'auto-print boot');
 console.assert(html.includes('Στάσεις που έκανε το λεωφορείο'), 'stops section');
 console.assert(html.includes('Μέρος στάθμευσης'), 'stop place column');
+console.assert(html.includes('hooks'), 'insight hooks section');
+console.assert(html.includes('split-bar'), 'motion mix bar');
+console.assert(html.includes('Κίνηση vs στάθμευση'), 'motion hook title');
 
 const withPlace = {
   ...report,
