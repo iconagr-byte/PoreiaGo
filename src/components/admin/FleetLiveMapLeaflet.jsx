@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { MapContainer, TileLayer, Marker, Popup, ZoomControl, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
@@ -111,7 +111,7 @@ const busIcon = (vehicle) => {
   return icon;
 };
 
-function LeafletAnimatedMarkers({ vehicles, onVehicleHistory }) {
+function LeafletAnimatedMarkers({ vehicles, onVehicleHistory, onPopupOpenChange }) {
   return vehicles.map((v) => (
     <Marker
       key={v.id}
@@ -123,9 +123,20 @@ function LeafletAnimatedMarkers({ vehicles, onVehicleHistory }) {
           e.originalEvent?.stopPropagation?.();
           onVehicleHistory?.(v);
         },
+        popupopen: () => onPopupOpenChange?.(v.id),
+        popupclose: () => onPopupOpenChange?.(null),
       }}
     >
-      <Popup>
+      <Popup
+        className="fleet-live-leaflet-popup"
+        maxWidth={340}
+        minWidth={260}
+        autoPan
+        keepInView
+        autoPanPadding={[48, 56]}
+        autoPanPaddingTopLeft={[48, 72]}
+        autoPanPaddingBottomRight={[48, 48]}
+      >
         <div className="fleet-apple-popup">
           <FleetLiveVehiclePopupCard vehicle={v} onOpenHistory={onVehicleHistory} />
         </div>
@@ -135,7 +146,13 @@ function LeafletAnimatedMarkers({ vehicles, onVehicleHistory }) {
 }
 
 /** Fit on pin-set / «Κέντρο στόλου»; RAF-lock the tracked pin to map center. */
-function FitBounds({ displayVehicles, sourceVehicles, fitNonce = 0, followId = null }) {
+function FitBounds({
+  displayVehicles,
+  sourceVehicles,
+  fitNonce = 0,
+  followId = null,
+  followPaused = false,
+}) {
   const map = useMap();
   useLiveFleetFollowCamera({
     map,
@@ -143,6 +160,7 @@ function FitBounds({ displayVehicles, sourceVehicles, fitNonce = 0, followId = n
     sourceVehicles,
     followId,
     fitNonce,
+    paused: followPaused,
     adapter: LEAFLET_FOLLOW_ADAPTER,
   });
   return null;
@@ -169,6 +187,7 @@ export default function FleetLiveMapLeaflet({
   onClearSos = null,
 }) {
   const display = useAnimatedFleetVehicles(vehicles);
+  const [popupVehicleId, setPopupVehicleId] = useState(null);
   const sourcePoints = useMemo(() => {
     const pts = vehicles.map((v) => ({ ...v, id: v.id || v.vehicle_id }));
     sosAlerts.forEach((a, i) => pts.push({ id: `sos-${a.id || i}`, lat: a.lat, lng: a.lng }));
@@ -211,13 +230,18 @@ export default function FleetLiveMapLeaflet({
         sourceVehicles={sourcePoints}
         fitNonce={fitNonce}
         followId={followId}
+        followPaused={Boolean(popupVehicleId)}
       />
       {focusSosAlert ? <FleetMapFlyTo alert={focusSosAlert} /> : null}
       <FleetGeofenceLayers layers={geofenceLayers} mapAlerts={mapAlerts} visible={showGeofence} />
       <FleetLiveTrailsLeaflet trails={trails} visible={showTrails} />
       <FleetSosPins alerts={sosAlerts} visible={showSosPins} onClearSos={onClearSos} />
       <FleetHeatmapLayer points={heatmap} visible={showHeat} />
-      <LeafletAnimatedMarkers vehicles={display} onVehicleHistory={onVehicleHistory} />
+      <LeafletAnimatedMarkers
+        vehicles={display}
+        onVehicleHistory={onVehicleHistory}
+        onPopupOpenChange={setPopupVehicleId}
+      />
     </MapContainer>
   );
 }

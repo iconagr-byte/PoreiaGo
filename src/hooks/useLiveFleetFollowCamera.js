@@ -26,6 +26,8 @@ export function useLiveFleetFollowCamera({
   sourceVehicles,
   followId = null,
   fitNonce = 0,
+  /** Pause RAF lock while a tall pin popup is open (otherwise it clips at the top). */
+  paused = false,
   adapter,
 }) {
   const programmaticRef = useRef(false);
@@ -35,10 +37,12 @@ export function useLiveFleetFollowCamera({
   const lastNonceRef = useRef(fitNonce);
   const displayRef = useRef(displayVehicles);
   const followIdRef = useRef(followId);
+  const pausedRef = useRef(paused);
   const [recapture, setRecapture] = useState(0);
 
   displayRef.current = displayVehicles;
   followIdRef.current = followId;
+  pausedRef.current = paused;
 
   useEffect(() => {
     if (!map || !adapter) return undefined;
@@ -66,7 +70,7 @@ export function useLiveFleetFollowCamera({
 
   // Initial / pin-set / «Κέντρο στόλου» + multi-pin recapture on source ticks.
   useEffect(() => {
-    if (!map || !adapter) return;
+    if (!map || !adapter || paused) return;
     const pts = (sourceVehicles || []).filter(
       (v) => Number.isFinite(Number(v?.lat)) && Number.isFinite(Number(v?.lng)),
     );
@@ -110,12 +114,17 @@ export function useLiveFleetFollowCamera({
     });
   }, [map, adapter, fitNonce, sourceVehicles, followId, recapture]);
 
+  // After closing a popup, re-lock the pin to center.
+  useEffect(() => {
+    if (!paused) setRecapture((n) => n + 1);
+  }, [paused]);
+
   // Continuous follow — lock camera to the animated pin every frame.
   useEffect(() => {
     if (!map || !adapter) return undefined;
     let raf = 0;
     const tick = () => {
-      if (!fittingRef.current && !draggingRef.current) {
+      if (!fittingRef.current && !draggingRef.current && !pausedRef.current) {
         const pts = (displayRef.current || []).filter(
           (v) =>
             Number.isFinite(Number(v?.lat)) &&
