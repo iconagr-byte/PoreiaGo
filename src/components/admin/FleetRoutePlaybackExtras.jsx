@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import {
   Area,
   AreaChart,
@@ -254,7 +254,11 @@ export function RouteAnalyticsCharts({
   movingAvg = 0,
   durationMin = null,
   onSelectIndex,
+  /** 'stats' | 'charts' | 'all' — keep KPIs above the map, charts below */
+  section = 'all',
 }) {
+  const [chartsOpen, setChartsOpen] = useState(false);
+
   const chartData = useMemo(() => {
     const sampled = downsample(points, 100);
     let cumKm = 0;
@@ -313,118 +317,160 @@ export function RouteAnalyticsCharts({
     return hit?.km ?? 0;
   }, [chartData, index]);
 
-  if (!chartData.length) return null;
+  const showStats = section === 'all' || section === 'stats';
+  const showCharts = section === 'all' || section === 'charts';
+
+  if (!chartData.length && !showStats) return null;
+
+  const statsBlock = showStats ? (
+    <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
+      <StatTile label="Απόσταση" value={`${Number.isFinite(totalKm) ? (totalKm < 10 ? totalKm.toFixed(1) : Math.round(totalKm)) : '—'} km`} icon="straighten" />
+      <StatTile label="Μέγ. ταχύτητα" value={`${Math.round(maxSpeed || 0)} km/h`} icon="speed" />
+      <StatTile label="Μέση κίνηση" value={`${Math.round(movingAvg || 0)} km/h`} icon="trending_flat" />
+      <StatTile
+        label="Διάρκεια"
+        value={
+          Number.isFinite(durationMin)
+            ? durationMin >= 60
+              ? `${Math.floor(durationMin / 60)}ώ ${Math.round(durationMin % 60)}λ`
+              : `${Math.round(durationMin)}λ`
+            : '—'
+        }
+        icon="timelapse"
+      />
+    </div>
+  ) : null;
+
+  if (!showCharts) {
+    return statsBlock;
+  }
+
+  if (!chartData.length) {
+    return showStats ? statsBlock : null;
+  }
+
+  const chartsBlock = (
+    <div className="rounded-[18px] border border-black/[0.05] bg-white/90 shadow-sm overflow-hidden">
+      <button
+        type="button"
+        onClick={() => setChartsOpen((v) => !v)}
+        className="w-full flex items-center justify-between gap-3 px-3.5 py-2.5 text-left hover:bg-slate-50/80 transition-colors"
+        aria-expanded={chartsOpen}
+      >
+        <span className="flex items-center gap-2 min-w-0">
+          <span className="material-symbols-outlined text-[18px] text-slate-400">show_chart</span>
+          <span className="text-sm font-bold text-slate-800 truncate">Γραφήματα διαδρομής</span>
+          <span className="text-[11px] font-semibold text-slate-400 tabular-nums hidden sm:inline">
+            {playheadLabel ? `· ${playheadLabel}` : ''}
+            {` · ${playheadKm.toFixed(1)}/${(Number(totalKm) || 0).toFixed(1)} km`}
+          </span>
+        </span>
+        <span className="material-symbols-outlined text-[20px] text-slate-400 shrink-0">
+          {chartsOpen ? 'expand_less' : 'expand_more'}
+        </span>
+      </button>
+      {chartsOpen ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-2 px-2.5 pb-2.5 pt-0.5">
+          <ChartCard
+            title="Ταχύτητα"
+            subtitle={playheadLabel ? `Τώρα · ${playheadLabel}` : 'km/h'}
+          >
+            <ResponsiveContainer width="100%" height={96}>
+              <AreaChart
+                data={chartData}
+                margin={{ top: 4, right: 6, left: -22, bottom: 0 }}
+                onClick={(state) => {
+                  const idx = state?.activePayload?.[0]?.payload?.i;
+                  if (Number.isFinite(idx)) onSelectIndex?.(idx);
+                }}
+              >
+                <defs>
+                  <linearGradient id="routeSpeedFill" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#0040df" stopOpacity={0.35} />
+                    <stop offset="100%" stopColor="#0040df" stopOpacity={0.02} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                <XAxis dataKey="label" tick={{ fontSize: 9, fill: '#94a3b8' }} axisLine={false} tickLine={false} minTickGap={32} height={18} />
+                <YAxis tick={{ fontSize: 9, fill: '#94a3b8' }} axisLine={false} tickLine={false} width={28} />
+                <Tooltip
+                  contentStyle={{
+                    borderRadius: 12,
+                    border: '1px solid rgba(0,0,0,0.06)',
+                    fontSize: 12,
+                  }}
+                  formatter={(value) => [`${value} km/h`, 'Ταχύτητα']}
+                />
+                {playheadLabel ? (
+                  <ReferenceLine x={playheadLabel} stroke="#0040df" strokeDasharray="4 4" />
+                ) : null}
+                <Area
+                  type="monotone"
+                  dataKey="speed"
+                  stroke="#0040df"
+                  strokeWidth={2}
+                  fill="url(#routeSpeedFill)"
+                  isAnimationActive={false}
+                />
+              </AreaChart>
+            </ResponsiveContainer>
+          </ChartCard>
+
+          <ChartCard
+            title="Απόσταση"
+            subtitle={`${playheadKm.toFixed(1)} / ${(Number(totalKm) || 0).toFixed(1)} km`}
+          >
+            <ResponsiveContainer width="100%" height={96}>
+              <AreaChart
+                data={chartData}
+                margin={{ top: 4, right: 6, left: -22, bottom: 0 }}
+                onClick={(state) => {
+                  const idx = state?.activePayload?.[0]?.payload?.i;
+                  if (Number.isFinite(idx)) onSelectIndex?.(idx);
+                }}
+              >
+                <defs>
+                  <linearGradient id="routeKmFill" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#0f766e" stopOpacity={0.35} />
+                    <stop offset="100%" stopColor="#0f766e" stopOpacity={0.02} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                <XAxis dataKey="label" tick={{ fontSize: 9, fill: '#94a3b8' }} axisLine={false} tickLine={false} minTickGap={32} height={18} />
+                <YAxis tick={{ fontSize: 9, fill: '#94a3b8' }} axisLine={false} tickLine={false} width={28} />
+                <Tooltip
+                  contentStyle={{
+                    borderRadius: 12,
+                    border: '1px solid rgba(0,0,0,0.06)',
+                    fontSize: 12,
+                  }}
+                  formatter={(value) => [`${value} km`, 'Απόσταση']}
+                />
+                {playheadLabel ? (
+                  <ReferenceLine x={playheadLabel} stroke="#0f766e" strokeDasharray="4 4" />
+                ) : null}
+                <Area
+                  type="monotone"
+                  dataKey="km"
+                  stroke="#0f766e"
+                  strokeWidth={2}
+                  fill="url(#routeKmFill)"
+                  isAnimationActive={false}
+                />
+              </AreaChart>
+            </ResponsiveContainer>
+          </ChartCard>
+        </div>
+      ) : null}
+    </div>
+  );
+
+  if (section === 'charts') return chartsBlock;
 
   return (
     <div className="space-y-3">
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
-        <StatTile label="Απόσταση" value={`${Number.isFinite(totalKm) ? (totalKm < 10 ? totalKm.toFixed(1) : Math.round(totalKm)) : '—'} km`} icon="straighten" />
-        <StatTile label="Μέγ. ταχύτητα" value={`${Math.round(maxSpeed || 0)} km/h`} icon="speed" />
-        <StatTile label="Μέση κίνηση" value={`${Math.round(movingAvg || 0)} km/h`} icon="trending_flat" />
-        <StatTile
-          label="Διάρκεια"
-          value={
-            Number.isFinite(durationMin)
-              ? durationMin >= 60
-                ? `${Math.floor(durationMin / 60)}ώ ${Math.round(durationMin % 60)}λ`
-                : `${Math.round(durationMin)}λ`
-              : '—'
-          }
-          icon="timelapse"
-        />
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-        <ChartCard
-          title="Ταχύτητα κατά μήκος της διαδρομής"
-          subtitle={playheadLabel ? `Τώρα · ${playheadLabel}` : 'km/h'}
-        >
-          <ResponsiveContainer width="100%" height={160}>
-            <AreaChart
-              data={chartData}
-              margin={{ top: 8, right: 8, left: -18, bottom: 0 }}
-              onClick={(state) => {
-                const idx = state?.activePayload?.[0]?.payload?.i;
-                if (Number.isFinite(idx)) onSelectIndex?.(idx);
-              }}
-            >
-              <defs>
-                <linearGradient id="routeSpeedFill" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#0040df" stopOpacity={0.35} />
-                  <stop offset="100%" stopColor="#0040df" stopOpacity={0.02} />
-                </linearGradient>
-              </defs>
-              <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
-              <XAxis dataKey="label" tick={{ fontSize: 10, fill: '#94a3b8' }} axisLine={false} tickLine={false} minTickGap={28} />
-              <YAxis tick={{ fontSize: 10, fill: '#94a3b8' }} axisLine={false} tickLine={false} width={36} />
-              <Tooltip
-                contentStyle={{
-                  borderRadius: 12,
-                  border: '1px solid rgba(0,0,0,0.06)',
-                  fontSize: 12,
-                }}
-                formatter={(value) => [`${value} km/h`, 'Ταχύτητα']}
-              />
-              {playheadLabel ? (
-                <ReferenceLine x={playheadLabel} stroke="#0040df" strokeDasharray="4 4" />
-              ) : null}
-              <Area
-                type="monotone"
-                dataKey="speed"
-                stroke="#0040df"
-                strokeWidth={2}
-                fill="url(#routeSpeedFill)"
-                isAnimationActive={false}
-              />
-            </AreaChart>
-          </ResponsiveContainer>
-        </ChartCard>
-
-        <ChartCard
-          title="Απόσταση στον χρόνο"
-          subtitle={`${playheadKm.toFixed(1)} / ${(Number(totalKm) || 0).toFixed(1)} km`}
-        >
-          <ResponsiveContainer width="100%" height={160}>
-            <AreaChart
-              data={chartData}
-              margin={{ top: 8, right: 8, left: -18, bottom: 0 }}
-              onClick={(state) => {
-                const idx = state?.activePayload?.[0]?.payload?.i;
-                if (Number.isFinite(idx)) onSelectIndex?.(idx);
-              }}
-            >
-              <defs>
-                <linearGradient id="routeKmFill" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#0f766e" stopOpacity={0.35} />
-                  <stop offset="100%" stopColor="#0f766e" stopOpacity={0.02} />
-                </linearGradient>
-              </defs>
-              <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
-              <XAxis dataKey="label" tick={{ fontSize: 10, fill: '#94a3b8' }} axisLine={false} tickLine={false} minTickGap={28} />
-              <YAxis tick={{ fontSize: 10, fill: '#94a3b8' }} axisLine={false} tickLine={false} width={36} />
-              <Tooltip
-                contentStyle={{
-                  borderRadius: 12,
-                  border: '1px solid rgba(0,0,0,0.06)',
-                  fontSize: 12,
-                }}
-                formatter={(value) => [`${value} km`, 'Απόσταση']}
-              />
-              {playheadLabel ? (
-                <ReferenceLine x={playheadLabel} stroke="#0f766e" strokeDasharray="4 4" />
-              ) : null}
-              <Area
-                type="monotone"
-                dataKey="km"
-                stroke="#0f766e"
-                strokeWidth={2}
-                fill="url(#routeKmFill)"
-                isAnimationActive={false}
-              />
-            </AreaChart>
-          </ResponsiveContainer>
-        </ChartCard>
-      </div>
+      {statsBlock}
+      {chartsBlock}
     </div>
   );
 }
@@ -443,10 +489,10 @@ function StatTile({ label, value, icon }) {
 
 function ChartCard({ title, subtitle, children }) {
   return (
-    <div className="rounded-[22px] border border-black/[0.05] bg-white px-3.5 pt-3.5 pb-2 shadow-sm">
-      <div className="flex items-center justify-between gap-2 px-1 mb-1">
-        <p className="text-sm font-bold text-slate-900">{title}</p>
-        <p className="text-[11px] font-semibold text-slate-400 tabular-nums">{subtitle}</p>
+    <div className="rounded-[14px] border border-black/[0.04] bg-slate-50/60 px-2.5 pt-2 pb-1">
+      <div className="flex items-center justify-between gap-2 px-0.5 mb-0.5">
+        <p className="text-xs font-bold text-slate-800">{title}</p>
+        <p className="text-[10px] font-semibold text-slate-400 tabular-nums">{subtitle}</p>
       </div>
       {children}
     </div>

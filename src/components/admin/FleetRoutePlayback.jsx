@@ -1042,6 +1042,7 @@ export default function FleetRoutePlayback() {
             </div>
 
             <RouteAnalyticsCharts
+              section="stats"
               points={points}
               index={index}
               totalKm={totalKm}
@@ -1054,7 +1055,7 @@ export default function FleetRoutePlayback() {
               }}
             />
 
-            <div className="h-[min(52vh,520px)] rounded-[26px] overflow-hidden border border-black/[0.06] shadow-level-2 ring-1 ring-black/[0.02]">
+            <div className="h-[min(68vh,720px)] rounded-[26px] overflow-hidden border border-black/[0.06] shadow-level-2 ring-1 ring-black/[0.02]">
               <MapContainer center={center} zoom={8} className="h-full w-full" scrollWheelZoom>
                 <TileLayer
                   attribution={LEAFLET_BASEMAP.attribution}
@@ -1155,6 +1156,20 @@ export default function FleetRoutePlayback() {
                 <span className="h-2 w-4 rounded-sm" style={{ background: '#dc2626' }} /> 90+
               </span>
             </div>
+
+            <RouteAnalyticsCharts
+              section="charts"
+              points={points}
+              index={index}
+              totalKm={totalKm}
+              maxSpeed={routeStats.maxSpeed || 0}
+              movingAvg={routeStats.movingAvg || 0}
+              durationMin={routeDurationMin}
+              onSelectIndex={(idx) => {
+                setPlaying(false);
+                setIndex(idx);
+              }}
+            />
           </div>
         </div>
       ) : null}
