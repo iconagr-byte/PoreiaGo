@@ -821,6 +821,225 @@
   color: #6e6e73;
 }
 
+.fleet-live-popup-card {
+  min-width: 260px;
+  max-width: 320px;
+}
+
+.fleet-live-popup-card__hero {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.fleet-live-popup-card__photo {
+  width: 56px;
+  height: 56px;
+  border-radius: 16px;
+  object-fit: cover;
+  background: #0f172a;
+  box-shadow: 0 8px 18px rgba(15, 23, 42, 0.16);
+  flex: 0 0 56px;
+}
+
+.fleet-live-popup-card__state {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  padding: 3px 9px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+.fleet-live-popup-card__state.is-moving {
+  background: rgba(37, 99, 235, 0.12);
+  color: #1d4ed8;
+}
+
+.fleet-live-popup-card__state.is-idle {
+  background: rgba(15, 118, 110, 0.12);
+  color: #0f766e;
+}
+
+.fleet-live-popup-card__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.fleet-live-popup-card__chip {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  padding: 3px 8px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.fleet-live-popup-card__chip--gps {
+  background: linear-gradient(180deg, #0f766e 0%, #0d9488 100%);
+  color: #fff;
+}
+
+.fleet-live-popup-card__chip--soft {
+  background: rgba(226, 232, 240, 0.7);
+  color: #334155;
+}
+
+.fleet-live-popup-card__metrics {
+  margin-top: 12px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.fleet-live-popup-card__metric {
+  border-radius: 14px;
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  background: linear-gradient(180deg, #f8fafc 0%, #eff6ff 100%);
+  padding: 8px 10px;
+}
+
+.fleet-live-popup-card__metric-label {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #64748b;
+}
+
+.fleet-live-popup-card__metric strong {
+  font-size: 1rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  color: #0f172a;
+  font-variant-numeric: tabular-nums;
+}
+
+.fleet-live-popup-card__metric small {
+  margin-left: 4px;
+  font-size: 10px;
+  color: #64748b;
+}
+
+.fleet-live-popup-card__hourly {
+  margin-top: 12px;
+  border-radius: 16px;
+  border: 1px solid rgba(14, 165, 233, 0.16);
+  background:
+    radial-gradient(120% 90% at 50% 0%, rgba(56, 189, 248, 0.1), transparent 55%),
+    linear-gradient(180deg, #081120 0%, #0f172a 100%);
+  padding: 10px;
+}
+
+.fleet-live-popup-card__section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #cbd5e1;
+}
+
+.fleet-live-popup-card__section-head span:last-child {
+  color: #7dd3fc;
+}
+
+.fleet-live-popup-card__bars {
+  margin-top: 10px;
+  height: 46px;
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 5px;
+  align-items: end;
+}
+
+.fleet-live-popup-card__bar-wrap {
+  display: flex;
+  align-items: end;
+  height: 100%;
+}
+
+.fleet-live-popup-card__bar {
+  width: 100%;
+  min-height: 8px;
+  border-radius: 999px 999px 4px 4px;
+  background: rgba(148, 163, 184, 0.22);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+.fleet-live-popup-card__bar.is-active {
+  background: linear-gradient(180deg, #38bdf8 0%, #2563eb 100%);
+}
+
+.fleet-live-popup-card__bar.is-moving {
+  background: linear-gradient(180deg, #34d399 0%, #0ea5e9 100%);
+}
+
+.fleet-live-popup-card__bar.is-latest {
+  box-shadow:
+    0 0 0 1px rgba(125, 211, 252, 0.35),
+    0 0 14px rgba(56, 189, 248, 0.28);
+}
+
+.fleet-live-popup-card__axis {
+  margin-top: 8px;
+  display: flex;
+  justify-content: space-between;
+  font-size: 10px;
+  color: #94a3b8;
+}
+
+.fleet-live-popup-card__details {
+  margin-top: 12px;
+  display: grid;
+  gap: 4px;
+  font-size: 11.5px;
+  color: #475569;
+}
+
+.fleet-live-popup-card__passengers {
+  color: #64748b;
+}
+
+.fleet-live-popup-card__telemetry {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 10px;
+}
+
+.fleet-live-popup-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.fleet-live-popup-card__history {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  border-radius: 12px;
+  background: #0f172a;
+  color: #fff;
+  padding: 0.45rem 0.8rem;
+  font-size: 0.75rem;
+  font-weight: 800;
+}
+
+.fleet-live-popup-card__hint {
+  margin-top: 8px;
+  font-size: 11px;
+  color: #94a3b8;
+}
+
 .leaflet-popup-content-wrapper,
 .mapboxgl-popup-content {
   border-radius: 16px !important;

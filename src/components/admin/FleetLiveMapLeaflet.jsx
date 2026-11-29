@@ -6,15 +6,10 @@ import '../../styles/fleet-live-map.css';
 import { useAnimatedFleetVehicles } from '../../hooks/useAnimatedFleetVehicles.js';
 import { useFleetVehicleTrails } from '../../hooks/useFleetVehicleTrails.js';
 import FleetHeatmapLayer from './FleetHeatmapLayer.jsx';
-import FleetDriverPlaybackButton from './FleetDriverPlaybackButton.jsx';
+import FleetLiveVehiclePopupCard from './FleetLiveVehiclePopupCard.jsx';
 import {
   fleetPinTelemetryHudHtml,
-  formatBoardingLabel,
-  formatHeadingLabel,
-  formatPassengerNames,
-  formatSensorSummary,
   formatSpeedKmh,
-  formatUpdatedAgo,
   resolveFleetMarkerImage,
 } from '../../lib/admin/fleetVehicleDetails.js';
 import {
@@ -23,7 +18,6 @@ import {
 } from '../../lib/admin/fleetBusPillLabel.js';
 import {
   fleetGpsSourceBadgeHtml,
-  formatFleetGpsSourceBadge,
   resolveFleetGpsSources,
 } from '../../lib/admin/fleetGpsSourceBadge.js';
 import { resolveSiteAssetUrl } from '../../services/siteAppearanceApi.js';
@@ -116,60 +110,7 @@ function LeafletAnimatedMarkers({ vehicles, onVehicleHistory }) {
     >
       <Popup>
         <div className="fleet-apple-popup">
-          <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginBottom: 8 }}>
-            <img
-              src={resolveSiteAssetUrl(resolveFleetMarkerImage(v))}
-              alt=""
-              decoding="async"
-              style={{ width: 48, height: 48, borderRadius: 14, objectFit: 'cover' }}
-            />
-            <div>
-              <div className="fleet-apple-popup__title">{v.driver_name}</div>
-              <div className="fleet-apple-popup__meta">
-                {v.bus_plate}
-                {v.trip_title || v.trip_id ? ` · ${v.trip_title || `Εκδρομή #${v.trip_id}`}` : ''}
-              </div>
-            </div>
-          </div>
-          Ταχύτητα: {formatSpeedKmh(v)} km/h
-          <br />
-          Κατεύθυνση: {formatHeadingLabel(v) || '—'}
-          <br />
-          Πηγή GPS: {formatFleetGpsSourceBadge(v) || '—'}
-          {resolveFleetGpsSources(v).length > 1 ? ' (και τα δύο ενεργά)' : ''}
-          <br />
-          Δρομολόγιο #{v.trip_id ?? '—'}
-          <br />
-          Ενημέρωση: {formatUpdatedAgo(v.timestamp) || '—'}
-          {formatBoardingLabel(v) ? (
-            <>
-              <br />
-              Επιβιβασμένοι: {formatBoardingLabel(v)}
-            </>
-          ) : null}
-          {formatPassengerNames(v) ? (
-            <>
-              <br />
-              <span className="text-xs">{formatPassengerNames(v)}</span>
-            </>
-          ) : null}
-          {formatSensorSummary(v) ? (
-            <>
-              <br />
-              <span className="text-xs text-gray-500">{formatSensorSummary(v)}</span>
-            </>
-          ) : null}
-          <div className="mt-2 flex flex-wrap gap-2">
-            <FleetDriverPlaybackButton vehicle={v} />
-            <button
-              type="button"
-              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-bold"
-              onClick={() => onVehicleHistory?.(v)}
-            >
-              Ιστορικό
-            </button>
-          </div>
-          <p style={{ marginTop: 8, fontSize: 11, color: '#94a3b8' }}>Διπλό κλικ στο pin για ιστορικό</p>
+          <FleetLiveVehiclePopupCard vehicle={v} onOpenHistory={onVehicleHistory} />
         </div>
       </Popup>
     </Marker>
