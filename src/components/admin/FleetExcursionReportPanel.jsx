@@ -46,11 +46,18 @@ export default function FleetExcursionReportPanel({
   if (!report.pointCount) return null;
 
   const alt = report.altitude;
-  const handlePrint = () => {
+  const runExport = (opts) => {
     try {
-      exportExcursionReportHtml(report, { autoPrint: true });
+      const result = exportExcursionReportHtml(report, opts);
+      if (result?.mode === 'download') {
+        onError?.(
+          'Άνοιξε η λήψη HTML — άνοιξέ την και επίλεξε «Εκτύπωση» / Save as PDF στον browser.',
+        );
+      }
+      return result;
     } catch (err) {
       onError?.(err?.message || 'Αποτυχία έκθεσης');
+      return null;
     }
   };
 
@@ -69,14 +76,25 @@ export default function FleetExcursionReportPanel({
             γραφείο αναφορά στον οδηγό.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={handlePrint}
-          className="inline-flex items-center gap-1.5 rounded-2xl bg-[#0040df] px-4 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-[#0036bf]"
-        >
-          <span className="material-symbols-outlined text-[18px]">print</span>
-          Εκτύπωση / PDF
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => runExport({ autoPrint: true })}
+            className="inline-flex items-center gap-1.5 rounded-2xl bg-[#0040df] px-4 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-[#0036bf]"
+          >
+            <span className="material-symbols-outlined text-[18px]">print</span>
+            Εκτύπωση / PDF
+          </button>
+          <button
+            type="button"
+            onClick={() => runExport({ autoPrint: false, downloadOnly: true })}
+            className="inline-flex items-center gap-1.5 rounded-2xl border border-sky-200 bg-white px-3.5 py-2.5 text-sm font-bold text-slate-800 hover:bg-sky-50"
+            title="Λήψη HTML αν ο browser μπλοκάρει popup"
+          >
+            <span className="material-symbols-outlined text-[18px]">download</span>
+            Λήψη
+          </button>
+        </div>
       </div>
 
       <div className="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">

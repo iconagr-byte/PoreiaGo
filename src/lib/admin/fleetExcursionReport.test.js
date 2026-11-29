@@ -5,6 +5,7 @@ import {
   detectGpsStops,
   summarizeAltitude,
   buildExcursionReport,
+  buildExcursionReportHtml,
   formatDurationMin,
 } from './fleetExcursionReport.js';
 
@@ -50,5 +51,19 @@ console.assert(formatDurationMin(12) === '12λ', 'short duration');
 const empty = buildExcursionReport([]);
 console.assert(empty.pointCount === 0, 'empty report');
 console.assert(empty.stopCount === 0, 'no stops when empty');
+
+const html = buildExcursionReportHtml(report, { autoPrint: true });
+console.assert(html.includes('<!DOCTYPE html>'), 'html doctype');
+console.assert(html.includes('EEX5670'), 'plate in html');
+console.assert(html.includes('window.print'), 'auto-print boot');
+console.assert(html.includes('Στάσεις που έκανε το λεωφορείο'), 'stops section');
+
+let threw = false;
+try {
+  buildExcursionReportHtml(empty, { autoPrint: false });
+} catch {
+  threw = true;
+}
+console.assert(threw, 'empty html throws');
 
 console.log('fleetExcursionReport.test.js: ok');
