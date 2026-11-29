@@ -1,15 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import FleetDriverPlaybackButton from './FleetDriverPlaybackButton.jsx';
 import {
-  fleetTelemetryIndicators,
   formatBoardingLabel,
   formatHeadingLabel,
   formatPassengerNames,
-  formatPreciseCoords,
   formatSpeedKmh,
   formatUpdatedAgo,
   resolveFleetMarkerImage,
-  resolveGpsAccuracyM,
 } from '../../lib/admin/fleetVehicleDetails.js';
 import { resolveVehicleTripTitle } from '../../lib/admin/fleetBusPillLabel.js';
 import {
@@ -33,13 +30,10 @@ function resizeHostPopup(node) {
     leafletContent.style.maxHeight = 'none';
     leafletContent.classList.remove('leaflet-popup-scrolled');
   }
-  // react-leaflet stores the Popup instance on the wrapper in some versions;
-  // walk open map popups as a safe fallback.
   try {
     const mapEl = node.closest('.leaflet-container');
     const mapId = mapEl && mapEl._leaflet_id;
     if (mapId != null && window.L?.Map) {
-      // no direct registry — trigger a synthetic layout pass
       leafletContent?.dispatchEvent(new Event('scroll'));
     }
   } catch {
@@ -55,7 +49,6 @@ export default function FleetLiveVehiclePopupCard({ vehicle, onOpenHistory }) {
   const img = resolveSiteAssetUrl(resolveFleetMarkerImage(vehicle));
   const tripTitle = resolveVehicleTripTitle(vehicle);
   const gpsSources = resolveFleetGpsSources(vehicle);
-  const extras = fleetTelemetryIndicators(vehicle, { includeMotion: false });
   const updated = formatUpdatedAgo(vehicle?.timestamp || vehicle?.updated_at) || '—';
   const speed = formatSpeedKmh(vehicle);
   const moving = isMoving(vehicle);
@@ -68,8 +61,6 @@ export default function FleetLiveVehiclePopupCard({ vehicle, onOpenHistory }) {
   const driver = String(vehicle?.driver_name || '').trim();
   const lat = Number(vehicle?.lat);
   const lng = Number(vehicle?.lng);
-  const precise = formatPreciseCoords(vehicle);
-  const accuracy = resolveGpsAccuracyM(vehicle);
 
   const [road, setRoad] = useState(null);
   const [roadLoading, setRoadLoading] = useState(false);
@@ -101,7 +92,7 @@ export default function FleetLiveVehiclePopupCard({ vehicle, onOpenHistory }) {
 
   useLayoutEffect(() => {
     resizeHostPopup(rootRef.current);
-  }, [road, roadLoading, extras.length, passengers, occupancy, driver, tripTitle]);
+  }, [road, roadLoading, passengers, occupancy, driver, tripTitle]);
 
   const gpsLabel =
     gpsSources.map((kind) => formatFleetGpsSourceChipLabel(kind)).join(' + ') || null;
@@ -155,20 +146,6 @@ export default function FleetLiveVehiclePopupCard({ vehicle, onOpenHistory }) {
         </span>
       </div>
 
-      {precise ? (
-        <div className="fleet-live-popup-card__coords" title="Στίγμα υψηλής ακρίβειας">
-          <span className="fleet-live-popup-card__coords-label">Στίγμα</span>
-          <span className="fleet-live-popup-card__coords-value">{precise}</span>
-          {accuracy ? (
-            <span className="fleet-live-popup-card__coords-acc">
-              {accuracy.estimated
-                ? `~±${Math.round(accuracy.meters)} m`
-                : `±${Math.round(accuracy.meters)} m`}
-            </span>
-          ) : null}
-        </div>
-      ) : null}
-
       <div className="fleet-live-popup-card__metrics">
         <div className="fleet-live-popup-card__metric">
           <span className="fleet-live-popup-card__metric-label">Ταχύτητα</span>
@@ -184,22 +161,6 @@ export default function FleetLiveVehiclePopupCard({ vehicle, onOpenHistory }) {
           </div>
         </div>
       </div>
-
-      {extras.length ? (
-        <div className="fleet-live-popup-card__meta" aria-label="Τηλεμετρία">
-          {extras.map((chip) => (
-            <span
-              key={chip.key}
-              className={`fleet-live-popup-card__meta-item${
-                chip.tone ? ` is-${chip.tone}` : ''
-              }`}
-            >
-              <span className="fleet-live-popup-card__meta-label">{chip.label}</span>
-              <span className="fleet-live-popup-card__meta-value">{chip.value}</span>
-            </span>
-          ))}
-        </div>
-      ) : null}
 
       {passengers ? (
         <p className="fleet-live-popup-card__passengers truncate" title={passengers}>
