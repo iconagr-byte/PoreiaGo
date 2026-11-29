@@ -3,32 +3,27 @@ import Map, { Marker, Popup, NavigationControl, useMap } from 'react-map-gl/mapb
 import { LngLatBounds } from 'mapbox-gl';
 import 'mapbox-gl/dist/mapbox-gl.css';
 import '../../styles/fleet-live-map.css';
-import { MAPBOX_STYLE, MAPBOX_TOKEN } from '../../lib/maps/mapboxConfig.js';
+import { MAPBOX_TOKEN } from '../../lib/maps/mapboxConfig.js';
+import { FLEET_TECH_MAPBOX_STYLE } from '../../lib/maps/appleMapTheme.js';
 import { useAnimatedFleetVehicles } from '../../hooks/useAnimatedFleetVehicles.js';
 import { useFleetVehicleTrails } from '../../hooks/useFleetVehicleTrails.js';
-import FleetDriverPlaybackButton from './FleetDriverPlaybackButton.jsx';
 import FleetGeofenceMapboxLayers from './FleetGeofenceMapboxLayers.jsx';
 import FleetSosPinsMapbox from './FleetSosPinsMapbox.jsx';
 import FleetMapFlyToMapbox from './FleetMapFlyToMapbox.jsx';
 import FleetLiveTrailsMapbox from './FleetLiveTrailsMapbox.jsx';
 import GreecePlacesMapboxLayer from './GreecePlacesMapboxLayer.jsx';
+import FleetLiveVehiclePopupCard from './FleetLiveVehiclePopupCard.jsx';
 import {
-  formatBoardingLabel,
   formatHeadingLabel,
-  formatPassengerNames,
-  formatSensorSummary,
   formatSpeedKmh,
-  formatUpdatedAgo,
   resolveFleetMarkerImage,
   resolveVehicleHeadingDeg,
 } from '../../lib/admin/fleetVehicleDetails.js';
 import {
   formatFleetBusPillLabel,
   formatFleetExcursionBadge,
-  resolveVehicleTripTitle,
 } from '../../lib/admin/fleetBusPillLabel.js';
 import {
-  formatFleetGpsSourceBadge,
   formatFleetGpsSourceChipLabel,
   resolveFleetGpsSources,
 } from '../../lib/admin/fleetGpsSourceBadge.js';
@@ -66,7 +61,6 @@ function BusMarker({ vehicle, onVehicleHistory }) {
   const [open, setOpen] = useState(false);
   const img = resolveSiteAssetUrl(resolveFleetMarkerImage(vehicle));
   const pillLabel = formatFleetBusPillLabel(vehicle);
-  const tripTitle = resolveVehicleTripTitle(vehicle);
   const excursion = formatFleetExcursionBadge(vehicle);
   const gpsSources = resolveFleetGpsSources(vehicle);
   const speed = formatSpeedKmh(vehicle);
@@ -148,45 +142,7 @@ function BusMarker({ vehicle, onVehicleHistory }) {
           closeOnClick={false}
         >
           <div className="fleet-apple-popup text-sm">
-            <div className="mb-2 flex items-center gap-2.5">
-              <img
-                src={img}
-                alt=""
-                decoding="async"
-                className="h-12 w-12 rounded-[14px] object-cover bg-slate-100"
-              />
-              <div>
-                <div className="fleet-apple-popup__title">{vehicle.driver_name}</div>
-                <div className="fleet-apple-popup__meta">
-                  {vehicle.bus_plate}
-                  {tripTitle ? ` · ${tripTitle}` : ''}
-                </div>
-              </div>
-            </div>
-            <div>Ταχύτητα: {speed} km/h</div>
-            <div>Κατεύθυνση: {headingLabel || '—'}</div>
-            <div>
-              Πηγή GPS: {formatFleetGpsSourceBadge(vehicle) || '—'}
-              {gpsSources.length > 1 ? ' (και τα δύο ενεργά)' : ''}
-            </div>
-            <div>Δρομολόγιο #{vehicle.trip_id ?? '—'}</div>
-            <div>Ενημέρωση: {formatUpdatedAgo(vehicle.timestamp) || '—'}</div>
-            {formatBoardingLabel(vehicle) ? <div>Επιβιβασμένοι: {formatBoardingLabel(vehicle)}</div> : null}
-            {formatPassengerNames(vehicle) ? <div className="text-xs">{formatPassengerNames(vehicle)}</div> : null}
-            {formatSensorSummary(vehicle) ? (
-              <div className="text-xs text-slate-500">{formatSensorSummary(vehicle)}</div>
-            ) : null}
-            <div className="mt-2 flex flex-wrap gap-2">
-              <FleetDriverPlaybackButton vehicle={vehicle} />
-              <button
-                type="button"
-                className="inline-flex items-center gap-1 rounded-xl bg-slate-900 px-3 py-1.5 text-xs font-bold text-white"
-                onClick={openHistory}
-              >
-                Ιστορικό
-              </button>
-            </div>
-            <p className="mt-2 text-[11px] text-slate-400">Διπλό κλικ στην κάρτα για ιστορικό</p>
+            <FleetLiveVehiclePopupCard vehicle={vehicle} onOpenHistory={onVehicleHistory} />
           </div>
         </Popup>
       ) : null}
@@ -371,7 +327,7 @@ export default function FleetLiveMapMapbox({
     <Map
       mapboxAccessToken={MAPBOX_TOKEN}
       initialViewState={initialViewState}
-      mapStyle={MAPBOX_STYLE}
+      mapStyle={FLEET_TECH_MAPBOX_STYLE}
       style={{ width: '100%', height: '100%' }}
       attributionControl
     >

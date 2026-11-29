@@ -131,15 +131,43 @@ async def _drop_offline_hardware_pin(
     return True
 
 
+def _plate_key(value: str | None) -> str:
+    try:
+        from travel_platform.telemetry.tracker_priority import normalize_vehicle_plate
+
+        return normalize_vehicle_plate(value) or ""
+    except Exception:
+        return str(value or "").strip().upper().replace(" ", "")
+
+
+def _device_open_channel(device: dict[str, Any], *, alive_sec: int) -> bool:
+    seen_age = age_seconds(device.get("last_seen_at"))
+    try:
+        from travel_platform.telemetry.teltonika.tcp_server import is_imei_tcp_connected
+
+        tcp_open = is_imei_tcp_connected(device.get("imei"))
+    except Exception:
+        tcp_open = False
+    return bool(tcp_open) or (
+        seen_age is not None and seen_age <= max(1, int(alive_sec))
+    )
+
+
 async def hydrate_tenant_live_from_devices(
     tenant_id: str,
     *,
     force: bool = False,
+    present_plates: set[str] | None = None,
 ) -> int:
     """
     Paint live pins for online Teltonika bindings; drop offline hardware pins.
 
     Offline IMEIs no longer leave a last-known ghost on the admin map.
+
+    ``present_plates`` (normalized) — when a bound IMEI with a durable fix is
+    missing from the live fleet list, paint it immediately (same outcome as the
+    Teltonika panel «Στίγμα» button). ``force=True`` also paints parked-window
+    bindings so multi-worker TCP lag cannot blank the map.
     """
     tid = str(tenant_id or "").strip()
     if not tid:
@@ -147,11 +175,15 @@ async def hydrate_tenant_live_from_devices(
 
     import time
 
+    from travel_platform.telemetry.tracker_priority import TELTONIKA_PARKED_ALIVE_SECONDS
+
     now_m = time.monotonic()
     last = _last_hydrate_at.get(tid, 0.0)
-    if not force and now_m - last < _MIN_INTERVAL_SEC:
+    missing_mode = present_plates is not None
+    if not force and not missing_mode and now_m - last < _MIN_INTERVAL_SEC:
         return 0
-    _last_hydrate_at[tid] = now_m
+    if force or not missing_mode:
+        _last_hydrate_at[tid] = now_m
 
     try:
         from travel_platform.telemetry.teltonika.device_store import list_devices
@@ -160,6 +192,8 @@ async def hydrate_tenant_live_from_devices(
         return 0
 
     alive_sec = resolve_tracker_alive_seconds(tid)
+    parked_sec = max(int(alive_sec), int(TELTONIKA_PARKED_ALIVE_SECONDS))
+    present = {_plate_key(p) for p in (present_plates or set()) if _plate_key(p)}
     written = 0
     dropped = 0
     try:
@@ -184,6 +218,8 @@ async def hydrate_tenant_live_from_devices(
         plate = str(device.get("vehicle_code") or device.get("imei") or "").strip()
         if not plate:
             continue
+        plate_norm = _plate_key(plate)
+        missing_from_map = bool(missing_mode and plate_norm and plate_norm not in present)
 
         device_online = is_tracker_binding_alive(device, max_age_sec=alive_sec)
         existing_meta: dict[str, Any] = {}
@@ -193,7 +229,37 @@ async def hydrate_tenant_live_from_devices(
                 existing_meta = fleet._vehicles.get(existing_vid, {}) or {}  # noqa: SLF001
 
         # Offline hardware → remove ghost pin (unless App is still live).
+        # Missing-from-map / force with parked or unknown last_seen → paint
+        # (admin used to need Teltonika → Στίγμα for this case).
         if not device_online:
+            seen_age = age_seconds(device.get("last_seen_at"))
+            within_parked = seen_age is not None and seen_age <= parked_sec
+            # last_hw without last_seen (or clock skew across workers) — still
+            # paint when the live list is missing this plate / force recovery.
+            unknown_seen = seen_age is None and has_fix
+            should_force_paint = bool(
+                (force or missing_from_map)
+                and has_fix
+                and (within_parked or unknown_seen)
+            )
+            if should_force_paint:
+                try:
+                    from travel_platform.telemetry.teltonika.shift_suppress import (
+                        clear_shift_suppress,
+                    )
+
+                    clear_shift_suppress(tid, plate)
+                except Exception:
+                    pass
+                ok = await paint_live_pin_from_device(
+                    device,
+                    open_channel=_device_open_channel(device, alive_sec=alive_sec),
+                    reason="hydrate_force" if force or missing_from_map else "hydrate",
+                    move_coords=True,
+                )
+                if ok:
+                    written += 1
+                continue
             if (
                 existing_meta
                 and not force
@@ -212,10 +278,21 @@ async def hydrate_tenant_live_from_devices(
         if (
             existing_meta
             and not force
+            and not missing_from_map
             and not _pin_needs_refresh(existing_meta, alive_sec=alive_sec)
             and is_live_meta_tracker_fresh(existing_meta, max_age_sec=alive_sec)
         ):
             continue
+
+        if missing_from_map or force:
+            try:
+                from travel_platform.telemetry.teltonika.shift_suppress import (
+                    clear_shift_suppress,
+                )
+
+                clear_shift_suppress(tid, plate)
+            except Exception:
+                pass
 
         # Reclaim App-only pin → move to hardware coords. Refreshing an existing
         # Teltonika pin must not re-stamp store lat/lng (pin jump / GPS noise).
@@ -226,30 +303,40 @@ async def hydrate_tenant_live_from_devices(
                 or not is_tracker_source(existing_meta.get("source"))
             )
         )
-        # Fresh Codec / open TCP → open badge. Parked last-fix → hydrate stamp only.
-        seen_age = age_seconds(device.get("last_seen_at"))
-        try:
-            from travel_platform.telemetry.teltonika.tcp_server import is_imei_tcp_connected
-
-            tcp_open = is_imei_tcp_connected(device.get("imei"))
-        except Exception:
-            tcp_open = False
-        open_channel = bool(tcp_open) or (
-            seen_age is not None and seen_age <= max(1, int(alive_sec))
-        )
+        open_channel = _device_open_channel(device, alive_sec=alive_sec)
         ok = await paint_live_pin_from_device(
             device,
             open_channel=open_channel,
-            reason="hydrate_force" if force else "hydrate",
-            move_coords=reclaim_from_app or not existing_meta,
+            reason="hydrate_force" if force or missing_from_map else "hydrate",
+            move_coords=reclaim_from_app or not existing_meta or missing_from_map,
         )
         if ok:
             written += 1
     if written or dropped:
         logger.info(
-            "teltonika hydrate tenant=%s wrote=%s dropped_offline=%s",
+            "teltonika hydrate tenant=%s wrote=%s dropped_offline=%s force=%s missing=%s",
             tid,
             written,
             dropped,
+            force,
+            bool(missing_mode),
         )
     return written
+
+
+async def ensure_teltonika_pins_on_live_map(
+    tenant_id: str,
+    *,
+    present_vehicle_codes: list[str] | set[str] | None = None,
+) -> int:
+    """Paint any bound Teltonika plate that is absent from the live fleet list.
+
+    Does not force-refresh plates already on the map (avoids 1s poll hammer).
+    """
+    present = {_plate_key(c) for c in (present_vehicle_codes or []) if _plate_key(c)}
+    clear_hydrate_throttle(tenant_id)
+    return await hydrate_tenant_live_from_devices(
+        tenant_id,
+        force=False,
+        present_plates=present,
+    )

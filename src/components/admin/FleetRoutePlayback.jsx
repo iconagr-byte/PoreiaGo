@@ -200,7 +200,10 @@ export default function FleetRoutePlayback() {
   const [vehicleId, setVehicleId] = useState(urlFilters.vehicleId || '');
   const [vehicleCode, setVehicleCode] = useState(urlFilters.vehicleCode || '');
   const [dateFilter, setDateFilter] = useState(
-    urlFilters.dateKey === 'today' || urlFilters.dateKey === '7d' || urlFilters.dateKey === 'all'
+    urlFilters.dateKey === 'today' ||
+      urlFilters.dateKey === 'yesterday' ||
+      urlFilters.dateKey === '7d' ||
+      urlFilters.dateKey === 'all'
       ? urlFilters.dateKey || 'today'
       : /^\d{4}-\d{2}-\d{2}$/.test(urlFilters.dateKey)
         ? 'custom'
@@ -382,7 +385,12 @@ export default function FleetRoutePlayback() {
     if (urlFilters.driverName) setDriverLabel(urlFilters.driverName);
     if (urlFilters.vehicleId) setVehicleId(urlFilters.vehicleId);
     if (urlFilters.vehicleCode) setVehicleCode(urlFilters.vehicleCode);
-    if (urlFilters.dateKey === 'today' || urlFilters.dateKey === '7d' || urlFilters.dateKey === 'all') {
+    if (
+      urlFilters.dateKey === 'today' ||
+      urlFilters.dateKey === 'yesterday' ||
+      urlFilters.dateKey === '7d' ||
+      urlFilters.dateKey === 'all'
+    ) {
       setDateFilter(urlFilters.dateKey);
     } else if (/^\d{4}-\d{2}-\d{2}$/.test(urlFilters.dateKey)) {
       setDateFilter('custom');
@@ -414,11 +422,40 @@ export default function FleetRoutePlayback() {
     setError(loadedHint ? String(loadedHint).trim() : '');
   }, []);
 
+  const resolveLoadIdentity = useCallback(() => {
+    let vid = String(vehicleId || '').trim();
+    let code = String(vehicleCode || '').trim();
+    if (!code && vid) {
+      const fromBus = busOptions.find(
+        (b) => b.id === vid || plateNorm(b.plate) === plateNorm(vid),
+      );
+      if (fromBus?.plate) code = String(fromBus.plate).trim();
+      const fromLive = liveVehicles.find(
+        (v) =>
+          String(v.vehicle_id) === vid || plateNorm(v.plate) === plateNorm(vid),
+      );
+      if (!code && fromLive?.plate) code = String(fromLive.plate).trim();
+    }
+    if (!vid && code) {
+      const fromBus = busOptions.find((b) => plateNorm(b.plate) === plateNorm(code));
+      if (fromBus?.id) vid = String(fromBus.id).trim();
+      const fromLive = liveVehicles.find((v) => plateNorm(v.plate) === plateNorm(code));
+      if (!vid && fromLive?.vehicle_id) vid = String(fromLive.vehicle_id).trim();
+    }
+    if (!code && driverId) {
+      const fromDriver = driverOptions.find((d) => String(d.id) === String(driverId));
+      if (fromDriver?.plate) {
+        code = String(fromDriver.plate).trim();
+        if (!vid && fromDriver.vehicle_id) vid = String(fromDriver.vehicle_id).trim();
+      }
+    }
+    return { vid, code };
+  }, [vehicleId, vehicleCode, busOptions, liveVehicles, driverId, driverOptions]);
+
   const loadRoute = useCallback(async () => {
     const tid = parseInt(tripId, 10);
     const hasTrip = Number.isFinite(tid) && tid >= 1;
-    const vid = String(vehicleId || '').trim();
-    const code = String(vehicleCode || '').trim();
+    const { vid, code } = resolveLoadIdentity();
     // History is plate/vehicle scoped so prior days stay visible even when a
     // live trip_id is filled — trip-only fetch hides other excursions.
     const preferVehicle = Boolean(code || (vid && vid !== 'by-plate'));
@@ -426,6 +463,8 @@ export default function FleetRoutePlayback() {
       setError('Επιλέξτε οδηγό ή λεωφορείο (ή πινακίδα / δρομολόγιο) και πατήστε Φόρτωση');
       return;
     }
+    if (code && code !== vehicleCode) setVehicleCode(code);
+    if (vid && vid !== vehicleId) setVehicleId(vid);
     const { from, to } = resolveDateRange(dateFilter, customDate);
     setLoading(true);
     setError('');
@@ -448,13 +487,15 @@ export default function FleetRoutePlayback() {
       const scope =
         dateFilter === 'today'
           ? 'σήμερα'
-          : dateFilter === '7d'
-            ? 'τις τελευταίες 7 ημέρες'
-            : dateFilter === 'custom'
-              ? `την ${customDate}`
-              : dateFilter !== 'all'
-                ? `την ${dateFilter}`
-                : 'την επιλεγμένη περίοδο';
+          : dateFilter === 'yesterday'
+            ? 'χθες'
+            : dateFilter === '7d'
+              ? 'τις τελευταίες 7 ημέρες'
+              : dateFilter === 'custom'
+                ? `την ${customDate}`
+                : dateFilter !== 'all'
+                  ? `την ${dateFilter}`
+                  : 'την επιλεγμένη περίοδο';
       const emptyExtra =
         liveVehicles.length > 0
           ? ' Δοκιμάστε ενεργό όχημα από τον live χάρτη παρακάτω.'
@@ -481,6 +522,7 @@ export default function FleetRoutePlayback() {
     dateFilter,
     customDate,
     liveVehicles.length,
+    resolveLoadIdentity,
     applyRouteData,
   ]);
 
@@ -613,13 +655,35 @@ export default function FleetRoutePlayback() {
   const filterHint =
     dateFilter === 'today'
       ? 'σήμερα'
-      : dateFilter === '7d'
-        ? 'τελευταίες 7 ημέρες'
-        : dateFilter === 'custom'
-          ? customDate
-          : dateFilter !== 'all'
-            ? dateFilter
-            : null;
+      : dateFilter === 'yesterday'
+        ? 'χθες'
+        : dateFilter === '7d'
+          ? 'τελευταίες 7 ημέρες'
+          : dateFilter === 'custom'
+            ? customDate
+            : dateFilter !== 'all'
+              ? dateFilter
+              : null;
+
+  // When the day filter changes and a bus/driver is already selected, reload
+  // so «Χθες» / «7 ημέρες» show data without a second Φόρτωση click.
+  const dateReloadKey = `${dateFilter}|${dateFilter === 'custom' ? customDate : ''}`;
+  const dateReloadSkip = useRef(true);
+  useEffect(() => {
+    if (dateReloadSkip.current) {
+      dateReloadSkip.current = false;
+      return;
+    }
+    const hasIdentity = Boolean(
+      String(vehicleCode || '').trim() ||
+        String(vehicleId || '').trim() ||
+        parseInt(tripId, 10) >= 1 ||
+        String(driverId || '').trim(),
+    );
+    if (!hasIdentity) return;
+    loadRoute();
+  }, [dateReloadKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const liveBufferCount = points.filter((p) => p.source === 'live_buffer' || p.source === 'live_trail').length;
   const totalKm = activeSession ? activeSession.km : pathLengthKm(allPoints);
   const routeDurationMin = useMemo(() => {
@@ -762,6 +826,7 @@ export default function FleetRoutePlayback() {
               className="rounded-xl border border-gray-200 px-3 py-2 text-sm font-bold"
             >
               <option value="today">Σήμερα</option>
+              <option value="yesterday">Χθες</option>
               <option value="7d">7 ημέρες</option>
               <option value="custom">Συγκεκριμένη</option>
               <option value="all">Όλες</option>
@@ -1042,6 +1107,7 @@ export default function FleetRoutePlayback() {
             </div>
 
             <RouteAnalyticsCharts
+              section="stats"
               points={points}
               index={index}
               totalKm={totalKm}
@@ -1054,7 +1120,7 @@ export default function FleetRoutePlayback() {
               }}
             />
 
-            <div className="h-[min(52vh,520px)] rounded-[26px] overflow-hidden border border-black/[0.06] shadow-level-2 ring-1 ring-black/[0.02]">
+            <div className="h-[min(68vh,720px)] rounded-[26px] overflow-hidden border border-black/[0.06] shadow-level-2 ring-1 ring-black/[0.02]">
               <MapContainer center={center} zoom={8} className="h-full w-full" scrollWheelZoom>
                 <TileLayer
                   attribution={LEAFLET_BASEMAP.attribution}
@@ -1155,6 +1221,20 @@ export default function FleetRoutePlayback() {
                 <span className="h-2 w-4 rounded-sm" style={{ background: '#dc2626' }} /> 90+
               </span>
             </div>
+
+            <RouteAnalyticsCharts
+              section="charts"
+              points={points}
+              index={index}
+              totalKm={totalKm}
+              maxSpeed={routeStats.maxSpeed || 0}
+              movingAvg={routeStats.movingAvg || 0}
+              durationMin={routeDurationMin}
+              onSelectIndex={(idx) => {
+                setPlaying(false);
+                setIndex(idx);
+              }}
+            />
           </div>
         </div>
       ) : null}

@@ -63,7 +63,11 @@ async def paint_live_pin_from_device(
 
             if is_shift_suppressed(tid, plate):
                 alive = resolve_tracker_alive_seconds(tid)
-                if is_tracker_binding_alive(device, max_age_sec=alive):
+                # hydrate_force = live-map recovery / missing-plate ensure —
+                # same outcome as Teltonika panel «Στίγμα», never block.
+                if reason == "hydrate_force" or is_tracker_binding_alive(
+                    device, max_age_sec=alive
+                ):
                     clear_shift_suppress(tid, plate)
                 else:
                     return False

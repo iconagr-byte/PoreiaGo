@@ -21,6 +21,23 @@
     linear-gradient(180deg, #fbfbfd 0%, #f5f5f7 100%);
 }
 
+/* High-tech ops surface — slate + cyan, not purple neon */
+.fleet-apple-shell.fleet-apple-shell--tech {
+  --fleet-ink: #e8eef7;
+  --fleet-secondary: #94a3b8;
+  --fleet-fill: #0b1220;
+  --fleet-card: rgba(15, 23, 42, 0.78);
+  --fleet-stroke: rgba(148, 163, 184, 0.18);
+  --fleet-accent: #38bdf8;
+  --fleet-live: #34d399;
+  --fleet-danger: #fb7185;
+  color: var(--fleet-ink);
+  background:
+    radial-gradient(900px 420px at 8% -8%, rgba(56, 189, 248, 0.16), transparent 55%),
+    radial-gradient(700px 360px at 92% 0%, rgba(52, 211, 153, 0.1), transparent 50%),
+    linear-gradient(165deg, #070b14 0%, #0f172a 48%, #111827 100%);
+}
+
 .fleet-apple-shell .fleet-apple-title {
   font-size: 1.5rem;
   font-weight: 700;
@@ -90,10 +107,47 @@
   background: linear-gradient(160deg, #e8eef5 0%, #f5f5f7 45%, #eef2f6 100%);
 }
 
+.fleet-apple-map-frame.fleet-apple-map-frame--tech {
+  border-color: rgba(56, 189, 248, 0.22);
+  box-shadow:
+    0 0 0 1px rgba(56, 189, 248, 0.08),
+    0 22px 56px rgba(2, 6, 23, 0.55);
+  background:
+    linear-gradient(180deg, rgba(8, 15, 30, 0.35), transparent 28%),
+    #0b1220;
+}
+
+.fleet-apple-map-frame.fleet-apple-map-frame--tech::before {
+  content: '';
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  z-index: 450;
+  background-image:
+    linear-gradient(rgba(56, 189, 248, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(56, 189, 248, 0.045) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: radial-gradient(ellipse at center, black 35%, transparent 78%);
+}
+
+.fleet-apple-map-frame.fleet-apple-map-frame--tech::after {
+  content: '';
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  z-index: 451;
+  box-shadow: inset 0 0 80px rgba(2, 6, 23, 0.55);
+}
+
 .fleet-apple-map-frame .leaflet-container,
 .fleet-apple-map-frame .mapboxgl-map {
   font-family: inherit;
   background: #eef1f4 !important;
+}
+
+.fleet-apple-map-frame--tech .leaflet-container,
+.fleet-apple-map-frame--tech .mapboxgl-map {
+  background: #0b1220 !important;
 }
 
 /* Soften light_all / Mapbox light — keep place labels readable */
@@ -103,6 +157,14 @@
 
 .fleet-apple-map-frame .mapboxgl-canvas {
   filter: saturate(0.92) brightness(1.01) contrast(0.98);
+}
+
+.fleet-apple-map-frame--tech .leaflet-tile-pane {
+  filter: saturate(1.05) brightness(1.08) contrast(1.08);
+}
+
+.fleet-apple-map-frame--tech .mapboxgl-canvas {
+  filter: saturate(1.05) brightness(1.05) contrast(1.05);
 }
 
 .fleet-apple-map-frame .leaflet-control-attribution,
@@ -262,6 +324,179 @@
   font-size: 11px;
   font-weight: 600;
   color: rgba(29, 29, 31, 0.68);
+}
+
+.fleet-apple-map-frame--tech .fleet-place-label {
+  text-shadow:
+    0 0 6px rgba(2, 6, 23, 0.95),
+    0 1px 2px rgba(2, 6, 23, 0.9);
+}
+
+.fleet-apple-map-frame--tech .fleet-place-label.is-region {
+  color: rgba(148, 163, 184, 0.55);
+}
+
+.fleet-apple-map-frame--tech .fleet-place-label.is-city {
+  color: rgba(226, 232, 240, 0.92);
+}
+
+.fleet-apple-map-frame--tech .fleet-place-label.is-muni {
+  color: rgba(186, 230, 253, 0.78);
+}
+
+.fleet-map-hud {
+  position: absolute;
+  z-index: 500;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  pointer-events: none;
+}
+
+.fleet-map-hud--top {
+  top: 12px;
+  left: 12px;
+  right: 12px;
+}
+
+.fleet-map-hud--bottom {
+  left: 12px;
+  bottom: 12px;
+  right: 58px;
+}
+
+.fleet-map-hud__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.4rem 0.7rem;
+  border-radius: 12px;
+  border: 1px solid rgba(56, 189, 248, 0.22);
+  background: rgba(8, 15, 30, 0.72);
+  backdrop-filter: blur(14px) saturate(1.3);
+  -webkit-backdrop-filter: blur(14px) saturate(1.3);
+  color: #e2e8f0;
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  box-shadow: 0 8px 24px rgba(2, 6, 23, 0.35);
+}
+
+.fleet-map-hud__chip .material-symbols-outlined {
+  font-size: 15px;
+  color: #38bdf8;
+}
+
+.fleet-map-hud__chip.is-live .material-symbols-outlined {
+  color: #34d399;
+}
+
+.fleet-map-hud__chip strong {
+  font-variant-numeric: tabular-nums;
+  color: #f8fafc;
+}
+
+.fleet-map-hud__meta {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 10.5px;
+  color: #94a3b8;
+}
+
+.fleet-tech-stat-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+
+.fleet-tech-stat {
+  border-radius: 14px;
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  background: rgba(15, 23, 42, 0.55);
+  padding: 0.65rem 0.7rem;
+}
+
+.fleet-tech-stat__label {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #64748b;
+}
+
+.fleet-tech-stat__value {
+  margin-top: 0.2rem;
+  font-size: 1.05rem;
+  font-weight: 750;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  color: #f1f5f9;
+}
+
+.fleet-tech-stat__hint {
+  margin-top: 0.15rem;
+  font-size: 10.5px;
+  color: #94a3b8;
+}
+
+.fleet-apple-shell--tech .fleet-apple-chip {
+  background: rgba(15, 23, 42, 0.72);
+  color: #e2e8f0;
+  border-color: rgba(148, 163, 184, 0.2);
+}
+
+.fleet-apple-shell--tech .fleet-apple-chip:hover {
+  background: rgba(30, 41, 59, 0.9);
+}
+
+.fleet-apple-shell--tech .fleet-apple-chip.is-on {
+  color: #7dd3fc;
+  background: rgba(14, 165, 233, 0.16);
+  border-color: rgba(56, 189, 248, 0.35);
+}
+
+.fleet-apple-shell--tech .fleet-apple-chip.is-live {
+  color: #6ee7b7;
+  background: rgba(16, 185, 129, 0.16);
+  border-color: rgba(52, 211, 153, 0.32);
+}
+
+.fleet-apple-shell--tech .fleet-apple-side-card {
+  background: rgba(15, 23, 42, 0.72);
+  border-color: rgba(148, 163, 184, 0.16);
+  box-shadow: 0 12px 32px rgba(2, 6, 23, 0.35);
+}
+
+.fleet-apple-shell--tech .fleet-apple-vehicle-btn {
+  background: rgba(30, 41, 59, 0.55);
+  border-color: rgba(148, 163, 184, 0.14);
+  color: #e2e8f0;
+}
+
+.fleet-apple-shell--tech .fleet-apple-vehicle-btn:hover {
+  background: rgba(51, 65, 85, 0.7);
+}
+
+.fleet-apple-shell--tech .fleet-apple-vehicle-btn.is-active {
+  border-color: rgba(56, 189, 248, 0.4);
+  background: rgba(14, 165, 233, 0.14);
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.12);
+}
+
+.fleet-apple-shell--tech .fleet-apple-map-frame .leaflet-control-zoom a,
+.fleet-apple-shell--tech .fleet-apple-map-frame .mapboxgl-ctrl-group {
+  background: rgba(8, 15, 30, 0.88) !important;
+  color: #e2e8f0 !important;
+}
+
+.fleet-apple-shell--tech .fleet-apple-map-frame .leaflet-control-zoom a {
+  color: #e2e8f0 !important;
+  border-bottom-color: rgba(148, 163, 184, 0.12) !important;
+}
+
+.fleet-apple-shell--tech .fleet-apple-map-frame .leaflet-control-attribution,
+.fleet-apple-shell--tech .fleet-apple-map-frame .mapboxgl-ctrl-attrib {
+  background: rgba(8, 15, 30, 0.75) !important;
+  color: #94a3b8 !important;
 }
 
 /* Bus markers — soft glass Apple pin */
@@ -584,6 +819,225 @@
 .fleet-apple-popup__meta {
   font-size: 12px;
   color: #6e6e73;
+}
+
+.fleet-live-popup-card {
+  min-width: 260px;
+  max-width: 320px;
+}
+
+.fleet-live-popup-card__hero {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.fleet-live-popup-card__photo {
+  width: 56px;
+  height: 56px;
+  border-radius: 16px;
+  object-fit: cover;
+  background: #0f172a;
+  box-shadow: 0 8px 18px rgba(15, 23, 42, 0.16);
+  flex: 0 0 56px;
+}
+
+.fleet-live-popup-card__state {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  padding: 3px 9px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+.fleet-live-popup-card__state.is-moving {
+  background: rgba(37, 99, 235, 0.12);
+  color: #1d4ed8;
+}
+
+.fleet-live-popup-card__state.is-idle {
+  background: rgba(15, 118, 110, 0.12);
+  color: #0f766e;
+}
+
+.fleet-live-popup-card__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.fleet-live-popup-card__chip {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  padding: 3px 8px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.fleet-live-popup-card__chip--gps {
+  background: linear-gradient(180deg, #0f766e 0%, #0d9488 100%);
+  color: #fff;
+}
+
+.fleet-live-popup-card__chip--soft {
+  background: rgba(226, 232, 240, 0.7);
+  color: #334155;
+}
+
+.fleet-live-popup-card__metrics {
+  margin-top: 12px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.fleet-live-popup-card__metric {
+  border-radius: 14px;
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  background: linear-gradient(180deg, #f8fafc 0%, #eff6ff 100%);
+  padding: 8px 10px;
+}
+
+.fleet-live-popup-card__metric-label {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #64748b;
+}
+
+.fleet-live-popup-card__metric strong {
+  font-size: 1rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  color: #0f172a;
+  font-variant-numeric: tabular-nums;
+}
+
+.fleet-live-popup-card__metric small {
+  margin-left: 4px;
+  font-size: 10px;
+  color: #64748b;
+}
+
+.fleet-live-popup-card__hourly {
+  margin-top: 12px;
+  border-radius: 16px;
+  border: 1px solid rgba(14, 165, 233, 0.16);
+  background:
+    radial-gradient(120% 90% at 50% 0%, rgba(56, 189, 248, 0.1), transparent 55%),
+    linear-gradient(180deg, #081120 0%, #0f172a 100%);
+  padding: 10px;
+}
+
+.fleet-live-popup-card__section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #cbd5e1;
+}
+
+.fleet-live-popup-card__section-head span:last-child {
+  color: #7dd3fc;
+}
+
+.fleet-live-popup-card__bars {
+  margin-top: 10px;
+  height: 46px;
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 5px;
+  align-items: end;
+}
+
+.fleet-live-popup-card__bar-wrap {
+  display: flex;
+  align-items: end;
+  height: 100%;
+}
+
+.fleet-live-popup-card__bar {
+  width: 100%;
+  min-height: 8px;
+  border-radius: 999px 999px 4px 4px;
+  background: rgba(148, 163, 184, 0.22);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+.fleet-live-popup-card__bar.is-active {
+  background: linear-gradient(180deg, #38bdf8 0%, #2563eb 100%);
+}
+
+.fleet-live-popup-card__bar.is-moving {
+  background: linear-gradient(180deg, #34d399 0%, #0ea5e9 100%);
+}
+
+.fleet-live-popup-card__bar.is-latest {
+  box-shadow:
+    0 0 0 1px rgba(125, 211, 252, 0.35),
+    0 0 14px rgba(56, 189, 248, 0.28);
+}
+
+.fleet-live-popup-card__axis {
+  margin-top: 8px;
+  display: flex;
+  justify-content: space-between;
+  font-size: 10px;
+  color: #94a3b8;
+}
+
+.fleet-live-popup-card__details {
+  margin-top: 12px;
+  display: grid;
+  gap: 4px;
+  font-size: 11.5px;
+  color: #475569;
+}
+
+.fleet-live-popup-card__passengers {
+  color: #64748b;
+}
+
+.fleet-live-popup-card__telemetry {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 10px;
+}
+
+.fleet-live-popup-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.fleet-live-popup-card__history {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  border-radius: 12px;
+  background: #0f172a;
+  color: #fff;
+  padding: 0.45rem 0.8rem;
+  font-size: 0.75rem;
+  font-weight: 800;
+}
+
+.fleet-live-popup-card__hint {
+  margin-top: 8px;
+  font-size: 11px;
+  color: #94a3b8;
 }
 
 .leaflet-popup-content-wrapper,
