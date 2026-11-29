@@ -36,11 +36,12 @@ export default function FleetLiveMapWebSocket() {
   const { connected, vehicles, tenantId, transport, pollError, lastPollAt, pollIntervalMs } =
     useFleetTelemetryEgress();
   const mapbox = isMapboxEnabled();
-  const [fitNonce, setFitNonce] = useState(0);
+  const [fitNonce] = useState(0);
   const [selectedId, setSelectedId] = useState(null);
   const [historyVehicle, setHistoryVehicle] = useState(null);
-  const [showPlaces, setShowPlaces] = useState(true);
-  const [showTrails, setShowTrails] = useState(true);
+  // Place labels + excursion trails stay on — no chrome toggles (they only ate map space).
+  const showPlaces = true;
+  const showTrails = true;
   const [rentalOverlays, setRentalOverlays] = useState([]);
   const [clock, setClock] = useState(() => new Date());
 
@@ -125,53 +126,14 @@ export default function FleetLiveMapWebSocket() {
 
   return (
     <div className="fleet-apple-shell space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0">
-          <h2 className="fleet-apple-title">Ζωντανός χάρτης</h2>
-          <p className="fleet-apple-subtitle">
-            {mapVehicles.length} ενεργά · {connected ? 'ζωντανά' : 'εκτός'}
-            {rentalLiveCount ? ` · ${rentalLiveCount} ενοικιάσεις` : ''}
-            {transport === 'poll' ? ` · ενημέρωση ${pollSec}s` : ' · realtime feed'}
-            {sosAlerts.length ? ` · SOS ${sosAlerts.length}` : ''}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setShowPlaces((v) => !v)}
-            className={`fleet-apple-chip ${showPlaces ? 'is-on' : ''}`}
-            aria-pressed={showPlaces}
-          >
-            <span className="material-symbols-outlined text-[16px]">location_city</span>
-            Ονόματα τόπων
-          </button>
-          <button
-            type="button"
-            onClick={() => setShowTrails((v) => !v)}
-            className={`fleet-apple-chip ${showTrails ? 'is-on' : ''}`}
-            aria-pressed={showTrails}
-            title={
-              trailVehicles.length
-                ? `Μπλε πορεία μόνο σε ενεργές εκδρομές (${trailVehicles.length})`
-                : 'Μπλε πορεία μόνο όταν υπάρχει ενεργή εκδρομή'
-            }
-          >
-            <span className="material-symbols-outlined text-[16px]">route</span>
-            Πλήρης πορεία
-          </button>
-          <button
-            type="button"
-            onClick={() => setFitNonce((n) => n + 1)}
-            className="fleet-apple-chip"
-          >
-            <span className="material-symbols-outlined text-[16px]">center_focus_strong</span>
-            Κέντρο στόλου
-          </button>
-          <span className={`fleet-apple-chip ${connected ? 'is-live' : 'is-warn'}`}>
-            <span className="material-symbols-outlined text-[14px]">sensors</span>
-            {connected ? 'Ζωντανά' : '…'}
-          </span>
-        </div>
+      <div className="min-w-0">
+        <h2 className="fleet-apple-title">Ζωντανός χάρτης</h2>
+        <p className="fleet-apple-subtitle">
+          {mapVehicles.length} ενεργά · {connected ? 'ζωντανά' : 'εκτός'}
+          {rentalLiveCount ? ` · ${rentalLiveCount} ενοικιάσεις` : ''}
+          {transport === 'poll' ? ` · ενημέρωση ${pollSec}s` : ' · realtime feed'}
+          {sosAlerts.length ? ` · SOS ${sosAlerts.length}` : ''}
+        </p>
       </div>
 
       {pollError ? <p className="fleet-apple-banner is-error">{pollError}</p> : null}

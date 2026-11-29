@@ -1131,11 +1131,14 @@ export default function FleetRoutePlayback() {
         </p>
       )}
 
-      <ActiveFleetPanel
-        vehicles={liveVehicles}
-        selected={selectedLive}
-        onSelect={loadFromLiveVehicle}
-      />
+      {allPoints.length === 0 ? (
+        <ActiveFleetPanel
+          vehicles={liveVehicles}
+          selected={selectedLive}
+          onSelect={loadFromLiveVehicle}
+          variant="inline"
+        />
+      ) : null}
 
       {error ? (
         <p className="text-sm text-amber-800 bg-amber-50 border border-amber-100 rounded-xl px-4 py-3">
@@ -1144,8 +1147,8 @@ export default function FleetRoutePlayback() {
       ) : null}
 
       {allPoints.length > 0 ? (
-        <div className="grid grid-cols-1 xl:grid-cols-[320px_minmax(0,1fr)] gap-4">
-          <aside className="rounded-[24px] border border-black/[0.06] bg-white shadow-sm overflow-hidden flex flex-col max-h-[min(78vh,720px)]">
+        <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_240px] gap-4">
+          <aside className="order-2 xl:order-2 rounded-2xl border border-black/[0.06] bg-white shadow-sm overflow-hidden flex flex-col max-h-[min(36vh,320px)] xl:max-h-[min(78vh,720px)]">
             <div className="px-4 py-3 border-b border-black/[0.06] bg-slate-50/80">
               <p className="text-[11px] font-bold uppercase tracking-wide text-slate-400">
                 Αποθηκευμένες διαδρομές
@@ -1264,7 +1267,7 @@ export default function FleetRoutePlayback() {
             </div>
           </aside>
 
-          <div className="space-y-3 min-w-0">
+          <div className="space-y-3 min-w-0 order-1 xl:order-1">
             <div className="flex flex-wrap items-center gap-3 rounded-[22px] border border-black/[0.05] bg-white px-4 py-3 shadow-sm">
               <button
                 type="button"
@@ -1396,7 +1399,15 @@ export default function FleetRoutePlayback() {
               onError={(msg) => setError(msg)}
             />
 
-            <div className="h-[min(68vh,720px)] rounded-[26px] overflow-hidden border border-black/[0.06] shadow-level-2 ring-1 ring-black/[0.02]">
+            <div className="relative h-[min(68vh,720px)] rounded-[26px] overflow-hidden border border-black/[0.06] shadow-level-2 ring-1 ring-black/[0.02]">
+              <div className="pointer-events-none absolute left-3 top-3 z-[500] max-w-[min(100%-1.5rem,280px)]">
+                <ActiveFleetPanel
+                  vehicles={liveVehicles}
+                  selected={selectedLive}
+                  onSelect={loadFromLiveVehicle}
+                  variant="overlay"
+                />
+              </div>
               <MapContainer center={center} zoom={8} className="h-full w-full" scrollWheelZoom>
                 <TileLayer
                   attribution={LEAFLET_BASEMAP.attribution}
