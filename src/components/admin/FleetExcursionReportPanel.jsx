@@ -1,6 +1,7 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   buildExcursionReport,
+  enrichExcursionStops,
   exportExcursionReportHtml,
   formatDurationMin,
 } from '../../lib/admin/fleetExcursionReport.js';
@@ -26,7 +27,8 @@ export default function FleetExcursionReportPanel({
   tripTitle = '',
   dateLabel = '',
   sessionLabel = '',
-  officeName = 'PoreiaGo',
+  officeName = '',
+  officeLogoUrl = '',
   onError,
 }) {
   const report = useMemo(
@@ -39,25 +41,61 @@ export default function FleetExcursionReportPanel({
         dateLabel,
         sessionLabel,
         officeName,
+        officeLogoUrl,
       }),
-    [points, plate, driverName, tripId, tripTitle, dateLabel, sessionLabel, officeName],
+    [
+      points,
+      plate,
+      driverName,
+      tripId,
+      tripTitle,
+      dateLabel,
+      sessionLabel,
+      officeName,
+      officeLogoUrl,
+    ],
   );
+  const [stops, setStops] = useState(report.stops || []);
+  const [exporting, setExporting] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    const ac = new AbortController();
+    setStops(report.stops || []);
+    if (!report.stops?.length) return undefined;
+    enrichExcursionStops(report.stops, { signal: ac.signal })
+      .then((rows) => {
+        if (!cancelled && rows?.length) setStops(rows);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+      ac.abort();
+    };
+  }, [report]);
 
   if (!report.pointCount) return null;
 
   const alt = report.altitude;
-  const runExport = (opts) => {
+  const runExport = async (opts) => {
+    setExporting(true);
     try {
-      const result = exportExcursionReportHtml(report, opts);
+      const result = await exportExcursionReportHtml(
+        { ...report, stops: stops.length ? stops : report.stops },
+        opts,
+      );
       if (result?.mode === 'download') {
         onError?.(
           'Άνοιξε η λήψη HTML — άνοιξέ την και επίλεξε «Εκτύπωση» / Save as PDF στον browser.',
         );
       }
+      if (result?.report?.stops) setStops(result.report.stops);
       return result;
     } catch (err) {
       onError?.(err?.message || 'Αποτυχία έκθεσης');
       return null;
+    } finally {
+      setExporting(false);
     }
   };
 
@@ -65,9 +103,30 @@ export default function FleetExcursionReportPanel({
     <section className="overflow-hidden rounded-[28px] border border-sky-100/90 bg-gradient-to-br from-sky-50/90 via-white to-slate-50 shadow-sm">
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-sky-100/80 px-5 py-4">
         <div className="min-w-0">
-          <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-sky-700/80">
-            Έκθεση οδηγού
-          </p>
+          {(officeLogoUrl || officeName) && (
+            <div className="mb-3 flex items-center gap-3">
+              {officeLogoUrl ? (
+                <img
+                  src={officeLogoUrl}
+                  alt={officeName || 'Λογότυπο γραφείου'}
+                  className="h-11 w-auto max-w-[160px] rounded-xl border border-sky-100 bg-white object-contain p-1 shadow-sm"
+                />
+              ) : null}
+              <div className="min-w-0">
+                <p className="text-base font-bold tracking-tight text-slate-900">
+                  {officeName || 'Γραφείο'}
+                </p>
+                <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-sky-700/80">
+                  Έκθεση οδηγού
+                </p>
+              </div>
+            </div>
+          )}
+          {!officeLogoUrl && !officeName ? (
+            <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-sky-700/80">
+              Έκθεση οδηγού
+            </p>
+          ) : null}
           <h3 className="mt-1 text-lg font-bold tracking-tight text-slate-900">
             Πλήρης διαδρομή εκδρομής
           </h3>
@@ -79,16 +138,20 @@ export default function FleetExcursionReportPanel({
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
+            disabled={exporting}
             onClick={() => runExport({ autoPrint: true })}
-            className="inline-flex items-center gap-1.5 rounded-2xl bg-[#0040df] px-4 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-[#0036bf]"
+            className="inline-flex items-center gap-1.5 rounded-2xl bg-[#0040df] px-4 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-[#0036bf] disabled:opacity-60"
           >
-            <span className="material-symbols-outlined text-[18px]">print</span>
-            Εκτύπωση / PDF
+            <span className="material-symbols-outlined text-[18px]">
+              {exporting ? 'progress_activity' : 'print'}
+            </span>
+            {exporting ? 'Ετοιμάζεται…' : 'Εκτύπωση / PDF'}
           </button>
           <button
             type="button"
+            disabled={exporting}
             onClick={() => runExport({ autoPrint: false, downloadOnly: true })}
-            className="inline-flex items-center gap-1.5 rounded-2xl border border-sky-200 bg-white px-3.5 py-2.5 text-sm font-bold text-slate-800 hover:bg-sky-50"
+            className="inline-flex items-center gap-1.5 rounded-2xl border border-sky-200 bg-white px-3.5 py-2.5 text-sm font-bold text-slate-800 hover:bg-sky-50 disabled:opacity-60"
             title="Λήψη HTML αν ο browser μπλοκάρει popup"
           >
             <span className="material-symbols-outlined text-[18px]">download</span>
@@ -204,13 +267,13 @@ export default function FleetExcursionReportPanel({
         </div>
       </div>
 
-      {report.stops.length ? (
+      {stops.length ? (
         <div className="border-t border-sky-100/70 px-4 pb-4">
           <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.12em] text-slate-400">
             Χρονολόγιο στάσεων
           </p>
           <ul className="space-y-1.5">
-            {report.stops.slice(0, 8).map((s) => (
+            {stops.slice(0, 8).map((s) => (
               <li
                 key={s.index}
                 className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-white/80 px-3 py-2 text-sm ring-1 ring-black/[0.04]"
@@ -218,26 +281,34 @@ export default function FleetExcursionReportPanel({
                 <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-slate-900 text-[11px] font-bold text-white">
                   {s.index}
                 </span>
-                <span className="font-semibold text-slate-800">
-                  {new Date(s.startedAt).toLocaleTimeString('el-GR', {
-                    hour: '2-digit',
-                    minute: '2-digit',
-                  })}
-                  {' – '}
-                  {new Date(s.endedAt).toLocaleTimeString('el-GR', {
-                    hour: '2-digit',
-                    minute: '2-digit',
-                  })}
-                </span>
-                <span className="text-slate-500">{formatDurationMin(s.dwellMin)}</span>
+                <div className="min-w-0 flex-1">
+                  <p className="font-semibold text-slate-800">
+                    {new Date(s.startedAt).toLocaleTimeString('el-GR', {
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    })}
+                    {' – '}
+                    {new Date(s.endedAt).toLocaleTimeString('el-GR', {
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    })}
+                    <span className="ml-2 font-normal text-slate-500">
+                      {formatDurationMin(s.dwellMin)}
+                    </span>
+                  </p>
+                  <p className="truncate text-xs text-slate-600">
+                    {s.placeLabel || s.placeName || 'Εντοπισμός μέρους…'}
+                    {s.placeDetail ? ` · ${s.placeDetail}` : ''}
+                  </p>
+                </div>
                 <span className="ml-auto font-mono text-[11px] text-slate-400">
                   {s.lat.toFixed(4)}, {s.lng.toFixed(4)}
                 </span>
               </li>
             ))}
-            {report.stops.length > 8 ? (
+            {stops.length > 8 ? (
               <li className="px-1 text-xs text-slate-500">
-                +{report.stops.length - 8} ακόμη στην εκτύπωση
+                +{stops.length - 8} ακόμη στην εκτύπωση
               </li>
             ) : null}
           </ul>

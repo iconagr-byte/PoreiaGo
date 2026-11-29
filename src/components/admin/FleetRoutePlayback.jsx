@@ -35,6 +35,11 @@ import { useFleetTelemetryEgress } from '../../context/FleetTelemetryContext.jsx
 import { LEAFLET_BASEMAP } from '../../lib/maps/appleMapTheme.js';
 import { fetchFleetDrivers, fetchFleetVehicles } from '../../services/platformApi.js';
 import {
+  fetchAdminSiteAppearance,
+  resolveSiteAssetUrl,
+} from '../../services/siteAppearanceApi.js';
+import { resolveOfficeBrand } from '../../lib/branding/officeBrand.js';
+import {
   ActiveFleetPanel,
   RouteAnalyticsCharts,
 } from './FleetRoutePlaybackExtras.jsx';
@@ -356,6 +361,7 @@ export default function FleetRoutePlayback() {
   const [catalogDrivers, setCatalogDrivers] = useState([]);
   const [catalogVehicles, setCatalogVehicles] = useState([]);
   const [catalogLoading, setCatalogLoading] = useState(true);
+  const [officeBrand, setOfficeBrand] = useState({ name: '', logoUrl: '' });
   const scrubbing = useRef(false);
 
   const allPoints = route?.points || [];
@@ -404,6 +410,23 @@ export default function FleetRoutePlayback() {
       .finally(() => {
         if (!cancelled) setCatalogLoading(false);
       });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchAdminSiteAppearance()
+      .then((appearance) => {
+        if (cancelled) return;
+        const brand = resolveOfficeBrand(appearance || {});
+        setOfficeBrand({
+          name: brand.displayName || brand.name || '',
+          logoUrl: resolveSiteAssetUrl(brand.logoUrl || ''),
+        });
+      })
+      .catch(() => {});
     return () => {
       cancelled = true;
     };
@@ -832,11 +855,12 @@ export default function FleetRoutePlayback() {
     }
   };
 
-  const handleDriverReport = () => {
+  const handleDriverReport = async () => {
     if (!points.length) {
       setError('Φόρτωσε πρώτα διαδρομή για έκθεση οδηγού');
       return;
     }
+    setExporting('report');
     try {
       const report = buildExcursionReport(points, {
         plate: vehicleCode || '',
@@ -851,9 +875,10 @@ export default function FleetRoutePlayback() {
         sessionLabel: activeSession
           ? `Διαδρομή ${activeSession.index}`
           : 'Όλη η διαδρομή',
-        officeName: 'PoreiaGo',
+        officeName: officeBrand.name || '',
+        officeLogoUrl: officeBrand.logoUrl || '',
       });
-      const result = exportExcursionReportHtml(report, { autoPrint: true });
+      const result = await exportExcursionReportHtml(report, { autoPrint: true });
       if (result?.mode === 'download') {
         setError(
           'Η έκθεση κατέβηκε ως HTML (μπλοκαρίστηκε το popup). Άνοιξέ την και επίλεξε Εκτύπωση / Save as PDF.',
@@ -863,6 +888,8 @@ export default function FleetRoutePlayback() {
       }
     } catch (err) {
       setError(err.message || 'Αποτυχία έκθεσης');
+    } finally {
+      setExporting('');
     }
   };
 
@@ -1277,13 +1304,15 @@ export default function FleetRoutePlayback() {
               </button>
               <button
                 type="button"
-                disabled={!points.length}
+                disabled={!points.length || !!exporting}
                 onClick={handleDriverReport}
                 className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-2xl bg-[#0040df] text-white text-sm font-bold shadow-sm disabled:opacity-60 hover:bg-[#0036bf]"
                 title="Έκθεση διαδρομής για τον οδηγό (εκτύπωση / PDF)"
               >
-                <span className="material-symbols-outlined text-[18px]">description</span>
-                Έκθεση οδηγού
+                <span className="material-symbols-outlined text-[18px]">
+                  {exporting === 'report' ? 'progress_activity' : 'description'}
+                </span>
+                {exporting === 'report' ? 'Μέρη στάσεων…' : 'Έκθεση οδηγού'}
               </button>
               <label className="text-sm flex items-center gap-2 ml-auto">
                 <span className="text-slate-500 font-semibold">Ταχύτητα</span>
@@ -1362,6 +1391,8 @@ export default function FleetRoutePlayback() {
               sessionLabel={
                 activeSession ? `Διαδρομή ${activeSession.index}` : 'Όλη η διαδρομή'
               }
+              officeName={officeBrand.name || ''}
+              officeLogoUrl={officeBrand.logoUrl || ''}
               onError={(msg) => setError(msg)}
             />
 

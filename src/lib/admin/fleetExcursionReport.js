@@ -3,6 +3,8 @@
  * Built from route history points (Teltonika / driver app) for the office.
  */
 
+import { reverseGeocodePlace } from '../maps/reverseGeocodeRoad.js';
+
 const EARTH_RADIUS_M = 6_371_000;
 const STOP_SPEED_KMH = 3;
 const MIN_STOP_DWELL_MS = 90_000;
@@ -190,6 +192,55 @@ export function detectGpsStops(
   }));
 }
 
+function stopMapsUrl(lat, lng) {
+  const la = Number(lat);
+  const ln = Number(lng);
+  if (!Number.isFinite(la) || !Number.isFinite(ln)) return null;
+  return `https://www.openstreetmap.org/?mlat=${la.toFixed(5)}&mlon=${ln.toFixed(5)}#map=17/${la.toFixed(5)}/${ln.toFixed(5)}`;
+}
+
+function formatStopAltitude(altitudeM) {
+  if (!Number.isFinite(altitudeM)) return null;
+  // Many devices report 0 when altitude is missing — don't show fake sea level.
+  if (Math.abs(altitudeM) < 0.5) return null;
+  return `${Math.round(altitudeM)} m`;
+}
+
+/**
+ * Attach Nominatim place names to GPS stops (parking / village / road).
+ * Sequential + short pause to respect public Nominatim usage.
+ */
+export async function enrichExcursionStops(stops = [], { signal } = {}) {
+  const list = Array.isArray(stops) ? stops : [];
+  if (!list.length) return [];
+  const out = [];
+  for (let i = 0; i < list.length; i += 1) {
+    if (signal?.aborted) break;
+    const stop = list[i];
+    let place = null;
+    try {
+      place = await reverseGeocodePlace(stop.lat, stop.lng, { signal });
+    } catch {
+      place = null;
+    }
+    out.push({
+      ...stop,
+      placeName: place?.placeName || null,
+      placeDetail: place?.placeDetail || null,
+      placeLabel: place?.label || place?.placeName || null,
+      road: place?.road || null,
+      locality: place?.locality || null,
+      mapsUrl: stopMapsUrl(stop.lat, stop.lng),
+    });
+    if (i < list.length - 1) {
+      await new Promise((resolve) => {
+        setTimeout(resolve, 350);
+      });
+    }
+  }
+  return out;
+}
+
 export function summarizeAltitude(points = []) {
   const alts = (Array.isArray(points) ? points : [])
     .map((p) => Number(p.altitude_m))
@@ -213,10 +264,14 @@ export function summarizeAltitude(points = []) {
     if (d > 0.5) gain += d;
     else if (d < -0.5) loss += -d;
   }
+  const minM = Math.min(...alts);
+  const maxM = Math.max(...alts);
+  // Devices often stamp altitude=0 when missing — treat flat-zero as unavailable.
+  const available = !(Math.abs(minM) < 0.5 && Math.abs(maxM) < 0.5);
   return {
-    available: true,
-    minM: Math.min(...alts),
-    maxM: Math.max(...alts),
+    available,
+    minM,
+    maxM,
     startM: alts[0],
     endM: alts[alts.length - 1],
     gainM: gain,
@@ -304,7 +359,8 @@ export function buildExcursionReport(points = [], meta = {}) {
       driverName: meta.driverName || '',
       tripId: meta.tripId || null,
       tripTitle: meta.tripTitle || '',
-      officeName: meta.officeName || 'PoreiaGo',
+      officeName: meta.officeName || '',
+      officeLogoUrl: meta.officeLogoUrl || '',
       dateLabel: meta.dateLabel || formatDate(first?.recorded_at),
       sessionLabel: meta.sessionLabel || 'Όλη η διαδρομή',
     },
@@ -654,6 +710,170 @@ function triggerHtmlDownload(href, fileName) {
 /**
  * Build the printable HTML document (no side effects) — useful for tests / download.
  */
+
+function clampPct(n) {
+  if (!Number.isFinite(n)) return 0;
+  return Math.max(0, Math.min(100, n));
+}
+
+function sourceChipLabel(src) {
+  const s = String(src || '').toLowerCase();
+  if (s.includes('teltonika')) return 'Teltonika';
+  if (s.includes('live_trail_snapshot')) return 'Ιστορικό trail';
+  if (s.includes('live_trail')) return 'Live trail';
+  if (s.includes('buffer') || s.includes('app')) return 'App οδηγού';
+  return String(src || 'GPS');
+}
+
+/** Visual insight hooks under the charts — motion mix, overspeed, stops, sources. */
+function metaInsightHtml(report) {
+  const alt = report.altitude || {};
+  const moving = Number(report.movingMin) || 0;
+  const stopped = Number(report.stoppedMin) || 0;
+  const tracked = moving + stopped;
+  const movePct = tracked > 0 ? clampPct((100 * moving) / tracked) : 0;
+  const stopPct = tracked > 0 ? clampPct(100 - movePct) : 0;
+  const overPct = clampPct(Number(report.overspeedPct) || 0);
+  const altOk =
+    Boolean(alt.available) &&
+    (Math.abs(Number(alt.maxM) || 0) > 0.5 || Math.abs(Number(alt.minM) || 0) > 0.5);
+  const sources = (report.sources || []).map(sourceChipLabel);
+  const uniqSources = [...new Set(sources)];
+  const longest = formatDurationMin(report.longestStopMin);
+  const stopCount = Number(report.stopCount) || 0;
+  const topStop = (report.stops || []).slice().sort((a, b) => (b.dwellMin || 0) - (a.dwellMin || 0))[0];
+  const stopPlace = topStop?.placeLabel || topStop?.placeName || null;
+
+  const sourceChips = uniqSources.length
+    ? uniqSources.map((s) => `<span class="src-chip">${escapeHtml(s)}</span>`).join('')
+    : '<span class="src-chip src-chip--muted">Άγνωστη</span>';
+
+  const satLine = Number.isFinite(report.avgSatellites)
+    ? `<span class="hook-note">~${Math.round(report.avgSatellites)} δορυφόροι</span>`
+    : '';
+
+  const coords = Number.isFinite(report.startLat)
+    ? `${report.startLat.toFixed(4)}, ${report.startLng.toFixed(4)} → ${report.endLat.toFixed(4)}, ${report.endLng.toFixed(4)}`
+    : '—';
+
+  return `<section class="hooks">
+    <article class="hook hook--motion">
+      <div class="hook-head">
+        <p class="hook-kicker">Μείγμα διαδρομής</p>
+        <p class="hook-title">Κίνηση vs στάθμευση</p>
+      </div>
+      <div class="split-bar" role="img" aria-label="Κίνηση ${movePct}% · Στάση ${stopPct}%">
+        <div class="split-bar__move" style="width:${movePct}%"></div>
+        <div class="split-bar__stop" style="width:${stopPct}%"></div>
+      </div>
+      <div class="hook-pair">
+        <div>
+          <span class="dot dot--move"></span>
+          <strong>${escapeHtml(formatDurationMin(moving))}</strong>
+          <em>κίνηση</em>
+        </div>
+        <div>
+          <span class="dot dot--stop"></span>
+          <strong>${escapeHtml(formatDurationMin(stopped))}</strong>
+          <em>στάθμευση</em>
+        </div>
+      </div>
+    </article>
+
+    <article class="hook hook--speed">
+      <div class="hook-head">
+        <p class="hook-kicker">Ταχύτητα</p>
+        <p class="hook-title">≥ ${report.overspeedThresholdKmh} km/h</p>
+      </div>
+      <div class="gauge">
+        <div class="gauge-track">
+          <div class="gauge-fill" style="width:${overPct}%"></div>
+        </div>
+        <p class="gauge-value">${overPct.toFixed(1)}<small>%</small></p>
+      </div>
+      <p class="hook-note">Μερίδιο χρόνου πάνω από όριο αναφοράς</p>
+    </article>
+
+    <article class="hook hook--stops">
+      <div class="hook-head">
+        <p class="hook-kicker">Στάσεις GPS</p>
+        <p class="hook-title">${stopCount} στάσ${stopCount === 1 ? 'η' : 'εις'}</p>
+      </div>
+      <p class="hook-metric">${escapeHtml(longest)} <span>μεγαλύτερη</span></p>
+      ${
+        stopPlace
+          ? `<p class="hook-place"><span class="pin"></span>${escapeHtml(stopPlace)}</p>`
+          : stopCount
+            ? '<p class="hook-note">Μέρη στάθμευσης στον πίνακα κάτω</p>'
+            : '<p class="hook-note">Χωρίς παρατεταμένη στάση</p>'
+      }
+    </article>
+
+    <article class="hook hook--alt">
+      <div class="hook-head">
+        <p class="hook-kicker">Υψόμετρο</p>
+        <p class="hook-title">${altOk ? 'Προφίλ διαδρομής' : 'Χωρίς δεδομένα'}</p>
+      </div>
+      ${
+        altOk
+          ? `<div class="alt-row">
+        <div><em>min</em><strong>${Math.round(alt.minM)} m</strong></div>
+        <div><em>max</em><strong>${Math.round(alt.maxM)} m</strong></div>
+        <div><em>↑</em><strong>+${Math.round(alt.gainM)} m</strong></div>
+        <div><em>↓</em><strong>−${Math.round(alt.lossM)} m</strong></div>
+      </div>`
+          : `<div class="alt-empty">
+        <div class="alt-empty-line"></div>
+        <p class="hook-note">Το GPS δεν έστειλε υψόμετρο σε αυτή τη διαδρομή</p>
+      </div>`
+      }
+    </article>
+
+    <article class="hook hook--signal">
+      <div class="hook-head">
+        <p class="hook-kicker">Πηγή &amp; σήμα</p>
+        <p class="hook-title">${report.pointCount.toLocaleString('el-GR')} σημεία</p>
+      </div>
+      <div class="src-row">${sourceChips}${satLine}</div>
+    </article>
+
+    <article class="hook hook--journey">
+      <div class="hook-head">
+        <p class="hook-kicker">Πορεία</p>
+        <p class="hook-title">Αφετηρία → τέλος</p>
+      </div>
+      <p class="journey-coords mono">${escapeHtml(coords)}</p>
+      <div class="journey-line" aria-hidden="true">
+        <span class="journey-dot journey-dot--start"></span>
+        <span class="journey-path"></span>
+        <span class="journey-dot journey-dot--end"></span>
+      </div>
+    </article>
+  </section>`;
+}
+
+
+
+async function resolveLogoDataUrl(url) {
+  const src = String(url || '').trim();
+  if (!src) return '';
+  if (src.startsWith('data:image/')) return src;
+  try {
+    const res = await fetch(src, { credentials: 'include' });
+    if (!res.ok) return src;
+    const blob = await res.blob();
+    if (!blob || !String(blob.type || '').startsWith('image/')) return src;
+    return await new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || src));
+      reader.onerror = () => resolve(src);
+      reader.readAsDataURL(blob);
+    });
+  } catch {
+    return src;
+  }
+}
+
 export function buildExcursionReportHtml(report, { autoPrint = false } = {}) {
   if (!report || !report.pointCount) {
     throw new Error('Δεν υπάρχουν δεδομένα GPS για έκθεση.');
@@ -666,15 +886,30 @@ export function buildExcursionReportHtml(report, { autoPrint = false } = {}) {
     .filter((n) => n != null && Number.isFinite(n));
 
   const stopRows = (report.stops || [])
-    .map(
-      (s) => `<tr>
+    .map((s) => {
+      const placeTitle = s.placeLabel || s.placeName || 'Άγνωστο μέρος';
+      const placeSub = [s.placeDetail, formatStopAltitude(s.altitudeM)]
+        .filter(Boolean)
+        .join(' · ');
+      const maps = s.mapsUrl
+        ? `<a class="maps-link" href="${escapeHtml(s.mapsUrl)}" target="_blank" rel="noopener">Χάρτης</a>`
+        : '';
+      return `<tr>
         <td><span class="stop-badge">${s.index}</span></td>
-        <td>${escapeHtml(formatClock(s.startedAt))} – ${escapeHtml(formatClock(s.endedAt))}</td>
-        <td>${escapeHtml(formatDurationMin(s.dwellMin))}</td>
-        <td class="mono">${Number(s.lat).toFixed(5)}, ${Number(s.lng).toFixed(5)}</td>
-        <td>${Number.isFinite(s.altitudeM) ? `${Math.round(s.altitudeM)} m` : '—'}</td>
-      </tr>`,
-    )
+        <td>
+          <strong>${escapeHtml(formatClock(s.startedAt))} – ${escapeHtml(formatClock(s.endedAt))}</strong>
+          <div class="stop-sub">${escapeHtml(formatDurationMin(s.dwellMin))} παραμονή</div>
+        </td>
+        <td>
+          <strong>${escapeHtml(placeTitle)}</strong>
+          ${placeSub ? `<div class="stop-sub">${escapeHtml(placeSub)}</div>` : ''}
+        </td>
+        <td class="mono">
+          ${Number(s.lat).toFixed(5)}, ${Number(s.lng).toFixed(5)}
+          ${maps ? `<div class="stop-sub">${maps}</div>` : ''}
+        </td>
+      </tr>`;
+    })
     .join('');
 
   const printBoot = autoPrint
@@ -715,6 +950,45 @@ export function buildExcursionReportHtml(report, { autoPrint = false } = {}) {
       max-width: 880px;
       margin: 0 auto;
       padding: 30px 30px 44px;
+    }
+    .brand-bar {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 14px;
+      padding: 12px 14px;
+      border-radius: 20px;
+      background: linear-gradient(135deg, #ffffff, #f3f7ff);
+      border: 1px solid var(--line);
+      box-shadow: 0 10px 28px rgba(15, 23, 42, 0.05);
+    }
+    .brand-logo {
+      display: block;
+      height: 52px;
+      width: auto;
+      max-width: 180px;
+      object-fit: contain;
+      border-radius: 12px;
+      background: #fff;
+      padding: 4px 6px;
+      border: 1px solid rgba(15,23,42,0.06);
+    }
+    .brand-copy { min-width: 0; }
+    .brand-name {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      color: var(--ink);
+      line-height: 1.15;
+    }
+    .brand-tag {
+      margin: 3px 0 0;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--blue);
     }
     .hero {
       display: flex;
@@ -870,21 +1144,184 @@ export function buildExcursionReportHtml(report, { autoPrint = false } = {}) {
       font-size: 16px;
       letter-spacing: -0.02em;
     }
-    .meta-grid {
+    .hooks {
       display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 10px 16px;
-      font-size: 13px;
-      margin-bottom: 20px;
+      grid-template-columns: 1.2fr 1fr;
+      gap: 12px;
+      margin: 4px 0 22px;
     }
-    .meta-grid > div {
-      padding: 12px 14px;
-      border-radius: 16px;
-      background: rgba(255,255,255,0.78);
+    .hook {
+      position: relative;
+      overflow: hidden;
+      border-radius: 20px;
       border: 1px solid var(--line);
+      background: linear-gradient(160deg, rgba(255,255,255,0.96), rgba(245,248,255,0.9));
+      box-shadow: 0 12px 28px rgba(15, 23, 42, 0.05);
+      padding: 14px 16px 14px;
+      min-height: 118px;
     }
-    .meta-grid dt { color: var(--muted); font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; }
-    .meta-grid dd { margin: 4px 0 0; font-weight: 700; }
+    .hook--motion { grid-column: 1 / -1; }
+    .hook-kicker {
+      margin: 0;
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .hook-title {
+      margin: 4px 0 0;
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+    }
+    .hook-head { margin-bottom: 10px; }
+    .hook-note { margin: 8px 0 0; font-size: 12px; color: var(--muted); }
+    .hook-metric {
+      margin: 0;
+      font-size: 28px;
+      font-weight: 800;
+      letter-spacing: -0.04em;
+      font-variant-numeric: tabular-nums;
+    }
+    .hook-metric span {
+      display: inline-block;
+      margin-left: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--muted);
+      letter-spacing: 0;
+      vertical-align: middle;
+    }
+    .hook-place {
+      margin: 8px 0 0;
+      font-size: 13px;
+      font-weight: 700;
+      color: #0f172a;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .pin {
+      width: 8px; height: 8px;
+      border-radius: 999px;
+      background: #dc2626;
+      box-shadow: 0 0 0 3px rgba(220,38,38,0.18);
+      flex-shrink: 0;
+    }
+    .split-bar {
+      display: flex;
+      height: 14px;
+      border-radius: 999px;
+      overflow: hidden;
+      background: #e2e8f0;
+      box-shadow: inset 0 1px 2px rgba(15,23,42,0.08);
+    }
+    .split-bar__move { background: linear-gradient(90deg, #0ea5e9, #0040df); min-width: 0; }
+    .split-bar__stop { background: linear-gradient(90deg, #f59e0b, #ea580c); min-width: 0; }
+    .hook-pair {
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+      margin-top: 12px;
+    }
+    .hook-pair strong { display: block; font-size: 18px; letter-spacing: -0.03em; }
+    .hook-pair em { font-style: normal; font-size: 11px; color: var(--muted); font-weight: 700; }
+    .dot {
+      display: inline-block;
+      width: 8px; height: 8px;
+      border-radius: 999px;
+      margin-right: 6px;
+      vertical-align: middle;
+    }
+    .dot--move { background: #0040df; }
+    .dot--stop { background: #ea580c; }
+    .gauge { display: flex; align-items: center; gap: 12px; }
+    .gauge-track {
+      flex: 1;
+      height: 12px;
+      border-radius: 999px;
+      background: #eef2ff;
+      overflow: hidden;
+    }
+    .gauge-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #22c55e, #eab308, #ef4444);
+    }
+    .gauge-value {
+      margin: 0;
+      font-size: 26px;
+      font-weight: 800;
+      letter-spacing: -0.04em;
+      font-variant-numeric: tabular-nums;
+      min-width: 4.2rem;
+      text-align: right;
+    }
+    .gauge-value small { font-size: 14px; color: var(--muted); margin-left: 1px; }
+    .alt-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+    }
+    .alt-row em { display: block; font-style: normal; font-size: 10px; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; }
+    .alt-row strong { font-size: 15px; letter-spacing: -0.02em; }
+    .alt-empty { padding-top: 4px; }
+    .alt-empty-line {
+      height: 10px;
+      border-radius: 999px;
+      background: repeating-linear-gradient(90deg, #e2e8f0 0 10px, transparent 10px 18px);
+      margin-bottom: 8px;
+    }
+    .src-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .src-chip {
+      display: inline-flex;
+      align-items: center;
+      border-radius: 999px;
+      padding: 5px 10px;
+      font-size: 11px;
+      font-weight: 800;
+      background: #eff6ff;
+      color: #1d4ed8;
+      border: 1px solid #dbeafe;
+    }
+    .src-chip--muted { background: #f8fafc; color: #64748b; border-color: #e2e8f0; }
+    .journey-coords { margin: 0 0 10px; font-size: 12px; color: #334155; word-break: break-all; }
+    .journey-line {
+      display: flex;
+      align-items: center;
+      gap: 0;
+      margin-top: 4px;
+    }
+    .journey-dot {
+      width: 12px; height: 12px;
+      border-radius: 999px;
+      border: 2px solid #fff;
+      box-shadow: 0 0 0 1px rgba(15,23,42,0.12);
+      flex-shrink: 0;
+    }
+    .journey-dot--start { background: #16a34a; }
+    .journey-dot--end { background: #dc2626; }
+    .journey-path {
+      flex: 1;
+      height: 3px;
+      margin: 0 2px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #16a34a, #0040df, #dc2626);
+      opacity: 0.85;
+    }
+    .extra {
+      position: relative;
+      overflow: hidden;
+    }
+    .extra::before {
+      content: "";
+      position: absolute;
+      inset: auto -30% -50% auto;
+      width: 110px; height: 110px;
+      border-radius: 999px;
+      background: radial-gradient(circle, rgba(0,64,223,0.12), transparent 70%);
+    }
     table {
       width: 100%;
       border-collapse: separate;
@@ -947,6 +1384,13 @@ export function buildExcursionReportHtml(report, { autoPrint = false } = {}) {
       gap: 12px;
     }
     .empty-stops { color: var(--muted); font-size: 13px; padding: 8px 0 16px; }
+    .stop-intro { margin: -4px 0 12px; font-size: 12px; color: var(--muted); }
+    .stop-sub { margin-top: 3px; font-size: 11px; color: var(--muted); font-weight: 500; }
+    .maps-link {
+      color: var(--blue); font-weight: 700; text-decoration: none;
+      border-bottom: 1px solid rgba(0,64,223,0.25);
+    }
+    table td strong { font-weight: 700; }
     @media print {
       body { background: #fff; }
       .sheet { padding: 0; max-width: none; }
@@ -954,7 +1398,8 @@ export function buildExcursionReportHtml(report, { autoPrint = false } = {}) {
       .map-tile { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     }
     @media (max-width: 720px) {
-      .kpis, .charts, .extras, .meta-grid { grid-template-columns: 1fr 1fr; }
+      .kpis, .charts, .extras, .hooks { grid-template-columns: 1fr 1fr; }
+      .hook--motion { grid-column: auto; }
       .hero { flex-direction: column; align-items: flex-start; }
       .stamp { text-align: left; }
     }
@@ -962,9 +1407,24 @@ export function buildExcursionReportHtml(report, { autoPrint = false } = {}) {
 </head>
 <body>
   <div class="sheet">
+    ${
+      m.officeLogoUrl || m.officeName
+        ? `<div class="brand-bar">
+      ${
+        m.officeLogoUrl
+          ? `<img class="brand-logo" src="${escapeHtml(m.officeLogoUrl)}" alt="${escapeHtml(m.officeName || 'Λογότυπο γραφείου')}" />`
+          : ''
+      }
+      <div class="brand-copy">
+        <p class="brand-name">${escapeHtml(m.officeName || 'Γραφείο')}</p>
+        <p class="brand-tag">Έκθεση οδηγού · GPS εκδρομής</p>
+      </div>
+    </div>`
+        : ''
+    }
     <header class="hero">
       <div>
-        <p class="eyebrow">${escapeHtml(m.officeName || 'PoreiaGo')} · Έκθεση οδηγού</p>
+        <p class="eyebrow">${escapeHtml(m.officeName || 'Γραφείο')} · Έκθεση οδηγού</p>
         <h1>${escapeHtml(m.tripTitle || m.sessionLabel || 'Διαδρομή εκδρομής')}</h1>
         <p class="sub">
           ${escapeHtml(m.dateLabel || '')}
@@ -1009,48 +1469,19 @@ export function buildExcursionReportHtml(report, { autoPrint = false } = {}) {
       })}
     </div>
 
-    <dl class="meta-grid">
-      <div><dt>Κίνηση</dt><dd>${escapeHtml(formatDurationMin(report.movingMin))}</dd></div>
-      <div><dt>Στάθμευση / στάσεις</dt><dd>${escapeHtml(formatDurationMin(report.stoppedMin))}</dd></div>
-      <div><dt>Στάσεις GPS</dt><dd>${report.stopCount}</dd></div>
-      <div><dt>Μεγαλύτερη στάση</dt><dd>${escapeHtml(formatDurationMin(report.longestStopMin))}</dd></div>
-      <div><dt>Υψόμετρο min / max</dt><dd>${
-        alt.available
-          ? `${Math.round(alt.minM)} m · ${Math.round(alt.maxM)} m`
-          : '— (χωρίς δεδομένα)'
-      }</dd></div>
-      <div><dt>Ανάβαση / κατάβαση</dt><dd>${
-        alt.available
-          ? `+${Math.round(alt.gainM)} m / −${Math.round(alt.lossM)} m`
-          : '—'
-      }</dd></div>
-      <div><dt>Χρόνος ≥ ${report.overspeedThresholdKmh} km/h</dt><dd>${report.overspeedPct.toFixed(1)}%</dd></div>
-      <div><dt>Πηγή GPS</dt><dd>${
-        report.sources.length ? escapeHtml(report.sources.join(', ')) : '—'
-      }${
-        Number.isFinite(report.avgSatellites)
-          ? ` · ~${Math.round(report.avgSatellites)} δορυφόροι`
-          : ''
-      }</dd></div>
-      <div><dt>Σημεία GPS</dt><dd>${report.pointCount}</dd></div>
-      <div><dt>Συντεταγμένες</dt><dd class="mono">${
-        Number.isFinite(report.startLat)
-          ? `${report.startLat.toFixed(4)}, ${report.startLng.toFixed(4)} → ${report.endLat.toFixed(4)}, ${report.endLng.toFixed(4)}`
-          : '—'
-      }</dd></div>
-    </dl>
+    ${metaInsightHtml(report)}
 
     <h2>Στάσεις που έκανε το λεωφορείο</h2>
+    <p class="stop-intro">Μέρη στάθμευσης από GPS (όνομα δρόμου / χωριού μέσω OpenStreetMap).</p>
     ${
       stopRows
         ? `<table>
       <thead>
         <tr>
           <th>#</th>
-          <th>Ώρα</th>
-          <th>Παραμονή</th>
-          <th>Θέση</th>
-          <th>Υψόμετρο</th>
+          <th>Ώρα &amp; παραμονή</th>
+          <th>Μέρος στάθμευσης</th>
+          <th>Συντεταγμένες</th>
         </tr>
       </thead>
       <tbody>${stopRows}</tbody>
@@ -1089,7 +1520,7 @@ export function buildExcursionReportHtml(report, { autoPrint = false } = {}) {
 
     <footer class="foot">
       <span>Εμπιστευτικό — εσωτερική χρήση γραφείου / οδηγών. Τα δεδομένα προέρχονται από GPS στόλου.</span>
-      <span>${escapeHtml(m.officeName || 'PoreiaGo')}</span>
+      <span>${escapeHtml(m.officeName || 'Γραφείο')}</span>
     </footer>
   </div>
   ${printBoot}
@@ -1101,13 +1532,39 @@ export function buildExcursionReportHtml(report, { autoPrint = false } = {}) {
  * Open a branded printable HTML report for the office → driver handoff.
  * Uses a Blob URL (not document.write + noopener — that returns null in Chrome).
  * Falls back to downloading the HTML if the popup is blocked.
+ * Enriches GPS stops with place names (Nominatim) before opening.
  */
-export function exportExcursionReportHtml(
+export async function exportExcursionReportHtml(
   report,
-  { autoPrint = true, downloadOnly = false } = {},
+  { autoPrint = true, downloadOnly = false, signal } = {},
 ) {
-  const html = buildExcursionReportHtml(report, { autoPrint });
-  const m = report.meta || {};
+  let enriched = report;
+  try {
+    if (report?.stops?.length) {
+      const stops = await enrichExcursionStops(report.stops, { signal });
+      enriched = { ...report, stops };
+    }
+  } catch {
+    enriched = report;
+  }
+
+  try {
+    const logoSrc = enriched?.meta?.officeLogoUrl;
+    if (logoSrc) {
+      const embedded = await resolveLogoDataUrl(logoSrc);
+      if (embedded) {
+        enriched = {
+          ...enriched,
+          meta: { ...(enriched.meta || {}), officeLogoUrl: embedded },
+        };
+      }
+    }
+  } catch {
+    /* keep remote logo URL */
+  }
+
+  const html = buildExcursionReportHtml(enriched, { autoPrint });
+  const m = enriched.meta || {};
   const fileName = `ekthesi-odigou-${safeFilePart(m.plate || m.tripTitle)}-${safeFilePart(
     m.dateLabel || 'mera',
     'mera',
@@ -1129,7 +1586,7 @@ export function exportExcursionReportHtml(
   if (downloadOnly) {
     triggerHtmlDownload(href, fileName);
     revokeLater();
-    return { mode: 'download', href, fileName };
+    return { mode: 'download', href, fileName, report: enriched };
   }
 
   // Do NOT pass noopener in the features string — Chrome then returns null
@@ -1144,7 +1601,7 @@ export function exportExcursionReportHtml(
   if (!win) {
     triggerHtmlDownload(href, fileName);
     revokeLater();
-    return { mode: 'download', href, fileName };
+    return { mode: 'download', href, fileName, report: enriched };
   }
 
   try {
@@ -1158,5 +1615,5 @@ export function exportExcursionReportHtml(
     /* ignore */
   }
   revokeLater();
-  return { mode: 'window', href, fileName, win };
+  return { mode: 'window', href, fileName, win, report: enriched };
 }
