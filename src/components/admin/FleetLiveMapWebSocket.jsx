@@ -9,8 +9,6 @@ import {
 import {
   fleetTelemetryIndicators,
   formatBoardingLabel,
-  formatHeadingLabel,
-  formatSpeedKmh,
   formatUpdatedAgo,
   resolveFleetMarkerImage,
 } from '../../lib/admin/fleetVehicleDetails.js';
@@ -33,7 +31,7 @@ import FleetVehicleHistoryModal from './FleetVehicleHistoryModal.jsx';
 import DriverOfficeChatPanel from './DriverOfficeChatPanel.jsx';
 import '../../styles/fleet-live-map.css';
 
-/** Ζωντανός χάρτης στόλου — high-tech dark basemap + ops HUD. */
+/** Ζωντανός χάρτης στόλου — Apple light chrome + OSM/Mapbox light tiles. */
 export default function FleetLiveMapWebSocket() {
   const { connected, vehicles, tenantId, transport, pollError, lastPollAt, pollIntervalMs } =
     useFleetTelemetryEgress();
@@ -126,7 +124,7 @@ export default function FleetLiveMapWebSocket() {
   const pollSec = Math.max(1, Math.round((pollIntervalMs || 1000) / 1000));
 
   return (
-    <div className="fleet-apple-shell fleet-apple-shell--tech space-y-4">
+    <div className="fleet-apple-shell space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
           <h2 className="fleet-apple-title">Ζωντανός χάρτης</h2>
@@ -179,64 +177,7 @@ export default function FleetLiveMapWebSocket() {
       {pollError ? <p className="fleet-apple-banner is-error">{pollError}</p> : null}
 
       <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_300px] gap-3">
-        <div className="fleet-apple-map-frame fleet-apple-map-frame--tech">
-          <div className="fleet-map-hud fleet-map-hud--top" aria-hidden>
-            <span className={`fleet-map-hud__chip ${connected ? 'is-live' : ''}`}>
-              <span className="material-symbols-outlined">sensors</span>
-              {connected ? 'LIVE FEED' : 'OFFLINE'}
-            </span>
-            <span className="fleet-map-hud__chip">
-              <span className="material-symbols-outlined">schedule</span>
-              <strong>{clock.toLocaleTimeString('el-GR')}</strong>
-            </span>
-            <span className="fleet-map-hud__chip">
-              <span className="material-symbols-outlined">directions_bus</span>
-              <strong>{mapVehicles.length}</strong> ενεργά
-            </span>
-            <span className="fleet-map-hud__chip">
-              <span className="material-symbols-outlined">speed</span>
-              <strong>{movingCount}</strong> σε κίνηση · μέση {avgSpeed} km/h
-            </span>
-          </div>
-          <div className="fleet-map-hud fleet-map-hud--bottom" aria-hidden>
-            <span className="fleet-map-hud__chip">
-              <span className="material-symbols-outlined">cell_tower</span>
-              {transport === 'poll' ? `POLL ${pollSec}s` : 'WS'}
-              {lastPollAt
-                ? ` · ${lastPollAt.toLocaleTimeString('el-GR', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`
-                : ''}
-            </span>
-            {selected ? (
-              <span className="fleet-map-hud__chip">
-                <span className="material-symbols-outlined">my_location</span>
-                <span className="fleet-map-hud__meta">
-                  {(selected.bus_plate || selected.driver_name || 'Όχημα').toString()} ·{' '}
-                  {formatSpeedKmh(selected)} km/h
-                  {formatHeadingLabel(selected) ? ` · ${formatHeadingLabel(selected)}` : ''} ·{' '}
-                  {Number(selected.lat).toFixed(5)}, {Number(selected.lng).toFixed(5)}
-                </span>
-              </span>
-            ) : (
-              <span className="fleet-map-hud__chip">
-                <span className="material-symbols-outlined">explore</span>
-                <span className="fleet-map-hud__meta">Επίλεξε όχημα για live telemetry</span>
-              </span>
-            )}
-            {dualGpsCount ? (
-              <span className="fleet-map-hud__chip">
-                <span className="material-symbols-outlined">gps_fixed</span>
-                Dual GPS {dualGpsCount}
-              </span>
-            ) : null}
-            {sosAlerts.length ? (
-              <span className="fleet-map-hud__chip">
-                <span className="material-symbols-outlined" style={{ color: '#fb7185' }}>
-                  emergency
-                </span>
-                SOS {sosAlerts.length}
-              </span>
-            ) : null}
-          </div>
+        <div className="fleet-apple-map-frame">
           {mapbox ? (
             <FleetLiveMapMapbox
               vehicles={mapVehicles}
@@ -282,33 +223,33 @@ export default function FleetLiveMapWebSocket() {
         <div className="space-y-3">
           <div className="fleet-apple-side-card">
             <div className="mb-3 flex items-center justify-between gap-2">
-              <h3 className="text-sm font-bold tracking-tight">Ops status</h3>
+              <h3 className="text-sm font-bold tracking-tight">Κατάσταση στόλου</h3>
               <span className="text-[11px] text-[var(--fleet-secondary)] tabular-nums">
                 {clock.toLocaleTimeString('el-GR')}
               </span>
             </div>
-            <div className="fleet-tech-stat-grid">
-              <div className="fleet-tech-stat">
-                <p className="fleet-tech-stat__label">Ενεργά</p>
-                <p className="fleet-tech-stat__value">{mapVehicles.length}</p>
-                <p className="fleet-tech-stat__hint">{movingCount} σε κίνηση</p>
+            <div className="fleet-stat-grid">
+              <div className="fleet-stat">
+                <p className="fleet-stat__label">Ενεργά</p>
+                <p className="fleet-stat__value">{mapVehicles.length}</p>
+                <p className="fleet-stat__hint">{movingCount} σε κίνηση</p>
               </div>
-              <div className="fleet-tech-stat">
-                <p className="fleet-tech-stat__label">Μέση ταχύτητα</p>
-                <p className="fleet-tech-stat__value">{avgSpeed}</p>
-                <p className="fleet-tech-stat__hint">km/h στόλου</p>
+              <div className="fleet-stat">
+                <p className="fleet-stat__label">Μέση ταχύτητα</p>
+                <p className="fleet-stat__value">{avgSpeed}</p>
+                <p className="fleet-stat__hint">km/h στόλου</p>
               </div>
-              <div className="fleet-tech-stat">
-                <p className="fleet-tech-stat__label">Feed</p>
-                <p className="fleet-tech-stat__value">{connected ? 'ON' : '—'}</p>
-                <p className="fleet-tech-stat__hint">
+              <div className="fleet-stat">
+                <p className="fleet-stat__label">Feed</p>
+                <p className="fleet-stat__value">{connected ? 'ON' : '—'}</p>
+                <p className="fleet-stat__hint">
                   {transport === 'poll' ? `poll ${pollSec}s` : 'websocket'}
                 </p>
               </div>
-              <div className="fleet-tech-stat">
-                <p className="fleet-tech-stat__label">Dual GPS</p>
-                <p className="fleet-tech-stat__value">{dualGpsCount}</p>
-                <p className="fleet-tech-stat__hint">
+              <div className="fleet-stat">
+                <p className="fleet-stat__label">Dual GPS</p>
+                <p className="fleet-stat__value">{dualGpsCount}</p>
+                <p className="fleet-stat__hint">
                   {sosAlerts.length ? `SOS ${sosAlerts.length}` : 'χωρίς SOS'}
                 </p>
               </div>
@@ -354,7 +295,7 @@ export default function FleetLiveMapWebSocket() {
                             height={48}
                             decoding="async"
                             loading="lazy"
-                            className="h-12 w-12 rounded-[14px] object-cover ring-2 ring-white/20 shadow bg-slate-800"
+                            className="h-12 w-12 rounded-[14px] object-cover ring-2 ring-black/5 shadow bg-slate-100"
                           />
                           <div className="min-w-0 flex-1">
                             <div className="truncate text-sm font-bold tracking-tight">
@@ -410,7 +351,7 @@ export default function FleetLiveMapWebSocket() {
                 })}
               </ul>
             ) : (
-              <div className="rounded-2xl border border-[var(--fleet-stroke)] bg-black/20 px-3 py-4">
+              <div className="rounded-2xl border border-[var(--fleet-stroke)] bg-white/70 px-3 py-4">
                 <p className="text-xs font-semibold text-[var(--fleet-ink)]">
                   Αναμονή ζωντανού σήματος
                 </p>
