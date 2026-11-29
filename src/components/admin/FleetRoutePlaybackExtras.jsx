@@ -75,8 +75,11 @@ function downsample(points, maxSamples = 96) {
   return out;
 }
 
-/** Rich live fleet cards for Route History. */
-export function ActiveFleetPanel({ vehicles = [], selected, onSelect }) {
+/**
+ * Compact live-fleet strip for Route History.
+ * `overlay` — glass card on the map; `inline` — slim row above filters when no map yet.
+ */
+export function ActiveFleetPanel({ vehicles = [], selected, onSelect, variant = 'inline' }) {
   const summary = useMemo(() => {
     let moving = 0;
     let idle = 0;
@@ -88,50 +91,35 @@ export function ActiveFleetPanel({ vehicles = [], selected, onSelect }) {
     return { total: vehicles.length, moving, idle };
   }, [vehicles]);
 
+  const isOverlay = variant === 'overlay';
+
   if (!vehicles.length) {
+    if (isOverlay) return null;
     return (
-      <div className="rounded-[24px] border border-slate-200/80 bg-gradient-to-br from-slate-50 via-white to-sky-50/40 px-5 py-5">
-        <div className="flex items-start gap-3">
-          <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-white shadow-sm ring-1 ring-black/[0.04]">
-            <span className="material-symbols-outlined text-[22px] text-slate-400">directions_bus</span>
-          </span>
-          <div>
-            <p className="text-sm font-bold text-slate-900">Κανένα ενεργό λεωφορείο τώρα</p>
-            <p className="mt-1 text-sm text-slate-500 leading-snug">
-              Μόλις ανοίξει βάρδια ή σταλεί Teltonika GPS, εμφανίζεται εδώ με ταχύτητα, πηγή και
-              κατάσταση για άμεση φόρτωση ιστορικού.
-            </p>
-          </div>
-        </div>
+      <div className="rounded-2xl border border-slate-200/70 bg-slate-50/80 px-3.5 py-2.5">
+        <p className="text-xs font-semibold text-slate-600">
+          Κανένα ενεργό λεωφορείο · το στίγμα εμφανίζεται εδώ μόλις σταλεί GPS
+        </p>
       </div>
     );
   }
 
+  const shellClass = isOverlay
+    ? 'pointer-events-auto max-w-[min(100%,280px)] rounded-2xl border border-white/50 bg-white/92 p-2 shadow-[0_14px_40px_rgba(15,23,42,0.18)] backdrop-blur-md ring-1 ring-black/[0.04]'
+    : 'rounded-2xl border border-emerald-100/70 bg-gradient-to-br from-emerald-50/80 via-white to-sky-50/40 p-2.5 shadow-sm';
+
   return (
-    <section className="rounded-[24px] border border-emerald-100/80 bg-gradient-to-br from-emerald-50/90 via-white to-sky-50/50 p-4 sm:p-5 shadow-sm overflow-hidden">
-      <div className="flex flex-wrap items-end justify-between gap-3 mb-4">
-        <div>
-          <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-emerald-700/80">
-            Ενεργός στόλος
-          </p>
-          <h3 className="mt-1 text-lg font-bold tracking-tight text-slate-900">
-            Στον live χάρτη τώρα
-          </h3>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <span className="rounded-full bg-white px-3 py-1 text-xs font-bold text-slate-800 ring-1 ring-black/[0.06]">
-            {summary.total} online
-          </span>
-          <span className="rounded-full bg-emerald-600/10 px-3 py-1 text-xs font-bold text-emerald-800">
-            {summary.moving} σε κίνηση
-          </span>
-          <span className="rounded-full bg-slate-900/5 px-3 py-1 text-xs font-bold text-slate-600">
-            {summary.idle} στάση
-          </span>
-        </div>
+    <section className={shellClass} aria-label="Ενεργός στόλος">
+      <div className="mb-1.5 flex items-center justify-between gap-2 px-0.5">
+        <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-emerald-700/75">
+          Live · {summary.total}
+        </p>
+        <p className="text-[10px] font-semibold tabular-nums text-slate-500">
+          {summary.moving} κίνηση · {summary.idle} στάση
+        </p>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
+      <div className={`flex gap-2 ${isOverlay ? 'max-h-[42vh] flex-col overflow-y-auto' : 'flex-row flex-wrap'}`}>
         {vehicles.map((v) => {
           const active =
             selected?.vehicle_id === v.vehicle_id ||
@@ -141,32 +129,36 @@ export function ActiveFleetPanel({ vehicles = [], selected, onSelect }) {
           const chips = sourceChips(v);
           const heading = formatHeading(v.heading);
           const online = trackingAgeLabel(v.tracking_started_at);
-          const idleMin =
-            Number.isFinite(Number(v.idle_seconds)) && Number(v.idle_seconds) >= 60
-              ? Math.round(Number(v.idle_seconds) / 60)
-              : null;
+          const speed = Math.round(Number(v.speed) || 0);
+          const sub =
+            v.title && v.title !== v.plate && v.title !== v.name
+              ? v.title
+              : chips.map((c) => c.label).join(' · ') || 'GPS';
+
           return (
             <button
               key={v.key}
               type="button"
               onClick={() => onSelect?.(v)}
-              className={`group text-left rounded-[22px] border px-4 py-3.5 transition shadow-sm ${
+              title="Φόρτωση ιστορικού διαδρομής"
+              className={`group min-w-0 text-left transition ${
+                isOverlay ? 'w-full' : 'w-[min(100%,240px)]'
+              } rounded-xl border px-2.5 py-2 shadow-sm ${
                 active
-                  ? 'border-emerald-600 bg-emerald-700 text-white shadow-emerald-900/10'
-                  : 'border-black/[0.05] bg-white/90 hover:border-emerald-300 hover:shadow-md'
+                  ? 'border-emerald-700/30 bg-emerald-700 text-white shadow-emerald-900/15'
+                  : 'border-black/[0.05] bg-white/95 hover:border-emerald-300 hover:shadow-md'
               }`}
             >
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <p className={`text-base font-bold tracking-tight truncate ${active ? 'text-white' : 'text-slate-900'}`}>
-                    {v.plate || v.name || 'Όχημα'}
-                  </p>
-                  <p className={`mt-0.5 text-xs truncate ${active ? 'text-white/75' : 'text-slate-500'}`}>
-                    {v.title || v.name || 'Χωρίς ενεργή εκδρομή'}
-                  </p>
-                </div>
+              <div className="flex items-center justify-between gap-2">
+                <p
+                  className={`truncate text-[13px] font-bold tracking-tight ${
+                    active ? 'text-white' : 'text-slate-900'
+                  }`}
+                >
+                  {v.plate || v.name || 'Όχημα'}
+                </p>
                 <span
-                  className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${
+                  className={`shrink-0 rounded-full px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide ${
                     active ? 'bg-white/15 text-white' : tone.bg
                   }`}
                 >
@@ -174,67 +166,39 @@ export function ActiveFleetPanel({ vehicles = [], selected, onSelect }) {
                 </span>
               </div>
 
-              <div className="mt-3 flex items-end justify-between gap-2">
-                <div>
-                  <p className={`text-[10px] font-bold uppercase tracking-wide ${active ? 'text-white/55' : 'text-slate-400'}`}>
-                    Ταχύτητα
-                  </p>
-                  <p className={`text-2xl font-bold tabular-nums leading-none ${active ? 'text-white' : 'text-slate-900'}`}>
-                    {Math.round(Number(v.speed) || 0)}
-                    <span className={`ml-1 text-xs font-semibold ${active ? 'text-white/70' : 'text-slate-400'}`}>
-                      km/h
-                    </span>
-                  </p>
-                </div>
-                <div className="text-right">
-                  <p className={`text-[10px] font-bold uppercase tracking-wide ${active ? 'text-white/55' : 'text-slate-400'}`}>
-                    Κατεύθυνση
-                  </p>
-                  <p className={`text-sm font-bold tabular-nums ${active ? 'text-white' : 'text-slate-800'}`}>
-                    {heading || '—'}
-                  </p>
-                </div>
-              </div>
-
-              <div className="mt-3 flex flex-wrap items-center gap-1.5">
-                {chips.map((chip) => (
+              <div className="mt-1.5 flex items-end justify-between gap-2">
+                <p
+                  className={`text-xl font-bold tabular-nums leading-none ${
+                    active ? 'text-white' : 'text-slate-900'
+                  }`}
+                >
+                  {speed}
                   <span
-                    key={chip.id}
-                    className={`rounded-full px-2 py-0.5 text-[10px] font-bold ring-1 ${
-                      active ? 'bg-white/10 text-white ring-white/15' : chip.tone
+                    className={`ml-0.5 text-[10px] font-semibold ${
+                      active ? 'text-white/65' : 'text-slate-400'
                     }`}
                   >
-                    {chip.label}
+                    km/h
                   </span>
-                ))}
-                {v.trip_id ? (
-                  <span
-                    className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                      active ? 'bg-white/10 text-white' : 'bg-slate-100 text-slate-600'
-                    }`}
-                  >
-                    #{v.trip_id}
-                  </span>
-                ) : null}
-                {idleMin != null && Number(v.speed) < 3 ? (
-                  <span
-                    className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                      active ? 'bg-white/10 text-white' : 'bg-amber-50 text-amber-800'
-                    }`}
-                  >
-                    ρελαντί {idleMin}λ
-                  </span>
-                ) : null}
+                </p>
+                <p
+                  className={`text-xs font-bold tabular-nums ${
+                    active ? 'text-white/85' : 'text-slate-700'
+                  }`}
+                >
+                  {heading || '—'}
+                </p>
               </div>
 
               <div
-                className={`mt-3 flex flex-wrap items-center justify-between gap-2 border-t pt-2 text-[11px] ${
+                className={`mt-1.5 flex items-center justify-between gap-2 border-t pt-1.5 text-[10px] ${
                   active ? 'border-white/15 text-white/70' : 'border-black/[0.05] text-slate-500'
                 }`}
               >
-                <span>{online || 'Ζωντανό σήμα'}</span>
-                <span className="tabular-nums">
-                  {v.timestamp ? `ενημ. ${formatClock(v.timestamp)}` : 'πάτα για ιστορικό'}
+                <span className="truncate">{sub}</span>
+                <span className="shrink-0 tabular-nums">
+                  {online ? `${online} · ` : ''}
+                  {v.timestamp ? formatClock(v.timestamp) : 'πάτα'}
                 </span>
               </div>
             </button>
