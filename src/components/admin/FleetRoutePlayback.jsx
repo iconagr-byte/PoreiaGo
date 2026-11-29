@@ -31,9 +31,11 @@ import {
   exportExcursionReportHtml,
 } from '../../lib/admin/fleetExcursionReport.js';
 import { resolveVehicleTripTitle } from '../../lib/admin/fleetBusPillLabel.js';
+import { mergeRentalOverlays } from '../../lib/admin/mergeRentalOverlays.js';
 import { useFleetTelemetryEgress } from '../../context/FleetTelemetryContext.jsx';
 import { LEAFLET_BASEMAP } from '../../lib/maps/appleMapTheme.js';
 import { fetchFleetDrivers, fetchFleetVehicles } from '../../services/platformApi.js';
+import { fetchRentalLiveOverlays } from '../../services/fleetRentalApi.js';
 import {
   fetchAdminSiteAppearance,
   resolveSiteAssetUrl,
@@ -319,7 +321,8 @@ function formatDuration(min) {
 /** Ιστορικό playback — GPS sessions (είσοδος/έξοδος χάρτη) + αναπαραγωγή. */
 export default function FleetRoutePlayback() {
   const location = useLocation();
-  const { vehicles } = useFleetTelemetryEgress();
+  const { vehicles, tenantId } = useFleetTelemetryEgress();
+  const [rentalOverlays, setRentalOverlays] = useState([]);
   const urlFilters = useMemo(
     () => parsePlaybackFilters(new URLSearchParams(location.search)),
     [location.search],
@@ -432,8 +435,27 @@ export default function FleetRoutePlayback() {
     };
   }, []);
 
+  useEffect(() => {
+    let cancelled = false;
+    const load = async () => {
+      try {
+        const rows = await fetchRentalLiveOverlays();
+        if (!cancelled) setRentalOverlays(Array.isArray(rows) ? rows : []);
+      } catch {
+        if (!cancelled) setRentalOverlays([]);
+      }
+    };
+    load();
+    const timer = setInterval(load, 30_000);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [tenantId]);
+
   const liveVehicles = useMemo(() => {
-    return (vehicles || [])
+    const merged = mergeRentalOverlays(vehicles || [], rentalOverlays);
+    return merged
       .filter((v) => Number.isFinite(Number(v.lat)) && Number.isFinite(Number(v.lng)))
       .map((v) => {
         const trip = resolveVehicleTripTitle(v);
@@ -446,6 +468,7 @@ export default function FleetRoutePlayback() {
           name: v.driver_name || v.bus_plate || v.vehicle_code || 'Όχημα',
           plate: v.bus_plate || v.vehicle_code || '',
           title: trip || '',
+          is_rental: Boolean(v.is_rental),
           tracking_started_at: v.tracking_started_at || null,
           timestamp: v.timestamp || v.updated_at || null,
           speed: Number(v.speed ?? v.speed_kmh) || 0,
@@ -458,7 +481,7 @@ export default function FleetRoutePlayback() {
           live: true,
         };
       });
-  }, [vehicles]);
+  }, [vehicles, rentalOverlays]);
 
   const vehicleByPlate = useMemo(() => {
     const map = new Map();
