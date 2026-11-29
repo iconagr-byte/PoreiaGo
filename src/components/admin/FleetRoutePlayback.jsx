@@ -21,6 +21,10 @@ import { resolveVehicleTripTitle } from '../../lib/admin/fleetBusPillLabel.js';
 import { useFleetTelemetryEgress } from '../../context/FleetTelemetryContext.jsx';
 import { LEAFLET_BASEMAP } from '../../lib/maps/appleMapTheme.js';
 import { fetchFleetDrivers, fetchFleetVehicles } from '../../services/platformApi.js';
+import {
+  ActiveFleetPanel,
+  RouteAnalyticsCharts,
+} from './FleetRoutePlaybackExtras.jsx';
 
 function plateNorm(value) {
   return String(value || '')
@@ -269,6 +273,14 @@ export default function FleetRoutePlayback() {
           plate: v.bus_plate || v.vehicle_code || '',
           title: trip || '',
           tracking_started_at: v.tracking_started_at || null,
+          timestamp: v.timestamp || v.updated_at || null,
+          speed: Number(v.speed ?? v.speed_kmh) || 0,
+          heading: v.heading ?? v.heading_deg ?? null,
+          source: v.source || null,
+          gps_sources: Array.isArray(v.gps_sources) ? v.gps_sources : null,
+          idle_seconds: Number(v.idle_seconds_trip ?? v.idle_seconds) || 0,
+          lat: Number(v.lat),
+          lng: Number(v.lng),
           live: true,
         };
       });
@@ -610,6 +622,22 @@ export default function FleetRoutePlayback() {
             : null;
   const liveBufferCount = points.filter((p) => p.source === 'live_buffer' || p.source === 'live_trail').length;
   const totalKm = activeSession ? activeSession.km : pathLengthKm(allPoints);
+  const routeDurationMin = useMemo(() => {
+    if (activeSession && Number.isFinite(activeSession.durationMin)) return activeSession.durationMin;
+    if (allPoints.length < 2) return null;
+    const t0 = new Date(allPoints[0]?.recorded_at).getTime();
+    const t1 = new Date(allPoints[allPoints.length - 1]?.recorded_at).getTime();
+    if (!Number.isFinite(t0) || !Number.isFinite(t1) || t1 < t0) return null;
+    return (t1 - t0) / 60000;
+  }, [activeSession, allPoints]);
+  const selectedLive = useMemo(
+    () => ({
+      vehicle_id: vehicleId || null,
+      plate: vehicleCode || null,
+      trip_id: tripId || null,
+    }),
+    [vehicleId, vehicleCode, tripId],
+  );
 
   return (
     <div className="space-y-4">
@@ -617,7 +645,7 @@ export default function FleetRoutePlayback() {
         <div>
           <h2 className="font-headline-md font-bold">Ιστορικό Διαδρομής</h2>
           <p className="text-sm text-on-surface-variant">
-            Αποθηκευμένες διαδρομές λεωφορείου · φόρτωση & αναπαραγωγή οποιαδήποτε στιγμή
+            Ενεργός στόλος · αποθηκευμένες διαδρομές · αναπαραγωγή με γραφήματα ταχύτητας
           </p>
         </div>
         <div className="flex flex-wrap items-end gap-2">
@@ -795,43 +823,11 @@ export default function FleetRoutePlayback() {
         </p>
       )}
 
-      {liveVehicles.length > 0 ? (
-        <div className="rounded-2xl border border-emerald-100 bg-emerald-50/70 px-4 py-3 space-y-2">
-          <p className="text-xs font-bold uppercase tracking-wide text-emerald-800">
-            Στον live χάρτη τώρα ({liveVehicles.length})
-          </p>
-          <div className="flex flex-wrap gap-2">
-            {liveVehicles.map((v) => {
-              const active =
-                (v.trip_id && String(tripId) === String(v.trip_id) && (!driverId || String(driverId) === String(v.driver_id))) ||
-                (!v.trip_id &&
-                  ((vehicleId && vehicleId === v.vehicle_id) ||
-                    (vehicleCode && vehicleCode === v.plate)));
-              return (
-                <button
-                  key={v.key}
-                  type="button"
-                  onClick={() => loadFromLiveVehicle(v)}
-                  className={`rounded-full px-3 py-1.5 text-sm font-bold border transition ${
-                    active
-                      ? 'bg-emerald-700 text-white border-emerald-700'
-                      : 'bg-white text-emerald-900 border-emerald-200 hover:border-emerald-400'
-                  }`}
-                >
-                  {v.plate || v.name}
-                  {v.trip_id ? ` · #${v.trip_id}` : ' · GPS'}
-                  {v.title ? ` · ${v.title}` : ''}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      ) : (
-        <p className="text-sm text-slate-600 bg-slate-50 border border-slate-100 rounded-xl px-4 py-3">
-          Δεν υπάρχει ενεργό όχημα στον live χάρτη αυτή τη στιγμή. Μόλις ανοίξει βάρδια ή σταλεί
-          Teltonika GPS, εμφανίζεται εδώ για φόρτωση ιστορικού εισόδου/εξόδου.
-        </p>
-      )}
+      <ActiveFleetPanel
+        vehicles={liveVehicles}
+        selected={selectedLive}
+        onSelect={loadFromLiveVehicle}
+      />
 
       {error ? (
         <p className="text-sm text-amber-800 bg-amber-50 border border-amber-100 rounded-xl px-4 py-3">
@@ -840,8 +836,8 @@ export default function FleetRoutePlayback() {
       ) : null}
 
       {allPoints.length > 0 ? (
-        <div className="grid grid-cols-1 xl:grid-cols-[300px_minmax(0,1fr)] gap-4">
-          <aside className="rounded-[22px] border border-black/[0.07] bg-white shadow-sm overflow-hidden flex flex-col max-h-[min(72vh,640px)]">
+        <div className="grid grid-cols-1 xl:grid-cols-[320px_minmax(0,1fr)] gap-4">
+          <aside className="rounded-[24px] border border-black/[0.06] bg-white shadow-sm overflow-hidden flex flex-col max-h-[min(78vh,720px)]">
             <div className="px-4 py-3 border-b border-black/[0.06] bg-slate-50/80">
               <p className="text-[11px] font-bold uppercase tracking-wide text-slate-400">
                 Αποθηκευμένες διαδρομές
@@ -961,11 +957,11 @@ export default function FleetRoutePlayback() {
           </aside>
 
           <div className="space-y-3 min-w-0">
-            <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-black/[0.06] bg-white px-4 py-3">
+            <div className="flex flex-wrap items-center gap-3 rounded-[22px] border border-black/[0.05] bg-white px-4 py-3 shadow-sm">
               <button
                 type="button"
                 onClick={() => setPlaying((p) => !p)}
-                className="inline-flex items-center gap-1 px-4 py-2 rounded-xl bg-gray-900 text-white text-sm font-bold"
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-2xl bg-slate-900 text-white text-sm font-bold shadow-sm"
               >
                 <span className="material-symbols-outlined text-[18px]">
                   {playing ? 'pause' : 'play_arrow'}
@@ -978,7 +974,7 @@ export default function FleetRoutePlayback() {
                   setPlaying(false);
                   setIndex(0);
                 }}
-                className="px-3 py-2 rounded-xl border text-sm font-bold"
+                className="px-3 py-2.5 rounded-2xl border border-black/[0.08] text-sm font-bold hover:bg-slate-50"
               >
                 Αρχή
               </button>
@@ -986,7 +982,7 @@ export default function FleetRoutePlayback() {
                 type="button"
                 disabled={!!exporting || !parseInt(tripId, 10)}
                 onClick={() => handleExport('gpx')}
-                className="px-3 py-2 rounded-xl border text-sm font-bold disabled:opacity-60"
+                className="px-3 py-2.5 rounded-2xl border border-black/[0.08] text-sm font-bold disabled:opacity-60 hover:bg-slate-50"
               >
                 {exporting === 'gpx' ? 'GPX…' : 'GPX'}
               </button>
@@ -994,12 +990,12 @@ export default function FleetRoutePlayback() {
                 type="button"
                 disabled={!!exporting || !parseInt(tripId, 10)}
                 onClick={() => handleExport('kml')}
-                className="px-3 py-2 rounded-xl border text-sm font-bold disabled:opacity-60"
+                className="px-3 py-2.5 rounded-2xl border border-black/[0.08] text-sm font-bold disabled:opacity-60 hover:bg-slate-50"
               >
                 {exporting === 'kml' ? 'KML…' : 'KML'}
               </button>
               <label className="text-sm flex items-center gap-2 ml-auto">
-                <span className="text-gray-500">Ταχύτητα</span>
+                <span className="text-slate-500 font-semibold">Ταχύτητα</span>
                 <input
                   type="range"
                   min={1}
@@ -1007,7 +1003,7 @@ export default function FleetRoutePlayback() {
                   value={speed}
                   onChange={(e) => setSpeed(Number(e.target.value))}
                 />
-                <span className="font-mono w-8">{speed}x</span>
+                <span className="font-mono w-8 font-bold text-slate-800">{speed}x</span>
               </label>
             </div>
 
@@ -1024,16 +1020,16 @@ export default function FleetRoutePlayback() {
                 scrubbing.current = false;
               }}
               onChange={(e) => setIndex(Number(e.target.value))}
-              className="w-full"
+              className="w-full accent-[#0040df]"
             />
 
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-600 font-mono">
-              <span>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600">
+              <span className="font-semibold">
                 {activeSession ? `Διαδρομή ${activeSession.index}` : 'Όλη η διαδρομή'}
                 {liveBufferCount ? ' · ζωντανό GPS' : ''}
               </span>
               {position ? (
-                <span>
+                <span className="font-mono">
                   {new Date(position.recorded_at).toLocaleString('el-GR')} ·{' '}
                   <strong className="text-slate-900">{Math.round(position.speed_kmh || 0)} km/h</strong>
                   {formatHeading(position.heading_deg) ? (
@@ -1045,26 +1041,20 @@ export default function FleetRoutePlayback() {
               ) : null}
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-              <div className="rounded-2xl border border-black/[0.06] bg-white px-3 py-2.5">
-                <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">Απόσταση</p>
-                <p className="text-lg font-bold tabular-nums text-slate-900">{formatKm(totalKm)}</p>
-              </div>
-              <div className="rounded-2xl border border-black/[0.06] bg-white px-3 py-2.5">
-                <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">Μέγ. ταχύτητα</p>
-                <p className="text-lg font-bold tabular-nums text-slate-900">
-                  {Math.round(routeStats.maxSpeed || 0)} km/h
-                </p>
-              </div>
-              <div className="rounded-2xl border border-black/[0.06] bg-white px-3 py-2.5">
-                <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">Μέση κίνηση</p>
-                <p className="text-lg font-bold tabular-nums text-slate-900">
-                  {Math.round(routeStats.movingAvg || 0)} km/h
-                </p>
-              </div>
-            </div>
+            <RouteAnalyticsCharts
+              points={points}
+              index={index}
+              totalKm={totalKm}
+              maxSpeed={routeStats.maxSpeed || 0}
+              movingAvg={routeStats.movingAvg || 0}
+              durationMin={routeDurationMin}
+              onSelectIndex={(idx) => {
+                setPlaying(false);
+                setIndex(idx);
+              }}
+            />
 
-            <div className="h-[min(52vh,480px)] rounded-[24px] overflow-hidden border border-black/[0.08] shadow-level-2">
+            <div className="h-[min(52vh,520px)] rounded-[26px] overflow-hidden border border-black/[0.06] shadow-level-2 ring-1 ring-black/[0.02]">
               <MapContainer center={center} zoom={8} className="h-full w-full" scrollWheelZoom>
                 <TileLayer
                   attribution={LEAFLET_BASEMAP.attribution}
