@@ -58,21 +58,10 @@ async def list_tenants_with_coordinates(session: AsyncSession) -> list[str]:
 
 
 async def purge_expired_gps_all() -> dict[str, int]:
-    """Purge expired GPS for every tenant that has trip_coordinates rows."""
-    try:
-        from app.core.database import AsyncSessionLocal
-    except ImportError:
-        from database import AsyncSessionLocal
+    """Automatic GPS purge is disabled — history is kept forever.
 
-    totals: dict[str, int] = {}
-    async with AsyncSessionLocal() as session:
-        tenant_ids = await list_tenants_with_coordinates(session)
-        for tid in tenant_ids:
-            deleted = await purge_tenant_gps(session, tenant_id=tid)
-            if deleted:
-                totals[tid] = deleted
-        if totals:
-            await session.commit()
-        else:
-            await session.rollback()
-    return totals
+    Admins delete only via ``POST /api/admin/telemetry/gps-retention/purge``
+    with an explicit ``older_than_days`` value.
+    """
+    logger.debug("GPS auto-purge skipped (keep forever; admin-only delete)")
+    return {}

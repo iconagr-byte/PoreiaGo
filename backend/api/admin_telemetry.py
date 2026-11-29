@@ -72,13 +72,18 @@ async def admin_patch_settings(
 async def admin_purge_gps_retention(
     tenant_id: Annotated[UUID, Depends(get_tenant_id)],
     db: Annotated[AsyncSession, Depends(get_tenant_db)],
+    older_than_days: int = Query(
+        ...,
+        ge=1,
+        le=3650,
+        description="Admin-only: delete GPS points older than this many days.",
+    ),
 ):
-    """Manual purge of GPS points older than tenant retention policy."""
-    settings = get_telemetry_settings(str(tenant_id))
+    """Manual admin delete of GPS history. Automatic purge is disabled."""
     deleted = await purge_tenant_gps(
         db,
         tenant_id=str(tenant_id),
-        retention_days=settings.gps_retention_days,
+        retention_days=older_than_days,
     )
     await db.commit()
     try:
@@ -90,7 +95,7 @@ async def admin_purge_gps_retention(
     return GpsRetentionPurgeResponse(
         tenant_id=tenant_id,
         deleted=deleted,
-        retention_days=settings.gps_retention_days,
+        retention_days=older_than_days,
     )
 
 

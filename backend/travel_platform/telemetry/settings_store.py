@@ -28,7 +28,8 @@ class TelemetryRuntimeSettings:
     eta_refresh_seconds: int = 1
     eta_ws_push_seconds: int = 1
     driver_stale_seconds: int = 360
-    gps_retention_days: int = 365
+    # 0 = keep forever (auto-purge off). Admin may delete manually.
+    gps_retention_days: int = 0
     # 1 Hz GPS needs ≥60; headroom for retries / dual transport.
     driver_gps_max_per_minute: int = 120
     fleet_webhook_enabled: bool = True
@@ -54,7 +55,7 @@ def _defaults() -> TelemetryRuntimeSettings:
         gforce_spike_threshold_g=s.gforce_spike_threshold_g,
         eta_refresh_seconds=s.eta_refresh_seconds,
         driver_stale_seconds=getattr(s, "driver_stale_seconds", 360),
-        gps_retention_days=getattr(s, "gps_retention_days", 365),
+        gps_retention_days=getattr(s, "gps_retention_days", 0),
         driver_gps_max_per_minute=getattr(s, "driver_gps_max_per_minute", 120),
         fleet_webhook_enabled=getattr(s, "fleet_webhook_enabled", True),
         fleet_webhook_min_interval_sec=getattr(s, "fleet_webhook_min_interval_sec", 30),

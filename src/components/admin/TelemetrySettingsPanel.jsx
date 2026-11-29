@@ -3,6 +3,7 @@ import toast from 'react-hot-toast';
 import {
   fetchTelemetrySettings,
   updateTelemetrySettings,
+  purgeGpsRetention,
   DEFAULT_TELEMETRY_SETTINGS,
 } from '../../services/telemetryApi.js';
 
@@ -41,6 +42,8 @@ export default function TelemetrySettingsPanel() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
+  const [purgeDays, setPurgeDays] = useState(365);
+  const [purging, setPurging] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -77,6 +80,31 @@ export default function TelemetrySettingsPanel() {
   const onReset = () => {
     setForm({ ...DEFAULT_TELEMETRY_SETTINGS });
     setDirty(true);
+  };
+
+  const onPurgeHistory = async () => {
+    const days = Number(purgeDays);
+    if (!Number.isFinite(days) || days < 1) {
+      toast.error('Δώστε έγκυρες ημέρες (≥ 1)');
+      return;
+    }
+    const ok = window.confirm(
+      `Διαγραφή GPS ιστορικού παλαιότερου από ${days} ημέρες;\nΑυτή η ενέργεια δεν αναιρείται.`,
+    );
+    if (!ok) return;
+    setPurging(true);
+    try {
+      const result = await purgeGpsRetention({ olderThanDays: days });
+      toast.success(
+        result?.deleted
+          ? `Διαγράφηκαν ${result.deleted} σημεία GPS`
+          : 'Δεν βρέθηκαν παλιά σημεία για διαγραφή',
+      );
+    } catch (err) {
+      toast.error(err.message || 'Αποτυχία διαγραφής');
+    } finally {
+      setPurging(false);
+    }
   };
 
   if (loading) {
@@ -171,6 +199,50 @@ export default function TelemetrySettingsPanel() {
             </div>
           </div>
         ))}
+
+        <div>
+          <h4 className="font-bold text-gray-900 mb-4 flex items-center gap-2">
+            <span className="material-symbols-outlined text-gray-400">history</span>
+            Ιστορικό διαδρομών GPS
+          </h4>
+          <div className="rounded-2xl border border-emerald-100 bg-emerald-50/60 px-4 py-4 space-y-4">
+            <div className="flex items-start gap-3">
+              <span className="material-symbols-outlined text-emerald-700 text-[22px]">
+                all_inclusive
+              </span>
+              <div>
+                <p className="text-sm font-bold text-emerald-950">Διατηρείται για πάντα</p>
+                <p className="text-xs text-emerald-900/70 mt-0.5">
+                  Το σύστημα δεν σβήνει αυτόματα διαδρομές. Μόνο εσύ ως admin μπορείς να διαγράψεις
+                  παλιά σημεία χειροκίνητα.
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-end gap-3 pt-1 border-t border-emerald-100/80">
+              <label className="block">
+                <span className="text-xs font-bold uppercase tracking-wide text-emerald-900/60">
+                  Διαγραφή παλαιότερων από (ημέρες)
+                </span>
+                <input
+                  type="number"
+                  min={1}
+                  max={3650}
+                  value={purgeDays}
+                  onChange={(e) => setPurgeDays(parseInt(e.target.value, 10) || '')}
+                  className="mt-1 w-36 rounded-xl border border-emerald-200 bg-white px-3 py-2 text-sm font-bold"
+                />
+              </label>
+              <button
+                type="button"
+                disabled={purging}
+                onClick={onPurgeHistory}
+                className="px-4 py-2.5 rounded-full border border-rose-200 bg-white text-rose-700 text-sm font-bold hover:bg-rose-50 disabled:opacity-50"
+              >
+                {purging ? 'Διαγραφή…' : 'Διαγραφή παλιού ιστορικού'}
+              </button>
+            </div>
+          </div>
+        </div>
 
         <div className="flex flex-wrap gap-3 pt-4 border-t border-gray-100">
           <button

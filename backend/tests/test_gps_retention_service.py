@@ -70,7 +70,15 @@ class GpsRetentionSettingsTests(unittest.TestCase):
         from travel_platform.telemetry.settings_store import get_telemetry_settings
 
         settings = get_telemetry_settings()
-        self.assertEqual(settings.gps_retention_days, 365)
+        self.assertEqual(settings.gps_retention_days, 0)
+
+
+class GpsAutoPurgeDisabledTests(unittest.IsolatedAsyncioTestCase):
+    async def test_auto_purge_all_is_noop(self) -> None:
+        from travel_platform.telemetry.gps_retention_service import purge_expired_gps_all
+
+        totals = await purge_expired_gps_all()
+        self.assertEqual(totals, {})
 
 
 if __name__ == "__main__":

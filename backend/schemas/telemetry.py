@@ -358,7 +358,12 @@ class TelemetrySettingsResponse(BaseModel):
     eta_refresh_seconds: int = Field(1, ge=1, le=1)
     eta_ws_push_seconds: int = Field(1, ge=1, le=1)
     driver_stale_seconds: int = Field(90, ge=30, le=600)
-    gps_retention_days: int = Field(365, ge=0, le=3650)
+    gps_retention_days: int = Field(
+        0,
+        ge=0,
+        le=3650,
+        description="0 = keep GPS forever (no auto-purge). Admin purge is manual only.",
+    )
     driver_gps_max_per_minute: int = Field(120, ge=0, le=600)
     fleet_webhook_enabled: bool = True
     fleet_webhook_min_interval_sec: int = Field(30, ge=0, le=600)
