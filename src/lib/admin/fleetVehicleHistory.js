@@ -245,9 +245,9 @@ export async function loadVehicleTripHistory(vehicle) {
           from,
           to,
           vehicleCode: vehicleCode || undefined,
-          limit: 10000,
+          limit: 20000,
         })
-      : fetchTripRoute(tripId, { from, to, driverId, limit: 10000 });
+      : fetchTripRoute(tripId, { from, to, driverId, limit: 20000 });
 
   const [routeRes, pvaRes, boardingRes] = await Promise.allSettled([
     routePromise,

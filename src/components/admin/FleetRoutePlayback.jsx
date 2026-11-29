@@ -484,7 +484,7 @@ export default function FleetRoutePlayback() {
     setError('');
     setPlaying(false);
     try {
-      const HISTORY_LIMIT = 10000;
+      const HISTORY_LIMIT = 20000;
       const data = preferVehicle
         ? await fetchVehicleRoute(vid || 'by-plate', {
             from,
@@ -517,7 +517,7 @@ export default function FleetRoutePlayback() {
           : ' Αν δεν υπάρχει ιστορικό, ελέγξτε ότι το όχημα/οδηγός έστελνε GPS στην περίοδο.';
       const truncNote =
         data?.truncated || (Number(data?.total_matched) > Number(data?.point_count || 0))
-          ? ' Εμφανίζονται τα πιο πρόσφατα σημεία της περιόδου (πολύ πυκνό GPS).'
+          ? ' Εμφανίζεται δείγμα σημείων ώστε να φαίνεται όλη η διαδρομή της περιόδου.'
           : '';
       applyRouteData(data, {
         emptyHint: `Δεν βρέθηκαν GPS σημεία ${scope}.${emptyExtra}`,
@@ -560,13 +560,13 @@ export default function FleetRoutePlayback() {
         from,
         to,
         vehicleCode: vehicle.plate || undefined,
-        limit: 10000,
+        limit: 20000,
       })
         .then((data) => {
           if (seq !== loadSeqRef.current) return;
           const truncNote =
             data?.truncated || (Number(data?.total_matched) > Number(data?.point_count || 0))
-              ? ' Εμφανίζονται τα πιο πρόσφατα σημεία της περιόδου (πολύ πυκνό GPS).'
+              ? ' Εμφανίζεται δείγμα σημείων ώστε να φαίνεται όλη η διαδρομή της περιόδου.'
               : '';
           applyRouteData(data, {
             emptyHint:

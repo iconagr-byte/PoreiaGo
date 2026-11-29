@@ -9,6 +9,7 @@ from uuid import UUID
 
 from travel_platform.telemetry.trip_route_service import (
     _as_utc_naive,
+    _downsample_span,
     _in_time_window,
     _row_to_point,
     fetch_trip_route,
@@ -36,6 +37,17 @@ class TripRoutePointTests(unittest.TestCase):
         self.assertAlmostEqual(point["lat"], 38.246)
         self.assertAlmostEqual(point["lng"], 21.735)
         self.assertEqual(point["speed_kmh"], 55.5)
+
+    def test_downsample_span_keeps_first_and_last(self):
+        points = [{"i": i, "recorded_at": f"t{i}"} for i in range(100)]
+        sampled = _downsample_span(points, 10)
+        self.assertEqual(len(sampled), 10)
+        self.assertEqual(sampled[0]["i"], 0)
+        self.assertEqual(sampled[-1]["i"], 99)
+        # Mid samples must spread across the day — not the last 10 only.
+        mid_idxs = [p["i"] for p in sampled[1:-1]]
+        self.assertLess(min(mid_idxs), 40)
+        self.assertGreater(max(mid_idxs), 60)
 
     def test_as_utc_naive_strips_offset(self):
         aware = datetime(2026, 11, 28, 22, 0, tzinfo=timezone.utc)
@@ -95,19 +107,32 @@ class FetchTripRouteTests(unittest.IsolatedAsyncioTestCase):
 
         result_mock = MagicMock()
         result_mock.mappings.return_value = mapping
+        result_mock.scalar.return_value = 1
 
         session = AsyncMock()
-        session.execute = AsyncMock(return_value=result_mock)
+        # count → select
+        session.execute = AsyncMock(side_effect=[result_mock, result_mock])
 
-        payload = await fetch_trip_route(
-            session,
-            tenant_id=__import__("uuid").UUID(DEMO_TENANT),
-            trip_id=5,
-            limit=100,
-        )
+        with (
+            patch("travel_platform.telemetry.coordinate_buffer.peek_matching", return_value=[]),
+            patch(
+                "travel_platform.telemetry.live_fleet_trail_redis.load_trails_for_tenant",
+                new_callable=AsyncMock,
+                return_value={},
+            ),
+            patch("travel_platform.telemetry.processor.get_live_fleet") as mock_live,
+        ):
+            mock_live.return_value.list_active_for_admin_async = AsyncMock(return_value=[])
+            payload = await fetch_trip_route(
+                session,
+                tenant_id=__import__("uuid").UUID(DEMO_TENANT),
+                trip_id=5,
+                limit=100,
+            )
         self.assertEqual(payload["point_count"], 1)
         self.assertEqual(payload["trip_id"], 5)
         self.assertAlmostEqual(payload["points"][0]["lat"], 38.1)
+        self.assertFalse(payload.get("truncated"))
 
 
 class FetchVehicleRouteTests(unittest.IsolatedAsyncioTestCase):

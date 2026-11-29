@@ -22,10 +22,12 @@ _memory: dict[str, list[dict[str, Any]]] = {}
 
 
 def _max_points() -> int:
+    # ~20k × 3 m min-move ≈ 60 km — enough for a full day island route,
+    # not just the last ~9 km (old default 3000).
     try:
-        return max(200, int(os.getenv("FLEET_TRAIL_MAX_POINTS", "3000")))
+        return max(200, int(os.getenv("FLEET_TRAIL_MAX_POINTS", "20000")))
     except ValueError:
-        return 3000
+        return 20000
 
 
 def _min_move_m() -> float:

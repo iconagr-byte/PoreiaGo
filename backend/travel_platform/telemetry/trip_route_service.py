@@ -14,6 +14,29 @@ logger = logging.getLogger(__name__)
 
 MAX_ROUTE_POINTS = 50_000
 
+
+def _downsample_span(points: list[dict[str, Any]], cap: int) -> list[dict[str, Any]]:
+    """Keep first + last + evenly spaced middles so the full day span stays visible.
+
+    Tail truncation (`points[-cap:]`) only shows the latest highway stretch and
+    hides the morning route — that is what made history look "lost".
+    """
+    n = len(points)
+    if cap < 1:
+        return []
+    if n <= cap:
+        return list(points)
+    if cap == 1:
+        return [points[-1]]
+    if cap == 2:
+        return [points[0], points[-1]]
+    selected: set[int] = {0, n - 1}
+    for i in range(1, cap - 1):
+        idx = int(round(i * (n - 1) / (cap - 1)))
+        selected.add(min(n - 1, max(0, idx)))
+    return [points[i] for i in sorted(selected)]
+
+
 # Fold Greek lookalike letters in SQL so plate history matches Latin/Greek forms.
 _PLATE_SQL_FOLD = """
 translate(
@@ -132,6 +155,7 @@ async def fetch_trip_route(
         "limit": cap,
     }
 
+    # Evenly sample across the window (not ASC LIMIT which drops the end of the trip).
     sql = """
         SELECT
             id,
@@ -141,25 +165,64 @@ async def fetch_trip_route(
             recorded_at,
             speed_kmh,
             heading_deg,
-            ST_Y(geom::geometry) AS lat,
-            ST_X(geom::geometry) AS lng
-        FROM trip_coordinates
-        WHERE tenant_id = CAST(:tenant_id AS uuid)
-          AND trip_id = :trip_id
-          AND (:from_time IS NULL OR recorded_at >= :from_time)
-          AND (:to_time IS NULL OR recorded_at <= :to_time)
-          AND (
-            :driver_key IS NULL
-            OR (:driver_uuid IS NOT NULL AND driver_id = CAST(:driver_uuid AS uuid))
-            OR raw_payload->>'driver_id' = :driver_key
-          )
+            lat,
+            lng
+        FROM (
+            SELECT
+                id,
+                trip_id,
+                driver_id,
+                vehicle_id,
+                recorded_at,
+                speed_kmh,
+                heading_deg,
+                ST_Y(geom::geometry) AS lat,
+                ST_X(geom::geometry) AS lng,
+                ROW_NUMBER() OVER (ORDER BY recorded_at ASC) AS rn,
+                COUNT(*) OVER () AS cnt
+            FROM trip_coordinates
+            WHERE tenant_id = CAST(:tenant_id AS uuid)
+              AND trip_id = :trip_id
+              AND (:from_time IS NULL OR recorded_at >= :from_time)
+              AND (:to_time IS NULL OR recorded_at <= :to_time)
+              AND (
+                :driver_key IS NULL
+                OR (:driver_uuid IS NOT NULL AND driver_id = CAST(:driver_uuid AS uuid))
+                OR raw_payload->>'driver_id' = :driver_key
+              )
+        ) ranked
+        WHERE rn = 1
+           OR rn = cnt
+           OR (
+             :limit > 2
+             AND MOD(
+               (rn - 1)::bigint,
+               GREATEST(1, CEIL((cnt - 1)::numeric / GREATEST(1, :limit - 1)))::bigint
+             ) = 0
+           )
         ORDER BY recorded_at ASC
         LIMIT :limit
     """
 
     points: list[dict[str, Any]] = []
     db_error = None
+    total_matched = 0
     try:
+        count_sql = """
+            SELECT COUNT(*)::int AS n
+            FROM trip_coordinates
+            WHERE tenant_id = CAST(:tenant_id AS uuid)
+              AND trip_id = :trip_id
+              AND (:from_time IS NULL OR recorded_at >= :from_time)
+              AND (:to_time IS NULL OR recorded_at <= :to_time)
+              AND (
+                :driver_key IS NULL
+                OR (:driver_uuid IS NOT NULL AND driver_id = CAST(:driver_uuid AS uuid))
+                OR raw_payload->>'driver_id' = :driver_key
+              )
+        """
+        count_result = await session.execute(text(count_sql), params)
+        total_matched = int(count_result.scalar() or 0)
         result = await session.execute(text(sql), params)
         rows = result.mappings().all()
         points = [_row_to_point(row) for row in rows]
@@ -205,8 +268,7 @@ async def fetch_trip_route(
                 )
                 existing_keys.add(key)
             points.sort(key=lambda p: p.get("recorded_at") or "")
-            if len(points) > cap:
-                points = points[-cap:]
+            points = _downsample_span(points, cap)
     except Exception as exc:
         logger.debug("live buffer merge skipped: %s", exc)
 
@@ -273,15 +335,19 @@ async def fetch_trip_route(
                     )
                     existing_keys.add(key)
             points.sort(key=lambda p: p.get("recorded_at") or "")
-            if len(points) > cap:
-                points = points[-cap:]
+            points = _downsample_span(points, cap)
     except Exception as exc:
         logger.debug("live trail merge skipped: %s", exc)
 
+    points.sort(key=lambda p: p.get("recorded_at") or "")
+    points = _downsample_span(points, cap)
+    truncated = bool(total_matched and total_matched > len(points))
     payload: dict[str, Any] = {
         "trip_id": trip_id,
         "tenant_id": str(tenant_id),
         "point_count": len(points),
+        "total_matched": max(total_matched, len(points)),
+        "truncated": truncated,
         "from_time": points[0]["recorded_at"] if points else None,
         "to_time": points[-1]["recorded_at"] if points else None,
         "points": points,
@@ -490,8 +556,20 @@ async def fetch_vehicle_route(
                 OR ({hist_sql})
               )
     """
+    # Even span sample (not DESC LIMIT) so morning + afternoon route both draw.
     sql = f"""
-        SELECT * FROM (
+        SELECT
+            id,
+            trip_id,
+            driver_id,
+            vehicle_id,
+            recorded_at,
+            speed_kmh,
+            heading_deg,
+            lat,
+            lng,
+            raw_payload
+        FROM (
             SELECT
                 id,
                 trip_id,
@@ -502,16 +580,26 @@ async def fetch_vehicle_route(
                 heading_deg,
                 ST_Y(geom::geometry) AS lat,
                 ST_X(geom::geometry) AS lng,
-                raw_payload
+                raw_payload,
+                ROW_NUMBER() OVER (ORDER BY recorded_at ASC) AS rn,
+                COUNT(*) OVER () AS cnt
             FROM trip_coordinates
             WHERE tenant_id = CAST(:tenant_id AS uuid)
               AND (:from_time IS NULL OR recorded_at >= :from_time)
               AND (:to_time IS NULL OR recorded_at <= :to_time)
               AND {match_sql}
-            ORDER BY recorded_at DESC
-            LIMIT :limit
-        ) hist
+        ) ranked
+        WHERE rn = 1
+           OR rn = cnt
+           OR (
+             :limit > 2
+             AND MOD(
+               (rn - 1)::bigint,
+               GREATEST(1, CEIL((cnt - 1)::numeric / GREATEST(1, :limit - 1)))::bigint
+             ) = 0
+           )
         ORDER BY recorded_at ASC
+        LIMIT :limit
     """
     points: list[dict[str, Any]] = []
     db_error = None
@@ -647,14 +735,12 @@ async def fetch_vehicle_route(
                 )
                 existing.add(key)
         points.sort(key=lambda p: p.get("recorded_at") or "")
-        if len(points) > cap:
-            points = points[-cap:]
+        points = _downsample_span(points, cap)
     except Exception:
         logger.debug("vehicle live trail merge skipped", exc_info=True)
 
     points.sort(key=lambda p: p.get("recorded_at") or "")
-    if len(points) > cap:
-        points = points[-cap:]
+    points = _downsample_span(points, cap)
 
     if not started:
         started = points[0]["recorded_at"] if points else None
@@ -668,6 +754,7 @@ async def fetch_vehicle_route(
         "point_count": len(points),
         "total_matched": max(total_matched, len(points)),
         "truncated": truncated,
+        "sample": "span" if truncated else "full",
         "from_time": points[0]["recorded_at"] if points else None,
         "to_time": points[-1]["recorded_at"] if points else None,
         "tracking_started_at": started,
