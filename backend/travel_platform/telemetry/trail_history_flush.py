@@ -161,8 +161,13 @@ async def persist_vehicle_trail_to_history(
 
 
 async def snapshot_live_trails_to_history() -> int:
-    """Copy (do not drain) active plate trails into PostGIS so deploys do not lose the day."""
+    """Copy (do not drain) plate trails into PostGIS so deploys / offline buses keep the day.
+
+    Walks active pins *and* SCAN of Redis plate/vehicle trails so parked buses
+    (0 ενεργοί) still land in trip_coordinates for Δείκτες στόλου.
+    """
     try:
+        from travel_platform.telemetry.live_fleet_trail_redis import load_all_tenant_trails
         from travel_platform.telemetry.processor import get_live_fleet
     except Exception:
         return 0
@@ -170,17 +175,29 @@ async def snapshot_live_trails_to_history() -> int:
     live = get_live_fleet()
     total = 0
     try:
-        # Snapshot every known live tenant vehicle with a plate.
         tenants: set[str] = set()
         for meta in getattr(live, "_vehicles", {}).values():
             tid = str((meta or {}).get("tenant_id") or "").strip()
             if tid:
                 tenants.add(tid)
+        try:
+            from travel_platform.telemetry.teltonika.device_store import list_devices
+
+            for row in list_devices() or []:
+                tid = str(row.get("tenant_id") or "").strip()
+                if tid:
+                    tenants.add(tid)
+        except Exception:
+            pass
+
         for tid in tenants:
+            plates: set[str] = set()
+            plate_meta: dict[str, dict[str, Any]] = {}
+            vehicles = []
             try:
                 vehicles = await live.list_active_for_admin_async(tid)
             except Exception:
-                continue
+                vehicles = []
             for v in vehicles or []:
                 plate = str(
                     getattr(v, "bus_plate", None)
@@ -188,27 +205,72 @@ async def snapshot_live_trails_to_history() -> int:
                     or ""
                 ).strip()
                 vid = str(getattr(v, "vehicle_id", "") or "").strip()
-                if not plate and not vid:
+                if plate:
+                    plates.add(plate)
+                    plate_meta[plate] = {
+                        "vehicle_id": vid or None,
+                        "trip_id": getattr(v, "trip_id", None),
+                        "driver_id": str(getattr(v, "driver_id", "") or "") or None,
+                    }
+            for vid, meta in list(getattr(live, "_vehicles", {}).items()):
+                if str((meta or {}).get("tenant_id") or "") != tid:
                     continue
+                plate = str(
+                    (meta or {}).get("bus_plate")
+                    or (meta or {}).get("vehicle_code")
+                    or (meta or {}).get("plate")
+                    or ""
+                ).strip()
+                if plate:
+                    plates.add(plate)
+                    plate_meta.setdefault(
+                        plate,
+                        {
+                            "vehicle_id": str(vid) or None,
+                            "trip_id": (meta or {}).get("trip_id"),
+                            "driver_id": str((meta or {}).get("driver_id") or "") or None,
+                        },
+                    )
+
+            for plate in plates:
                 try:
                     trail = await load_trails_matching_plate(
                         tid,
-                        plate or None,
-                        known_vehicle_ids=[vid] if vid else [],
+                        plate,
+                        known_vehicle_ids=[
+                            str(plate_meta.get(plate, {}).get("vehicle_id") or ""),
+                        ],
                         limit=100000,
                     )
                 except Exception:
                     continue
                 if not trail:
                     continue
+                meta = plate_meta.get(plate) or {}
                 total += _enqueue_trail_points(
                     trail,
                     tenant_id=tid,
-                    vehicle_id=vid or None,
-                    trip_id=getattr(v, "trip_id", None),
-                    driver_id=str(getattr(v, "driver_id", "") or "") or None,
-                    vehicle_code=plate or None,
+                    vehicle_id=meta.get("vehicle_id"),
+                    trip_id=meta.get("trip_id"),
+                    driver_id=meta.get("driver_id"),
+                    vehicle_code=plate,
                     source="live_trail_snapshot",
+                )
+
+            # Catch orphan Redis trails (plate unknown to live/Teltonika maps).
+            try:
+                orphan = await load_all_tenant_trails(tid, limit_per_key=8000, max_keys=80)
+            except Exception:
+                orphan = []
+            if orphan:
+                total += _enqueue_trail_points(
+                    orphan,
+                    tenant_id=tid,
+                    vehicle_id=None,
+                    trip_id=None,
+                    driver_id=None,
+                    vehicle_code=None,
+                    source="live_trail_snapshot_scan",
                 )
     except Exception:
         logger.exception("snapshot_live_trails_to_history failed")
