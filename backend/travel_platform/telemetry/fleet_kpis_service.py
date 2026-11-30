@@ -396,14 +396,49 @@ async def _query_db_points(
     )
 
 
+def _append_fallback_point(
+    points: list[dict[str, Any]],
+    seen_keys: set[tuple[Any, float, float]],
+    *,
+    lat: float,
+    lng: float,
+    recorded_at: Any,
+    speed_kmh: Any = None,
+    trip_id: Any = None,
+    driver_id: Any = None,
+    vehicle_id: Any = None,
+) -> None:
+    key = (str(recorded_at or ""), round(lat, 5), round(lng, 5))
+    if key in seen_keys:
+        return
+    seen_keys.add(key)
+    points.append(
+        {
+            "trip_id": trip_id,
+            "driver_id": driver_id,
+            "vehicle_id": vehicle_id,
+            "recorded_at": recorded_at,
+            "speed_kmh": speed_kmh,
+            "lat": lat,
+            "lng": lng,
+            "day": _day_key(recorded_at),
+        },
+    )
+
+
 async def _fallback_live_points(
     tenant_id: UUID,
     *,
     from_time: datetime,
     to_time: datetime | None,
 ) -> list[dict[str, Any]]:
-    """Build KPI points from Redis trails + in-memory buffer when PostGIS is empty/down."""
+    """Build KPI points from Redis trails + in-memory buffer when PostGIS is empty/down.
+
+    Must include parked / offline plate trails — offices often open Δείκτες στόλου
+    with 0 ενεργοί τώρα while Redis still holds the day's GPS (36h TTL).
+    """
     points: list[dict[str, Any]] = []
+    seen_keys: set[tuple[Any, float, float]] = set()
 
     # Pending flush buffer (near-real-time).
     try:
@@ -416,99 +451,148 @@ async def _fallback_live_points(
             limit=_DISTANCE_SAMPLE_CAP,
         )
         for row in pending or []:
-            points.append(
-                {
-                    "trip_id": row.trip_id,
-                    "driver_id": row.driver_id,
-                    "vehicle_id": row.vehicle_id,
-                    "recorded_at": row.recorded_at,
-                    "speed_kmh": row.speed_kmh,
-                    "lat": row.lat,
-                    "lng": row.lng,
-                    "day": _day_key(row.recorded_at),
-                },
+            try:
+                lat = float(row.lat)
+                lng = float(row.lng)
+            except (TypeError, ValueError):
+                continue
+            _append_fallback_point(
+                points,
+                seen_keys,
+                lat=lat,
+                lng=lng,
+                recorded_at=row.recorded_at,
+                speed_kmh=row.speed_kmh,
+                trip_id=row.trip_id,
+                driver_id=row.driver_id,
+                vehicle_id=row.vehicle_id,
             )
     except Exception:
         logger.debug("KPI buffer fallback skipped", exc_info=True)
 
-    # Live Redis trails for active (and recently active) fleet vehicles.
+    # Full Redis SCAN for this tenant (active + parked + plate-stable rings).
     try:
         from travel_platform.telemetry.live_fleet_trail_redis import (
+            load_all_tenant_trails,
             load_trail,
             load_trail_by_plate,
+            load_trails_matching_plate,
         )
 
+        trails: list[list[dict[str, Any]]] = []
+        try:
+            all_pts = await load_all_tenant_trails(
+                str(tenant_id),
+                limit_per_key=4000,
+                max_keys=80,
+            )
+            if all_pts:
+                trails.append(all_pts)
+        except Exception:
+            logger.debug("KPI tenant trail SCAN skipped", exc_info=True)
+
+        # Also pull known office plates (Teltonika + memory meta) so plate keys
+        # are hit even when Redis SCAN is unavailable.
+        plates: set[str] = set()
+        known_vids: list[str] = []
         live = get_live_fleet()
         vehicles = []
         try:
             vehicles = await live.list_active_for_admin_async(tenant_id)
         except Exception:
-            vehicles = live.list_active(tenant_id)
-
-        seen_keys: set[tuple[Any, float, float]] = {
-            (
-                str(p.get("recorded_at") or ""),
-                round(float(p["lat"]), 5),
-                round(float(p["lng"]), 5),
-            )
-            for p in points
-            if p.get("lat") is not None and p.get("lng") is not None
-        }
+            try:
+                vehicles = live.list_active(tenant_id)
+            except Exception:
+                vehicles = []
 
         for vehicle in vehicles or []:
-            vid = str(getattr(vehicle, "vehicle_id", "") or "")
+            vid = str(getattr(vehicle, "vehicle_id", "") or "").strip()
+            if vid:
+                known_vids.append(vid)
             plate = (
                 getattr(vehicle, "vehicle_code", None)
                 or getattr(vehicle, "bus_plate", None)
                 or getattr(vehicle, "plate", None)
             )
-            meta = {}
-            try:
-                meta = await live.vehicle_meta_async(tenant_id, vid) or {}
-            except Exception:
-                meta = {}
-            plate = plate or meta.get("bus_plate") or meta.get("vehicle_code") or meta.get("plate")
-            driver_id = meta.get("driver_id") or getattr(vehicle, "driver_id", None)
-            trip_id = meta.get("trip_id") or getattr(vehicle, "trip_id", None)
-
-            trails: list[list[dict[str, Any]]] = []
-            if vid:
-                try:
-                    trails.append(await load_trail(str(tenant_id), vid, limit=4000) or [])
-                except Exception:
-                    pass
             if plate:
+                plates.add(str(plate).strip())
+
+        # Stale in-memory pins (not currently "active") still carry plates.
+        try:
+            for vid, meta in list(getattr(live, "_vehicles", {}).items()):
+                if str((meta or {}).get("tenant_id") or "") != str(tenant_id):
+                    continue
+                known_vids.append(str(vid))
+                plate = (
+                    (meta or {}).get("bus_plate")
+                    or (meta or {}).get("vehicle_code")
+                    or (meta or {}).get("plate")
+                )
+                if plate:
+                    plates.add(str(plate).strip())
+        except Exception:
+            pass
+
+        try:
+            from travel_platform.telemetry.teltonika.device_store import list_devices
+
+            for row in list_devices(str(tenant_id)) or []:
+                plate = row.get("vehicle_code") or row.get("bus_plate") or row.get("plate")
+                if plate:
+                    plates.add(str(plate).strip())
+        except Exception:
+            logger.debug("KPI Teltonika plate collect skipped", exc_info=True)
+
+        for plate in plates:
+            if not plate:
+                continue
+            try:
+                trails.append(
+                    await load_trails_matching_plate(
+                        str(tenant_id),
+                        plate,
+                        known_vehicle_ids=known_vids,
+                        limit=4000,
+                    )
+                    or [],
+                )
+            except Exception:
                 try:
-                    trails.append(await load_trail_by_plate(str(tenant_id), str(plate), limit=4000) or [])
+                    trails.append(await load_trail_by_plate(str(tenant_id), plate, limit=4000) or [])
                 except Exception:
                     pass
 
-            for trail in trails:
-                for p in trail:
-                    if not _in_window(p.get("t") or p.get("recorded_at"), from_time, to_time):
-                        continue
-                    try:
-                        lat = float(p["lat"])
-                        lng = float(p["lng"])
-                    except (KeyError, TypeError, ValueError):
-                        continue
-                    recorded_at = p.get("t") or p.get("recorded_at")
-                    key = (str(recorded_at or ""), round(lat, 5), round(lng, 5))
-                    if key in seen_keys:
-                        continue
-                    seen_keys.add(key)
-                    points.append(
-                        {
-                            "trip_id": p.get("trip_id") or trip_id,
-                            "driver_id": p.get("driver_id") or driver_id,
-                            "vehicle_id": vid or None,
-                            "recorded_at": recorded_at,
-                            "speed_kmh": p.get("s") if p.get("s") is not None else p.get("speed_kmh"),
-                            "lat": lat,
-                            "lng": lng,
-                            "day": _day_key(recorded_at),
-                        },
-                    )
+        for vid in known_vids:
+            if not vid:
+                continue
+            try:
+                trails.append(await load_trail(str(tenant_id), vid, limit=4000) or [])
+            except Exception:
+                pass
+
+        for trail in trails:
+            for p in trail:
+                if not _in_window(p.get("t") or p.get("recorded_at"), from_time, to_time):
+                    continue
+                try:
+                    lat = float(p["lat"])
+                    lng = float(p["lng"])
+                except (KeyError, TypeError, ValueError):
+                    continue
+                recorded_at = p.get("t") or p.get("recorded_at")
+                _append_fallback_point(
+                    points,
+                    seen_keys,
+                    lat=lat,
+                    lng=lng,
+                    recorded_at=recorded_at,
+                    speed_kmh=p.get("s") if p.get("s") is not None else p.get("speed_kmh"),
+                    trip_id=p.get("trip_id"),
+                    driver_id=p.get("driver_id"),
+                    vehicle_id=p.get("vehicle_id"),
+                )
+                if len(points) >= _DISTANCE_SAMPLE_CAP:
+                    return points
     except Exception:
         logger.debug("KPI Redis trail fallback skipped", exc_info=True)
 

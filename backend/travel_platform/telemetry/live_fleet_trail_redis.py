@@ -397,6 +397,93 @@ async def load_trails_for_tenant(
     return out
 
 
+async def load_all_tenant_trails(
+    tenant_id: str,
+    *,
+    limit_per_key: int | None = 4000,
+    max_keys: int = 80,
+) -> list[dict[str, Any]]:
+    """Load every vehicle + plate trail for a tenant (online or parked).
+
+    Fleet KPIs previously only walked *active* live pins — with 0 ενεργοί
+    the dashboard stayed at zeros even though Redis still held plate trails
+    (36h TTL). SCAN both key spaces and merge.
+    """
+    tid = str(tenant_id or "").strip()
+    if not tid:
+        return []
+
+    buckets: list[list[dict[str, Any]]] = []
+    seen_keys: set[str] = set()
+    per_key = limit_per_key or _max_points()
+
+    async def _consume(key: str) -> None:
+        if key in seen_keys:
+            return
+        seen_keys.add(key)
+        pts = await _load_key(key, limit=per_key)
+        if pts:
+            buckets.append(pts)
+
+    # Memory first (tests / Redis-down path).
+    for prefix in (f"{_PLATE_PREFIX}{tid}:", f"{_TRAIL_PREFIX}{tid}:"):
+        for key in list(_memory.keys()):
+            if key.startswith(prefix):
+                await _consume(key)
+
+    r = await _get_redis()
+    if r:
+        for pattern in (f"{_PLATE_PREFIX}{tid}:*", f"{_TRAIL_PREFIX}{tid}:*"):
+            try:
+                cursor = 0
+                scanned = 0
+                while scanned < 200 and len(seen_keys) < max_keys:
+                    cursor, keys = await r.scan(cursor=cursor, match=pattern, count=50)
+                    scanned += 1
+                    for key in keys or []:
+                        # Plate keys also match fleet:trail:{tid}:* via the shared
+                        # "fleet:trail:" prefix — skip them on the UUID pass.
+                        text_key = str(key)
+                        if pattern.startswith(_TRAIL_PREFIX) and text_key.startswith(_PLATE_PREFIX):
+                            continue
+                        await _consume(text_key)
+                        if len(seen_keys) >= max_keys:
+                            break
+                    if cursor == 0:
+                        break
+            except Exception:
+                logger.debug("Redis tenant trail SCAN skipped pattern=%s", pattern, exc_info=True)
+
+    if not buckets:
+        return []
+
+    merged: list[dict[str, Any]] = []
+    seen_pts: set[tuple[Any, ...]] = set()
+    for bucket in buckets:
+        for p in bucket:
+            try:
+                lat, lng = float(p["lat"]), float(p["lng"])
+            except (KeyError, TypeError, ValueError):
+                continue
+            key = (str(p.get("t") or p.get("recorded_at") or ""), round(lat, 6), round(lng, 6))
+            if key in seen_pts:
+                continue
+            seen_pts.add(key)
+            merged.append(p)
+
+    def _ts(p: dict[str, Any]) -> float:
+        raw = p.get("t") or p.get("recorded_at")
+        if not raw:
+            return 0.0
+        try:
+            return datetime.fromisoformat(str(raw).replace("Z", "+00:00")).timestamp()
+        except Exception:
+            return 0.0
+
+    merged.sort(key=_ts)
+    return merged
+
+
 async def drain_trail(tenant_id: str, vehicle_id: str) -> list[dict[str, Any]]:
     """Return all points and delete the vehicle trail key (shift end → history)."""
     tid = str(tenant_id or "").strip()
