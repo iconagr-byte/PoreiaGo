@@ -22,6 +22,13 @@ import {
   todayIsoDate,
 } from '../../lib/admin/fleetPlaybackNav.js';
 import {
+  collectFleetLoadPlates,
+  mergeVehicleRoutePayloads,
+  plateNorm,
+  resolveBusSelectValue,
+  resolveDriverSelectValue,
+} from '../../lib/admin/fleetPlaybackFilters.js';
+import {
   pathLengthKm,
   segmentGpsSessions,
   summarizeRoutePoints,
@@ -46,13 +53,6 @@ import {
   RouteAnalyticsCharts,
 } from './FleetRoutePlaybackExtras.jsx';
 import FleetExcursionReportPanel from './FleetExcursionReportPanel.jsx';
-
-function plateNorm(value) {
-  return String(value || '')
-    .trim()
-    .toUpperCase()
-    .replace(/\s+/g, '');
-}
 
 /**
  * Fit the route once when data/session changes — never again while the user
@@ -617,49 +617,77 @@ export default function FleetRoutePlayback() {
     setError(loadedHint ? String(loadedHint).trim() : '');
   }, []);
 
-  const resolveLoadIdentity = useCallback(() => {
-    let vid = String(vehicleId || '').trim();
-    let code = String(vehicleCode || '').trim();
-    if (!code && vid) {
-      const fromBus = busOptions.find(
-        (b) => b.id === vid || plateNorm(b.plate) === plateNorm(vid),
-      );
-      if (fromBus?.plate) code = String(fromBus.plate).trim();
-      const fromLive = liveVehicles.find(
-        (v) =>
-          String(v.vehicle_id) === vid || plateNorm(v.plate) === plateNorm(vid),
-      );
-      if (!code && fromLive?.plate) code = String(fromLive.plate).trim();
-    }
-    if (!vid && code) {
-      const fromBus = busOptions.find((b) => plateNorm(b.plate) === plateNorm(code));
-      if (fromBus?.id) vid = String(fromBus.id).trim();
-      const fromLive = liveVehicles.find((v) => plateNorm(v.plate) === plateNorm(code));
-      if (!vid && fromLive?.vehicle_id) vid = String(fromLive.vehicle_id).trim();
-    }
-    if (!code && driverId) {
-      const fromDriver = driverOptions.find((d) => String(d.id) === String(driverId));
-      if (fromDriver?.plate) {
-        code = String(fromDriver.plate).trim();
-        if (!vid && fromDriver.vehicle_id) vid = String(fromDriver.vehicle_id).trim();
+  const resolveLoadIdentity = useCallback(
+    (overrides = {}) => {
+      let vid = String(
+        overrides.vehicleId !== undefined ? overrides.vehicleId : vehicleId || '',
+      ).trim();
+      let code = String(
+        overrides.vehicleCode !== undefined ? overrides.vehicleCode : vehicleCode || '',
+      ).trim();
+      const effectiveDriverId = String(
+        overrides.driverId !== undefined ? overrides.driverId : driverId || '',
+      ).trim();
+      if (!code && vid) {
+        const fromBus = busOptions.find(
+          (b) => b.id === vid || plateNorm(b.plate) === plateNorm(vid),
+        );
+        if (fromBus?.plate) code = String(fromBus.plate).trim();
+        const fromLive = liveVehicles.find(
+          (v) =>
+            String(v.vehicle_id) === vid || plateNorm(v.plate) === plateNorm(vid),
+        );
+        if (!code && fromLive?.plate) code = String(fromLive.plate).trim();
       }
-    }
-    // Never send a plate-looking vehicleId as UUID path id.
-    if (vid && !/^[0-9a-f-]{36}$/i.test(vid) && plateNorm(vid) === plateNorm(code || vid)) {
-      if (!code) code = vid;
-      vid = '';
-    }
-    return { vid, code };
-  }, [vehicleId, vehicleCode, busOptions, liveVehicles, driverId, driverOptions]);
+      if (!vid && code) {
+        const fromBus = busOptions.find((b) => plateNorm(b.plate) === plateNorm(code));
+        if (fromBus?.id) vid = String(fromBus.id).trim();
+        const fromLive = liveVehicles.find((v) => plateNorm(v.plate) === plateNorm(code));
+        if (!vid && fromLive?.vehicle_id) vid = String(fromLive.vehicle_id).trim();
+      }
+      if (!code && effectiveDriverId) {
+        const fromDriver = driverOptions.find(
+          (d) => String(d.id) === String(effectiveDriverId),
+        );
+        if (fromDriver?.plate) {
+          code = String(fromDriver.plate).trim();
+          if (!vid && fromDriver.vehicle_id) vid = String(fromDriver.vehicle_id).trim();
+        }
+      }
+      // Never send a plate-looking vehicleId as UUID path id.
+      if (vid && !/^[0-9a-f-]{36}$/i.test(vid) && plateNorm(vid) === plateNorm(code || vid)) {
+        if (!code) code = vid;
+        vid = '';
+      }
+      return { vid, code, driverId: effectiveDriverId };
+    },
+    [vehicleId, vehicleCode, busOptions, liveVehicles, driverId, driverOptions],
+  );
 
-  const loadRoute = useCallback(async () => {
-    const tid = parseInt(tripId, 10);
+  const loadRoute = useCallback(async (overrides = {}) => {
+    const effectiveTripId =
+      overrides.tripId !== undefined ? overrides.tripId : tripId;
+    const tid = parseInt(effectiveTripId, 10);
     const hasTrip = Number.isFinite(tid) && tid >= 1;
-    const { vid, code } = resolveLoadIdentity();
+    const { vid, code, driverId: effectiveDriverId } = resolveLoadIdentity(overrides);
     // History is plate/vehicle scoped so prior days stay visible even when a
     // live trip_id is filled — trip-only fetch hides other excursions.
     const preferVehicle = Boolean(code || (vid && vid !== 'by-plate'));
-    if (!preferVehicle && !hasTrip) {
+    // «Όλοι οδηγοί» / «Όλα τα λεωφορεία» with no typed plate → load every
+    // known office plate for the day instead of failing empty.
+    const fleetPlates =
+      !preferVehicle && !hasTrip
+        ? collectFleetLoadPlates({
+            vehicleCode: code,
+            vehicleId: vid,
+            busOptions,
+            driverOptions,
+            liveVehicles,
+          })
+        : code
+          ? [code]
+          : [];
+    if (!preferVehicle && !hasTrip && fleetPlates.length === 0) {
       setError('Επιλέξτε οδηγό ή λεωφορείο (ή πινακίδα / δρομολόγιο) και πατήστε Φόρτωση');
       return;
     }
@@ -674,20 +702,40 @@ export default function FleetRoutePlayback() {
     setPlaying(false);
     try {
       const HISTORY_LIMIT = 50000;
-      const fetchOnce = async (rangeFrom, rangeTo) =>
-        preferVehicle
-          ? fetchVehicleRoute(vid || 'by-plate', {
+      const fetchPlates = async (plates, rangeFrom, rangeTo) => {
+        if (plates.length <= 1) {
+          const only = plates[0] || code;
+          return fetchVehicleRoute(vid || 'by-plate', {
+            from: rangeFrom,
+            to: rangeTo,
+            vehicleCode: only || undefined,
+            limit: HISTORY_LIMIT,
+          });
+        }
+        const rows = await Promise.all(
+          plates.map((plate) =>
+            fetchVehicleRoute('by-plate', {
               from: rangeFrom,
               to: rangeTo,
-              vehicleCode: code || undefined,
+              vehicleCode: plate,
               limit: HISTORY_LIMIT,
-            })
-          : fetchTripRoute(tid, {
-              from: rangeFrom,
-              to: rangeTo,
-              driverId: driverId.trim() || undefined,
-              limit: HISTORY_LIMIT,
-            });
+            }).catch(() => null),
+          ),
+        );
+        return mergeVehicleRoutePayloads(rows);
+      };
+      const fetchOnce = async (rangeFrom, rangeTo) => {
+        if (preferVehicle || (!hasTrip && fleetPlates.length > 0)) {
+          const plates = preferVehicle ? (code ? [code] : fleetPlates) : fleetPlates;
+          return fetchPlates(plates, rangeFrom, rangeTo);
+        }
+        return fetchTripRoute(tid, {
+          from: rangeFrom,
+          to: rangeTo,
+          driverId: effectiveDriverId || undefined,
+          limit: HISTORY_LIMIT,
+        });
+      };
 
       let data = await fetchOnce(from, to);
       // «Χθες» / μία ημέρα: if empty, widen the pad once (UTC vs Athens stamp skew).
@@ -742,7 +790,9 @@ export default function FleetRoutePlayback() {
     driverId,
     vehicleId,
     vehicleCode,
-    liveVehicles.length,
+    busOptions,
+    driverOptions,
+    liveVehicles,
     resolveLoadIdentity,
     applyRouteData,
   ]);
@@ -1006,13 +1056,25 @@ export default function FleetRoutePlayback() {
           <label className="text-sm">
             <span className="block text-[10px] uppercase font-bold text-gray-400 mb-1">Οδηγός</span>
             <select
-              value={driverId}
+              value={resolveDriverSelectValue(driverId, driverOptions)}
               disabled={catalogLoading && driverOptions.length === 0}
               onChange={(e) => {
                 const id = e.target.value;
                 setDriverId(id);
                 if (!id) {
+                  // «Όλοι οδηγοί» — keep plate/bus identity and reload so
+                  // yesterday / multi-day history does not go blank.
                   setDriverLabel('');
+                  setTripId('');
+                  const hasIdentity = Boolean(
+                    String(vehicleCode || '').trim() ||
+                      String(vehicleId || '').trim() ||
+                      busOptions.length > 0 ||
+                      driverOptions.some((d) => d.plate),
+                  );
+                  if (hasIdentity) {
+                    loadRoute({ driverId: '', tripId: '' });
+                  }
                   return;
                 }
                 const live = liveVehicles.find((v) => String(v.driver_id) === String(id));
@@ -1021,10 +1083,21 @@ export default function FleetRoutePlayback() {
                   return;
                 }
                 const match = driverOptions.find((d) => d.id === id);
+                const nextTrip = match?.trip_id ? String(match.trip_id) : '';
+                const nextVid = match?.vehicle_id || '';
+                const nextPlate = match?.plate || '';
                 setDriverLabel(match?.name || '');
-                setTripId(match?.trip_id ? String(match.trip_id) : '');
-                setVehicleId(match?.vehicle_id || '');
-                setVehicleCode(match?.plate || '');
+                setTripId(nextTrip);
+                setVehicleId(nextVid);
+                setVehicleCode(nextPlate);
+                // Catalog drivers used to only fill fields — user had to click
+                // Φόρτωση again and often saw an empty map after switching.
+                loadRoute({
+                  driverId: id,
+                  tripId: nextTrip,
+                  vehicleId: nextVid,
+                  vehicleCode: nextPlate,
+                });
               }}
               className="min-w-[160px] max-w-[220px] rounded-xl border border-gray-200 px-3 py-2 text-sm font-bold truncate"
             >
@@ -1042,13 +1115,15 @@ export default function FleetRoutePlayback() {
           <label className="text-sm">
             <span className="block text-[10px] uppercase font-bold text-gray-400 mb-1">Λεωφορείο</span>
             <select
-              value={vehicleId || vehicleCode}
+              value={resolveBusSelectValue(vehicleId, vehicleCode, busOptions)}
               disabled={catalogLoading && busOptions.length === 0}
               onChange={(e) => {
                 const id = e.target.value;
                 if (!id) {
                   setVehicleId('');
                   setVehicleCode('');
+                  // «Όλα τα λεωφορεία» → load every known office plate for the day.
+                  loadRoute({ vehicleId: '', vehicleCode: '' });
                   return;
                 }
                 const live = liveVehicles.find(
@@ -1063,14 +1138,25 @@ export default function FleetRoutePlayback() {
                 const match = busOptions.find(
                   (b) => b.id === id || plateNorm(b.plate) === plateNorm(id),
                 );
-                setTripId(match?.trip_id ? String(match.trip_id) : '');
-                setVehicleId(match?.id || id);
-                setVehicleCode(match?.plate || id);
+                const nextTrip = match?.trip_id ? String(match.trip_id) : '';
+                const nextVid = match?.id || id;
+                const nextPlate = match?.plate || id;
+                setTripId(nextTrip);
+                setVehicleId(nextVid);
+                setVehicleCode(nextPlate);
+                let nextDriverId = driverId;
                 if (match?.driver_id) {
-                  setDriverId(String(match.driver_id));
+                  nextDriverId = String(match.driver_id);
+                  setDriverId(nextDriverId);
                   const d = driverOptions.find((x) => x.id === String(match.driver_id));
                   setDriverLabel(d?.name || '');
                 }
+                loadRoute({
+                  tripId: nextTrip,
+                  vehicleId: nextVid,
+                  vehicleCode: nextPlate,
+                  driverId: nextDriverId,
+                });
               }}
               className="min-w-[140px] max-w-[200px] rounded-xl border border-gray-200 px-3 py-2 text-sm font-bold truncate"
             >
