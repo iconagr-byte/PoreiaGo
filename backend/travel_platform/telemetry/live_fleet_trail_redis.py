@@ -433,7 +433,9 @@ async def load_all_tenant_trails(
 
     r = await _get_redis()
     if r:
-        for pattern in (f"{_PLATE_PREFIX}{tid}:*", f"{_TRAIL_PREFIX}{tid}:*"):
+        plate_pattern = f"{_PLATE_PREFIX}{tid}:*"
+        uid_pattern = f"{_TRAIL_PREFIX}{tid}:*"
+        for pattern in (plate_pattern, uid_pattern):
             try:
                 cursor = 0
                 scanned = 0
@@ -441,10 +443,9 @@ async def load_all_tenant_trails(
                     cursor, keys = await r.scan(cursor=cursor, match=pattern, count=50)
                     scanned += 1
                     for key in keys or []:
-                        # Plate keys also match fleet:trail:{tid}:* via the shared
-                        # "fleet:trail:" prefix — skip them on the UUID pass.
                         text_key = str(key)
-                        if pattern.startswith(_TRAIL_PREFIX) and text_key.startswith(_PLATE_PREFIX):
+                        # On the UUID pass skip plate keys (already scanned above).
+                        if pattern == uid_pattern and text_key.startswith(_PLATE_PREFIX):
                             continue
                         await _consume(text_key)
                         if len(seen_keys) >= max_keys:

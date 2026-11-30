@@ -72,6 +72,48 @@ def test_load_all_tenant_trails_includes_parked_plate_rings():
     asyncio.run(run())
 
 
+def test_load_all_tenant_trails_redis_scan_keeps_plate_keys(monkeypatch):
+    """Regression: plate keys share prefix with trail keys and must not be skipped on plate SCAN."""
+    import json
+    from travel_platform.telemetry import live_fleet_trail_redis as mod
+
+    tid = "tenant-redis-scan"
+    plate_key = f"fleet:trail:plate:{tid}:EEX5670"
+    uid_key = f"fleet:trail:{tid}:uuid-1"
+    store = {
+        plate_key: [
+            json.dumps({"lat": 38.25, "lng": 21.73, "s": 40, "t": "2026-11-30T08:00:00+00:00", "bus_plate": "EEX5670"}),
+            json.dumps({"lat": 38.26, "lng": 21.74, "s": 45, "t": "2026-11-30T08:05:00+00:00", "bus_plate": "EEX5670"}),
+        ],
+        uid_key: [
+            json.dumps({"lat": 38.30, "lng": 21.80, "s": 50, "t": "2026-11-30T09:00:00+00:00"}),
+        ],
+    }
+
+    class _FakeRedis:
+        async def scan(self, cursor=0, match=None, count=100):
+            prefix = (match or "").rstrip("*")
+            matched = [k for k in store if k.startswith(prefix)]
+            return 0, matched
+
+        async def lrange(self, key, start, end):
+            return list(store.get(key, []))
+
+    async def _fake_get_redis():
+        return _FakeRedis()
+
+    monkeypatch.setattr(mod, "_get_redis", _fake_get_redis)
+
+    async def run():
+        pts = await mod.load_all_tenant_trails(tid, limit_per_key=100)
+        lats = [round(p["lat"], 2) for p in pts]
+        assert 38.25 in lats
+        assert 38.26 in lats
+        assert 38.30 in lats
+
+    asyncio.run(run())
+
+
 def test_plate_trail_survives_vehicle_id_rotation():
     """Full-day history must stay on the plate key when the live UUID changes."""
     from travel_platform.telemetry.live_fleet_trail_redis import (

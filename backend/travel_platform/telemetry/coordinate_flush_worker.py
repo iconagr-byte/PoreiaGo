@@ -42,11 +42,10 @@ async def flush_coordinates_batch() -> int:
     if not batch:
         return 0
 
-    # Prefer root database session — same engine Fleet KPIs / route history read.
     try:
-        from database import AsyncSessionLocal
-    except ImportError:
         from app.core.database import AsyncSessionLocal
+    except ImportError:
+        from database import AsyncSessionLocal
 
     inserted = 0
     async with AsyncSessionLocal() as session:

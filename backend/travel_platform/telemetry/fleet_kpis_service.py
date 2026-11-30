@@ -132,10 +132,14 @@ def _build_payload_from_points(
     to_time: datetime | None,
     days: int,
     point_rows: list[dict[str, Any]],
+    active_drivers_now: int | None = None,
     error: str | None = None,
 ) -> dict[str, Any]:
-    live = get_live_fleet()
-    active = len(live.list_active(tenant_id))
+    if active_drivers_now is None:
+        live = get_live_fleet()
+        active = len(live.list_active(tenant_id))
+    else:
+        active = int(active_drivers_now)
     alerts = count_alerts_since(str(tenant_id), from_time=from_time, to_time=to_time)
 
     gps_points = len(point_rows)
@@ -227,6 +231,7 @@ def _empty_payload(
     from_time: datetime,
     to_time: datetime | None,
     days: int,
+    active_drivers_now: int | None = None,
     error: str | None = None,
 ) -> dict[str, Any]:
     return _build_payload_from_points(
@@ -235,6 +240,7 @@ def _empty_payload(
         to_time=to_time,
         days=days,
         point_rows=[],
+        active_drivers_now=active_drivers_now,
         error=error,
     )
 
@@ -248,6 +254,7 @@ def _merge_aggregate_with_samples(
     summary_row: dict[str, Any] | None,
     daily_rows: list[dict[str, Any]],
     sample_rows: list[dict[str, Any]],
+    active_drivers_now: int | None = None,
 ) -> dict[str, Any]:
     """Prefer SQL aggregate counts; use sampled points for distance / top trips."""
     payload = _build_payload_from_points(
@@ -256,6 +263,7 @@ def _merge_aggregate_with_samples(
         to_time=to_time,
         days=days,
         point_rows=sample_rows,
+        active_drivers_now=active_drivers_now,
         error=None,
     )
     if not summary_row:
@@ -300,15 +308,18 @@ async def _query_db_points(
     params: dict[str, Any] = {
         "tenant_id": str(tenant_id),
         "from_time": from_time,
-        "to_time": to_time,
         "slow_speed": SLOW_SPEED_KMH,
-        "sample_cap": _DISTANCE_SAMPLE_CAP,
     }
+    to_clause = ""
+    if to_time is not None:
+        params["to_time"] = to_time
+        to_clause = "AND recorded_at <= :to_time"
+    sample_cap = int(_DISTANCE_SAMPLE_CAP)
 
-    summary_sql = """
+    summary_sql = f"""
         SELECT
             COUNT(*)::bigint AS gps_points,
-            COUNT(DISTINCT driver_id)::int AS drivers_with_gps,
+            COUNT(DISTINCT COALESCE(driver_id::text, NULLIF(raw_payload->>'driver_id', '')))::int AS drivers_with_gps,
             COUNT(DISTINCT trip_id)::int AS trips_tracked,
             COALESCE(AVG(speed_kmh), 0)::float AS avg_speed_kmh,
             CASE
@@ -318,23 +329,23 @@ async def _query_db_points(
         FROM trip_coordinates
         WHERE tenant_id = CAST(:tenant_id AS uuid)
           AND recorded_at >= :from_time
-          AND (:to_time IS NULL OR recorded_at <= :to_time)
+          {to_clause}
     """
-    daily_sql = """
+    daily_sql = f"""
         SELECT
             (date_trunc('day', recorded_at AT TIME ZONE 'UTC'))::date AS day,
             COUNT(*)::int AS gps_points,
-            COUNT(DISTINCT driver_id)::int AS drivers,
+            COUNT(DISTINCT COALESCE(driver_id::text, NULLIF(raw_payload->>'driver_id', '')))::int AS drivers,
             COUNT(DISTINCT trip_id)::int AS trips
         FROM trip_coordinates
         WHERE tenant_id = CAST(:tenant_id AS uuid)
           AND recorded_at >= :from_time
-          AND (:to_time IS NULL OR recorded_at <= :to_time)
+          {to_clause}
         GROUP BY 1
         ORDER BY 1
     """
     # Even-span sample for distance / top trips (same idea as route history).
-    sample_sql = """
+    sample_sql = f"""
         SELECT
             trip_id,
             driver_id,
@@ -347,8 +358,12 @@ async def _query_db_points(
         FROM (
             SELECT
                 trip_id,
-                driver_id,
-                vehicle_id,
+                COALESCE(driver_id::text, NULLIF(raw_payload->>'driver_id', '')) AS driver_id,
+                COALESCE(
+                    vehicle_id::text,
+                    NULLIF(raw_payload->>'bus_plate', ''),
+                    NULLIF(raw_payload->>'vehicle_code', '')
+                ) AS vehicle_id,
                 recorded_at,
                 speed_kmh,
                 ST_Y(geom::geometry) AS lat,
@@ -359,24 +374,29 @@ async def _query_db_points(
             FROM trip_coordinates
             WHERE tenant_id = CAST(:tenant_id AS uuid)
               AND recorded_at >= :from_time
-              AND (:to_time IS NULL OR recorded_at <= :to_time)
+              {to_clause}
         ) ranked
         WHERE rn = 1
            OR rn = cnt
            OR (
-             :sample_cap > 2
+             {sample_cap} > 2
              AND MOD(
                (rn - 1)::bigint,
-               GREATEST(1, CEIL((cnt - 1)::numeric / GREATEST(1, :sample_cap - 1)))::bigint
+               GREATEST(1, CEIL((cnt - 1)::numeric / GREATEST(1, {sample_cap} - 1)))::bigint
              ) = 0
            )
         ORDER BY recorded_at ASC
-        LIMIT :sample_cap
+        LIMIT {sample_cap}
     """
 
     summary = (await session.execute(text(summary_sql), params)).mappings().first()
     daily = (await session.execute(text(daily_sql), params)).mappings().all()
-    samples = (await session.execute(text(sample_sql), params)).mappings().all()
+    samples = []
+    if summary and int(summary.get("gps_points") or 0) > 0:
+        try:
+            samples = (await session.execute(text(sample_sql), params)).mappings().all()
+        except Exception as exc:
+            logger.warning("fleet KPIs sample query failed: %s", exc)
     return (
         dict(summary) if summary else None,
         [dict(r) for r in daily],
@@ -589,7 +609,7 @@ async def _fallback_live_points(
                     speed_kmh=p.get("s") if p.get("s") is not None else p.get("speed_kmh"),
                     trip_id=p.get("trip_id"),
                     driver_id=p.get("driver_id"),
-                    vehicle_id=p.get("vehicle_id"),
+                    vehicle_id=p.get("vehicle_id") or p.get("bus_plate") or p.get("vehicle_code"),
                 )
                 if len(points) >= _DISTANCE_SAMPLE_CAP:
                     return points
@@ -597,6 +617,18 @@ async def _fallback_live_points(
         logger.debug("KPI Redis trail fallback skipped", exc_info=True)
 
     return points
+
+
+async def _resolve_active_now(tenant_id: UUID) -> int:
+    live = get_live_fleet()
+    try:
+        rows = await live.list_active_for_admin_async(tenant_id)
+        return len(rows or [])
+    except Exception:
+        try:
+            return len(live.list_active(tenant_id) or [])
+        except Exception:
+            return 0
 
 
 async def fetch_fleet_kpis(
@@ -613,6 +645,8 @@ async def fetch_fleet_kpis(
         effective_from = datetime.now(timezone.utc) - timedelta(days=effective_days)
     if effective_from is None:
         effective_from = datetime.now(timezone.utc) - timedelta(days=DEFAULT_DAYS)
+
+    active_now = await _resolve_active_now(tenant_id)
 
     db_error: str | None = None
     summary_row: dict[str, Any] | None = None
@@ -656,6 +690,7 @@ async def fetch_fleet_kpis(
             summary_row=summary_row,
             daily_rows=daily_rows,
             sample_rows=sample_rows,
+            active_drivers_now=active_now,
         )
 
     # DB empty or down → show Redis / buffer history so the office still sees km.
@@ -671,6 +706,7 @@ async def fetch_fleet_kpis(
             to_time=to_time,
             days=effective_days,
             point_rows=fallback_points,
+            active_drivers_now=active_now,
             # Soft: do not keep the permanent "σε προετοιμασία" banner when we have data.
             error=None,
         )
@@ -684,6 +720,7 @@ async def fetch_fleet_kpis(
             summary_row=summary_row,
             daily_rows=daily_rows,
             sample_rows=sample_rows,
+            active_drivers_now=active_now,
         )
 
     # Truly empty — never stick a permanent "database prep" banner; empty KPIs are enough.
@@ -692,5 +729,6 @@ async def fetch_fleet_kpis(
         from_time=effective_from,
         to_time=to_time,
         days=effective_days,
+        active_drivers_now=active_now,
         error=None,
     )
