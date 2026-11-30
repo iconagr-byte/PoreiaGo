@@ -1473,41 +1473,7 @@ export default function FleetRoutePlayback() {
               ) : null}
             </div>
 
-            <RouteAnalyticsCharts
-              section="stats"
-              points={points}
-              index={index}
-              totalKm={totalKm}
-              maxSpeed={routeStats.maxSpeed || 0}
-              movingAvg={routeStats.movingAvg || 0}
-              durationMin={routeDurationMin}
-              onSelectIndex={(idx) => {
-                setPlaying(false);
-                setIndex(idx);
-              }}
-            />
-
-            <FleetExcursionReportPanel
-              points={points}
-              plate={vehicleCode || ''}
-              driverName={driverLabel || ''}
-              tripId={parseInt(tripId, 10) || null}
-              tripTitle={
-                driverLabel
-                  ? `Εκδρομή · ${driverLabel}`
-                  : vehicleCode
-                    ? `Εκδρομή · ${vehicleCode}`
-                    : 'Εκδρομή λεωφορείου'
-              }
-              dateLabel={filterHint || ''}
-              sessionLabel={
-                activeSession ? `Διαδρομή ${activeSession.index}` : 'Όλη η διαδρομή'
-              }
-              officeName={officeBrand.name || ''}
-              officeLogoUrl={officeBrand.logoUrl || ''}
-              onError={(msg) => setError(msg)}
-            />
-
+            {/* Map first — report / charts / stop timeline scroll below. */}
             <div className="relative h-[min(68vh,720px)] rounded-[26px] overflow-hidden border border-black/[0.06] shadow-level-2 ring-1 ring-black/[0.02]">
               <div className="pointer-events-none absolute left-3 top-3 z-[500] max-w-[min(100%-1.5rem,280px)]">
                 <ActiveFleetPanel
@@ -1653,6 +1619,41 @@ export default function FleetRoutePlayback() {
                 <span className="h-2 w-4 rounded-sm" style={{ background: '#dc2626' }} /> 90+
               </span>
             </div>
+
+            <RouteAnalyticsCharts
+              section="stats"
+              points={points}
+              index={index}
+              totalKm={totalKm}
+              maxSpeed={routeStats.maxSpeed || 0}
+              movingAvg={routeStats.movingAvg || 0}
+              durationMin={routeDurationMin}
+              onSelectIndex={(idx) => {
+                setPlaying(false);
+                setIndex(idx);
+              }}
+            />
+
+            <FleetExcursionReportPanel
+              points={points}
+              plate={vehicleCode || ''}
+              driverName={driverLabel || ''}
+              tripId={parseInt(tripId, 10) || null}
+              tripTitle={
+                driverLabel
+                  ? `Εκδρομή · ${driverLabel}`
+                  : vehicleCode
+                    ? `Εκδρομή · ${vehicleCode}`
+                    : 'Εκδρομή λεωφορείου'
+              }
+              dateLabel={filterHint || ''}
+              sessionLabel={
+                activeSession ? `Διαδρομή ${activeSession.index}` : 'Όλη η διαδρομή'
+              }
+              officeName={officeBrand.name || ''}
+              officeLogoUrl={officeBrand.logoUrl || ''}
+              onError={(msg) => setError(msg)}
+            />
 
             <RouteAnalyticsCharts
               section="charts"

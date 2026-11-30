@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import tempfile
 import unittest
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import patch
 
@@ -179,14 +180,15 @@ class FleetRentalStoreTests(unittest.TestCase):
 
     def test_customer_cancel_confirmed_only(self) -> None:
         v = self._vehicle(plate_number="ΡΕΝΤ-CXL")
+        future_start = datetime.now(timezone.utc) + timedelta(days=10)
         booking = store.create_booking(
             self.tid,
             {
                 "vehicle_id": v["id"],
                 "client_name": "Κώστας",
                 "client_email": "kostas@example.com",
-                "start_time": "2026-12-01T10:00:00+00:00",
-                "end_time": "2026-12-02T10:00:00+00:00",
+                "start_time": future_start.isoformat(),
+                "end_time": (future_start + timedelta(days=1)).isoformat(),
                 "pickup_location": "Γραφείο",
             },
         )
@@ -199,14 +201,15 @@ class FleetRentalStoreTests(unittest.TestCase):
         vehicle = store.get_vehicle(self.tid, v["id"])
         self.assertEqual(vehicle["current_status"], "AVAILABLE")
 
+        later_start = future_start + timedelta(days=5)
         again = store.create_booking(
             self.tid,
             {
                 "vehicle_id": v["id"],
                 "client_name": "Κώστας",
                 "client_email": "kostas@example.com",
-                "start_time": "2026-12-05T10:00:00+00:00",
-                "end_time": "2026-12-06T10:00:00+00:00",
+                "start_time": later_start.isoformat(),
+                "end_time": (later_start + timedelta(days=1)).isoformat(),
                 "pickup_location": "Γραφείο",
             },
         )

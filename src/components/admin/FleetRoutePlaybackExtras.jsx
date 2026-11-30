@@ -218,7 +218,7 @@ export function RouteAnalyticsCharts({
   movingAvg = 0,
   durationMin = null,
   onSelectIndex,
-  /** 'stats' | 'charts' | 'all' — keep KPIs above the map, charts below */
+  /** 'stats' | 'charts' | 'all' — KPIs / charts sit below the map */
   section = 'all',
 }) {
   const [chartsOpen, setChartsOpen] = useState(false);
