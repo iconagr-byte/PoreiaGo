@@ -115,6 +115,7 @@ function SocialRow({ contact }) {
 }
 
 function ExploreLinks({ tripsEnabled, rentEnabled, showFleet, className = '' }) {
+  const { t } = useRentLang();
   const rentOnly = Boolean(rentEnabled && !tripsEnabled);
   return (
     <ul className={`sf-footer__list ${className}`.trim()}>
