@@ -43,7 +43,17 @@ export function resolvePlaybackDateRange(dateKey, customDate = '', { padHours } 
     const [yy, mm, dd] = y.split('-').map(Number);
     return localDayRangeIso(new Date(yy, mm - 1, dd), dayPad);
   }
-  if (dateKey === '7d') return localDaysRangeIso(7);
+  if (dateKey === '7d') {
+    // Soft pad: Teltonika/PostGIS mix UTC-aware and Athens-local naive stamps.
+    const pad = padHours ?? 8;
+    const base = localDaysRangeIso(7);
+    if (!pad) return base;
+    const start = new Date(base.from);
+    start.setTime(start.getTime() - pad * 3600_000);
+    const end = new Date(base.to);
+    end.setTime(end.getTime() + pad * 3600_000);
+    return { from: start.toISOString(), to: end.toISOString() };
+  }
   if (dateKey === 'custom' && /^\d{4}-\d{2}-\d{2}$/.test(customDate)) {
     const [y, m, d] = customDate.split('-').map(Number);
     return localDayRangeIso(new Date(y, m - 1, d), dayPad);

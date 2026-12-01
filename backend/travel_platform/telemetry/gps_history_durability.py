@@ -7,10 +7,12 @@ Pipeline (all offices / tenants):
   Teltonika TCP :5027  ─┐
   Driver app GPS        ─┼─► process_telemetry_payload
                          ├─► in-memory buffer → PostGIS trip_coordinates (every ~15s)
-                         └─► Redis live trail  → snapshot to history (every ~2min)
+                         └─► Redis live trail  → incremental watermark snapshot (~2min)
 
 Auto-purge is disabled (keep forever). Manual delete only via admin purge API.
 Failed PostGIS commits re-queue the batch — points are not silently dropped.
+Snapshots only enqueue NEW Redis points (watermark) so the capped buffer cannot
+drop older days before they reach PostGIS / before Redis TTL (~36h) expires.
 """
 
 from __future__ import annotations

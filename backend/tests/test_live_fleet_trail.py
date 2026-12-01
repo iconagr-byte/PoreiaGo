@@ -194,6 +194,68 @@ def test_process_telemetry_buffers_history_and_trail(monkeypatch):
     asyncio.run(run())
 
 
+def test_snapshot_watermark_skips_already_copied_points():
+    """Periodic Redis→buffer snapshot must not re-flood the capped deque."""
+    from travel_platform.telemetry.trail_history_flush import (
+        _advance_watermark,
+        _filter_points_for_snapshot,
+        _read_watermark,
+        clear_snapshot_watermarks_for_tests,
+    )
+
+    clear_snapshot_watermarks_for_tests()
+    tid, plate = "tenant-wm", "EEX5670"
+    older = {"t": "2026-12-01T08:00:00+00:00", "lat": 38.1, "lng": 23.7}
+    newer = {"t": "2026-12-01T09:00:00+00:00", "lat": 38.2, "lng": 23.8}
+    assert _read_watermark(tid, plate) is None
+    cold = _filter_points_for_snapshot([older, newer], watermark=None)
+    # Cold start keeps recent points (both within default 3h window when run "now").
+    assert len(cold) >= 1
+    _advance_watermark(tid, plate, [older, newer])
+    assert _read_watermark(tid, plate) == newer["t"]
+    assert _filter_points_for_snapshot([older, newer], watermark=newer["t"]) == []
+    brand_new = {"t": "2026-12-01T09:05:00+00:00", "lat": 38.3, "lng": 23.9}
+    only_new = _filter_points_for_snapshot(
+        [older, newer, brand_new],
+        watermark=newer["t"],
+    )
+    assert only_new == [brand_new]
+    clear_snapshot_watermarks_for_tests()
+
+
+def test_process_telemetry_prefers_gps_recorded_at_for_history():
+    """Teltonika AVL dumps must keep device GPS time in trip_coordinates."""
+    from uuid import uuid4
+
+    from travel_platform.telemetry.coordinate_buffer import drain_batch
+    from travel_platform.telemetry.processor import process_telemetry_payload
+
+    async def run():
+        tid = str(uuid4())
+        gps_ts = "2026-11-30T14:22:11+00:00"
+        recv_ts = datetime.now(timezone.utc).isoformat()
+        clear_buffer_for_tests()
+        await process_telemetry_payload(
+            {
+                "tenant_id": tid,
+                "vehicle_code": "EEX5670",
+                "bus_plate": "EEX5670",
+                "latitude": 40.52,
+                "longitude": 22.20,
+                "speed_kmh": 40,
+                "engine_status": "on",
+                "source": "teltonika",
+                "recorded_at": recv_ts,
+                "gps_recorded_at": gps_ts,
+            },
+        )
+        batch = drain_batch(limit=10)
+        assert len(batch) == 1
+        assert batch[0].recorded_at.isoformat().startswith("2026-11-30T14:22:11")
+
+    asyncio.run(run())
+
+
 def test_drain_trail_clears_and_persist_queues_history(monkeypatch):
     async def _noop_flush():
         return 0

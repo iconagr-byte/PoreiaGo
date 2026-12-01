@@ -148,6 +148,10 @@ async def process_telemetry_payload(payload: dict) -> NormalizedTelemetry:
     _live.apply_update(vehicle_id, update, idle_seconds=idle_sec)
 
     # Durable history + live trail for every GPS source (driver PWA + Teltonika).
+    # Prefer device GPS time for history/trails — Teltonika AVL dumps after
+    # reconnect would otherwise collapse onto server receive time and vanish
+    # from prior-day Route History windows.
+    history_at = _history_recorded_at(update, raw)
     try:
         from travel_platform.telemetry.coordinate_buffer import BufferedCoordinate, push_coordinate
 
@@ -168,7 +172,7 @@ async def process_telemetry_payload(payload: dict) -> NormalizedTelemetry:
                 heading_deg=raw.get("heading_deg")
                 if raw.get("heading_deg") is not None
                 else None,
-                recorded_at=update.recorded_at,
+                recorded_at=history_at,
                 raw={
                     **{k: v for k, v in raw.items() if k not in {"accel_x", "accel_y", "accel_z"}},
                     "vehicle_id": str(vehicle_id),
@@ -192,7 +196,7 @@ async def process_telemetry_payload(payload: dict) -> NormalizedTelemetry:
             lng=float(update.longitude),
             speed_kmh=float(update.speed_kmh or 0),
             heading_deg=raw.get("heading_deg"),
-            recorded_at=update.recorded_at,
+            recorded_at=history_at,
             trip_id=update.trip_id,
             driver_id=str(raw.get("driver_id")) if raw.get("driver_id") else None,
             vehicle_code=str(
@@ -310,6 +314,25 @@ async def process_telemetry_payload(payload: dict) -> NormalizedTelemetry:
         route_deviation=route_deviation,
         driving_event=driving_event,
     )
+
+
+def _history_recorded_at(update: TelemetryUpdate, raw: dict) -> datetime:
+    """Device GPS clock for durable history; fall back to live receive time."""
+    gps_raw = raw.get("gps_recorded_at")
+    if isinstance(gps_raw, datetime):
+        dt = gps_raw
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt
+    if isinstance(gps_raw, str) and gps_raw.strip():
+        try:
+            dt = datetime.fromisoformat(gps_raw.replace("Z", "+00:00"))
+            if dt.tzinfo is None:
+                dt = dt.replace(tzinfo=timezone.utc)
+            return dt
+        except ValueError:
+            pass
+    return update.recorded_at
 
 
 def _parse_payload(payload: dict) -> TelemetryUpdate:
