@@ -1,45 +1,51 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import PlatformBrand from './PlatformBrand.jsx';
+import PublicLangPill from '../shared/PublicLangPill.jsx';
+import { useRentLang } from '../../hooks/useRentLang.js';
 import '../../styles/platform-marketing-header.css';
 
-const BUS_LINKS = [
-  {
-    href: '#session-buses',
-    label: 'Εκδρομές & λεωφορεία',
-    hint: 'Κρατήσεις, GPS, στόλος',
-    icon: 'directions_bus',
-  },
-  {
-    href: '#platform-trips',
-    label: 'Εκδρομές',
-    hint: 'Κάρτες ταξιδιών & κρατήσεις',
-    icon: 'map',
-  },
-  {
-    href: '#our-fleet',
-    label: 'Στόλος',
-    hint: 'Λεωφορεία γραφείου',
-    icon: 'directions_bus',
-  },
-  {
-    href: '#session-wallet',
-    label: 'My Wallet',
-    hint: 'QR εισιτήριο στο κινητό',
-    icon: 'account_balance_wallet',
-  },
-  {
-    href: '#features',
-    label: 'Λειτουργίες',
-    hint: 'GPS, QR, πίνακας, email',
-    icon: 'apps',
-  },
-];
+function busLinks(t) {
+  return [
+    {
+      href: '#session-buses',
+      label: t('nav_buses_excursions'),
+      hint: t('nav_buses_hint'),
+      icon: 'directions_bus',
+    },
+    {
+      href: '#platform-trips',
+      label: t('trips'),
+      hint: t('nav_trips_hint'),
+      icon: 'map',
+    },
+    {
+      href: '#our-fleet',
+      label: t('fleet'),
+      hint: t('nav_fleet_hint'),
+      icon: 'directions_bus',
+    },
+    {
+      href: '#session-wallet',
+      label: 'My Wallet',
+      hint: t('nav_wallet_hint'),
+      icon: 'account_balance_wallet',
+    },
+    {
+      href: '#features',
+      label: t('nav_features'),
+      hint: t('nav_features_hint'),
+      icon: 'apps',
+    },
+  ];
+}
 
 /**
  * PoreiaGo marketing homepage header — desktop dropdown beside the mark.
  */
 export default function PlatformMarketingHeader() {
+  const { t } = useRentLang();
+  const BUS_LINKS = busLinks(t);
   const [busOpen, setBusOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const busMenuId = useId();
@@ -87,7 +93,7 @@ export default function PlatformMarketingHeader() {
       <div className="pm-header-inner">
         <PlatformBrand variant="light" />
 
-        <nav className="pm-nav" aria-label="Κύριο μενού">
+        <nav className="pm-nav" aria-label={t('main_menu')}>
           <div className="pm-nav-cluster pm-nav-cluster--bus" ref={busWrapRef}>
             <button
               type="button"
@@ -100,14 +106,14 @@ export default function PlatformMarketingHeader() {
               <span className="material-symbols-outlined pm-nav-trigger-icon" aria-hidden>
                 directions_bus
               </span>
-              <span>Λεωφορεία</span>
+              <span>{t('buses')}</span>
               <span className="material-symbols-outlined pm-nav-chevron" aria-hidden>
                 expand_more
               </span>
             </button>
             {busOpen ? (
               <div id={busMenuId} className="pm-nav-dropdown" role="menu">
-                <p className="pm-nav-dropdown-kicker">Υπηρεσίες λεωφορείου</p>
+                <p className="pm-nav-dropdown-kicker">{t('bus_services')}</p>
                 {BUS_LINKS.map((item) => (
                   <a
                     key={item.href}
@@ -136,14 +142,15 @@ export default function PlatformMarketingHeader() {
               <span className="material-symbols-outlined" aria-hidden>
                 car_rental
               </span>
-              Ενοικιάσεις
+              {t('rentals')}
             </Link>
           </div>
         </nav>
 
         <div className="pm-header-actions">
+          <PublicLangPill variant="light" className="pm-header-lang" />
           <Link to="/admin/login" className="pm-header-login pm-header-desktop-only">
-            Σύνδεση
+            {t('login')}
           </Link>
           <Link
             to="/wallet"
@@ -161,7 +168,7 @@ export default function PlatformMarketingHeader() {
             className="pm-header-menu-btn"
             aria-expanded={mobileOpen}
             aria-controls="pm-mobile-panel"
-            aria-label={mobileOpen ? 'Κλείσιμο μενού' : 'Άνοιγμα μενού'}
+            aria-label={mobileOpen ? t('close_menu') : t('open_menu')}
             onClick={() => setMobileOpen((o) => !o)}
           >
             <span className="material-symbols-outlined" aria-hidden>
@@ -173,21 +180,21 @@ export default function PlatformMarketingHeader() {
 
       {mobileOpen ? (
         <div id="pm-mobile-panel" className="pm-mobile">
-          <nav className="pm-mobile-nav" aria-label="Μενού κινητού">
+          <nav className="pm-mobile-nav" aria-label={t('mobile_menu')}>
             <section className="pm-mobile-section">
               <p className="pm-mobile-label">
                 <span className="material-symbols-outlined" aria-hidden>
                   info
                 </span>
-                Ξεκινήστε εδώ
+                {t('start_here')}
               </p>
               <a href="#choose-service" className="pm-mobile-link" onClick={closeAll}>
                 <span className="material-symbols-outlined" aria-hidden>
                   door_open
                 </span>
                 <span>
-                  <strong>Διαλέξτε υπηρεσία</strong>
-                  <em>Λεωφορεία ή Ενοικιάσεις</em>
+                  <strong>{t('choose_service')}</strong>
+                  <em>{t('buses_or_rent')}</em>
                 </span>
               </a>
             </section>
@@ -197,7 +204,7 @@ export default function PlatformMarketingHeader() {
                 <span className="material-symbols-outlined" aria-hidden>
                   directions_bus
                 </span>
-                Λεωφορεία
+                {t('buses')}
               </p>
               {BUS_LINKS.map((item) => (
                 <a key={item.href} href={item.href} className="pm-mobile-link" onClick={closeAll}>
@@ -217,15 +224,15 @@ export default function PlatformMarketingHeader() {
                 <span className="material-symbols-outlined" aria-hidden>
                   car_rental
                 </span>
-                Ενοικιάσεις
+                {t('rentals')}
               </p>
               <Link to="/rent" className="pm-mobile-link pm-mobile-link--rent" onClick={closeAll}>
                 <span className="material-symbols-outlined" aria-hidden>
                   car_rental
                 </span>
                 <span>
-                  <strong>Ενοικιάσεις οχημάτων</strong>
-                  <em>Ασφάλεια · οδική βοήθεια · συμβόλαιο</em>
+                  <strong>{t('vehicle_rentals')}</strong>
+                  <em>{t('rent_em')}</em>
                 </span>
               </Link>
               <Link to="/rent" className="pm-mobile-link pm-mobile-link--rent" onClick={closeAll}>
@@ -233,15 +240,15 @@ export default function PlatformMarketingHeader() {
                   open_in_new
                 </span>
                 <span>
-                  <strong>Σελίδα ενοικιάσεων</strong>
-                  <em>Πλήρης εμπειρία · /rent</em>
+                  <strong>{t('rent_page')}</strong>
+                  <em>{t('rent_page_em')}</em>
                 </span>
               </Link>
             </section>
 
             <div className="pm-mobile-footer">
               <Link to="/admin/login" className="pm-mobile-login" onClick={closeAll}>
-                Σύνδεση γραφείου
+                {t('office_login')}
               </Link>
               <Link
                 to="/wallet"
@@ -254,7 +261,7 @@ export default function PlatformMarketingHeader() {
                 My Wallet
               </Link>
               <Link to="/grafeia" className="pm-mobile-login" onClick={closeAll}>
-                Συμβόλαια
+                {t('contracts')}
               </Link>
             </div>
           </nav>

@@ -1,4 +1,5 @@
 import { useDeferredValue, useEffect, useMemo, useState } from 'react';
+import { useRentLang } from '../hooks/useRentLang.js';
 import { useLocation, useNavigate, Navigate } from 'react-router-dom';
 import {
   getCustomerEmail,
@@ -117,6 +118,7 @@ function rememberPreferredVehicle(vehicle) {
 }
 
 function RentalGuestPreviewApp({ onRequireLogin, onPickVehicle } = {}) {
+  const { t } = useRentLang();
   const isMobile = useRentMobile();
   const navigate = useNavigate();
   const [branding, setBranding] = useState(() => resolveRentAppBranding({}, { guest: true }));
@@ -453,13 +455,13 @@ function RentalGuestPreviewApp({ onRequireLogin, onPickVehicle } = {}) {
                   onChange={setFleetFilters}
                 />
 
-                <section className="rent-land-band rent-land-band--pick" aria-label="Στόλος ενοικίασης">
+                <section className="rent-land-band rent-land-band--pick" aria-label={t('fleet_rental')}>
                   <div className="rent-land-inner rent-land-inner--pick">
                     <header className="rent-pick-head">
                       <div className="rent-pick-head-main">
-                        <p className="rent-pick-eyebrow">Στόλος</p>
+                        <p className="rent-pick-eyebrow">{t('fleet')}</p>
                         <h2 className="rent-pick-head-title">
-                          Επίλεξε όχημα
+                          {t('pick_vehicle')}
                           <span className="rent-pick-count">{filteredHomeFleet.length}</span>
                         </h2>
                         <p className="rent-pick-head-sub">{fleetSubtitle}</p>
@@ -473,7 +475,7 @@ function RentalGuestPreviewApp({ onRequireLogin, onPickVehicle } = {}) {
                               <span className="material-symbols-outlined" aria-hidden>
                                 filter_alt_off
                               </span>
-                              Καθαρισμός φίλτρων
+                              {t('clear_filters')}
                             </button>
                           </div>
                         ) : null}
@@ -505,14 +507,14 @@ function RentalGuestPreviewApp({ onRequireLogin, onPickVehicle } = {}) {
                               type="search"
                               value={homeQuery}
                               onChange={(e) => setHomeQuery(e.target.value)}
-                              placeholder="Αναζήτηση μοντέλου…"
-                              aria-label="Αναζήτηση οχήματος"
+                              placeholder={t('search') + '…'}
+                              aria-label={t('search')}
                             />
                             {homeQuery ? (
                               <button
                                 type="button"
                                 className="rent-pick-search-clear"
-                                aria-label="Καθαρισμός αναζήτησης"
+                                aria-label={t('clear_search')}
                                 onClick={(e) => {
                                   e.preventDefault();
                                   setHomeQuery('');
@@ -531,9 +533,9 @@ function RentalGuestPreviewApp({ onRequireLogin, onPickVehicle } = {}) {
                               onChange={(e) => setFleetSort(e.target.value)}
                               aria-label="Ταξινόμηση"
                             >
-                              <option value="default">Προεπιλογή</option>
-                              <option value="price_asc">Τιμή ↑</option>
-                              <option value="price_desc">Τιμή ↓</option>
+                              <option value="default">{t('sort_default')}</option>
+                              <option value="price_asc">{t('sort_price_asc')}</option>
+                              <option value="price_desc">{t('sort_price_desc')}</option>
                             </select>
                           </label>
                         </div>
@@ -541,7 +543,7 @@ function RentalGuestPreviewApp({ onRequireLogin, onPickVehicle } = {}) {
                     </header>
 
                     {fleetLoading ? (
-                      <p className="rent-home-fleet-empty">Φόρτωση στόλου…</p>
+                      <p className="rent-home-fleet-empty">{t('loading_fleet')}</p>
                     ) : filteredHomeFleet.length ? (
                       <div className="rent-offer-list rent-offer-list--guest">
                         {filteredHomeFleet.map((v, index) => (
@@ -550,8 +552,8 @@ function RentalGuestPreviewApp({ onRequireLogin, onPickVehicle } = {}) {
                             vehicle={v}
                             recommended={index === 0}
                             totalPrice={v.daily_rate_eur}
-                            priceKicker="από / ημέρα"
-                            ctaLabel="Επιλογή"
+                            priceKicker={t('from_per_day')}
+                            ctaLabel={t('select')}
                             onSelect={() => goToServicesStep(v)}
                             onOpenDetails={() => setDetailVehicle(v)}
                           />
@@ -564,8 +566,8 @@ function RentalGuestPreviewApp({ onRequireLogin, onPickVehicle } = {}) {
                         </span>
                         <p>
                           {searchActive
-                            ? 'Δεν υπάρχει διαθέσιμο όχημα για αυτές τις ημερομηνίες.'
-                            : 'Δεν βρέθηκαν οχήματα με αυτά τα φίλτρα.'}
+                            ? t('no_vehicle')
+                            : t('no_vehicle_match')}
                         </p>
                         {homeCategory || homeQuery || sidebarFiltersActive ? (
                           <button
@@ -573,7 +575,7 @@ function RentalGuestPreviewApp({ onRequireLogin, onPickVehicle } = {}) {
                             className="rent-pick-empty-reset"
                             onClick={clearAllFleetFilters}
                           >
-                            Καθαρισμός φίλτρων
+                            {t('clear_filters')}
                           </button>
                         ) : null}
                       </div>
@@ -741,6 +743,7 @@ function RentalAuthGate() {
 }
 
 function RentalAuthenticatedApp({ walletFocus = false } = {}) {
+  const { t } = useRentLang();
   const isMobile = useRentMobile();
   const location = useLocation();
   const [branding, setBranding] = useState(() => resolveRentAppBranding({}));
@@ -946,9 +949,9 @@ function RentalAuthenticatedApp({ walletFocus = false } = {}) {
 
               <div className="rent-home-stack">
                 <RentalInstallPrompt force />
-                <section className="rent-home-fleet" aria-label="Στόλος ενοικίασης">
+                <section className="rent-home-fleet" aria-label={t('fleet_rental')}>
                   <div className="rent-home-fleet-head">
-                    <h2>Στόλος ενοικίασης</h2>
+                    <h2>{t('fleet_rental')}</h2>
                     <button
                       type="button"
                       className="rent-home-fleet-link"
@@ -978,7 +981,7 @@ function RentalAuthenticatedApp({ walletFocus = false } = {}) {
                     </div>
                   </div>
                   {fleetLoading ? (
-                    <p className="rent-home-fleet-empty">Φόρτωση στόλου…</p>
+                    <p className="rent-home-fleet-empty">{t('loading_fleet')}</p>
                   ) : filteredHomeFleet.length ? (
                     <div className="rent-offer-list rent-offer-list--home">
                       {filteredHomeFleet.map((v, index) => (
@@ -987,8 +990,8 @@ function RentalAuthenticatedApp({ walletFocus = false } = {}) {
                           vehicle={v}
                           recommended={index === 0}
                           totalPrice={v.daily_rate_eur}
-                          priceKicker="από / ημέρα"
-                          ctaLabel="Επιλογή"
+                          priceKicker={t('from_per_day')}
+                          ctaLabel={t('select')}
                           onSelect={() => pickVehicle(v)}
                           onOpenDetails={() => setDetailVehicle(v)}
                         />

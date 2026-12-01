@@ -3,7 +3,7 @@
  * Visible without an active booking — guest home, /rent/services, account help.
  */
 import { RENT_SERVICE_FEATURES, rentServiceCopy } from '../../lib/rental/rentServicesCatalog.js';
-import { getRentLang, t } from '../../lib/rental/rentI18n.js';
+import { useRentLang } from '../../hooks/useRentLang.js';
 
 export default function RentalServicesShowcase({
   compact = false,
@@ -11,9 +11,9 @@ export default function RentalServicesShowcase({
   ctaLabel,
   showCta = true,
 } = {}) {
-  const lang = getRentLang();
-  const heading = t('services_title', lang);
-  const lead = t('services_lead', lang);
+  const { lang, t } = useRentLang();
+  const heading = t('services_title');
+  const lead = t('services_lead');
 
   return (
     <section
@@ -21,7 +21,7 @@ export default function RentalServicesShowcase({
       aria-label={heading}
     >
       <div className="rent-services-head">
-        <span className="rent-services-kicker">{t('services_kicker', lang)}</span>
+        <span className="rent-services-kicker">{t('services_kicker')}</span>
         <h2 className="rent-services-title">{heading}</h2>
         <p className="rent-services-lead">{lead}</p>
       </div>
@@ -43,13 +43,12 @@ export default function RentalServicesShowcase({
         })}
       </ul>
 
-      {showCta && typeof onCta === 'function' ? (
-        <button type="button" className="rent-services-cta" onClick={onCta}>
-          <span className="material-symbols-outlined" aria-hidden>
-            directions_car
-          </span>
-          {ctaLabel || t('services_cta', lang)}
-        </button>
+      {showCta ? (
+        <div className="rent-services-cta-wrap">
+          <button type="button" className="rent-services-cta" onClick={onCta}>
+            {ctaLabel || t('services_cta')}
+          </button>
+        </div>
       ) : null}
     </section>
   );

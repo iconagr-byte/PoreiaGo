@@ -5,6 +5,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { RENT_SERVICE_FEATURES, rentServiceCopy } from '../../lib/rental/rentServicesCatalog.js';
 import { rentCategoryLabel } from '../../lib/rental/demoRentFleet.js';
+import { useRentLang } from '../../hooks/useRentLang.js';
 
 const HOME_CATEGORIES = ['', 'CAR', 'VAN', 'MINIBUS'];
 
@@ -69,6 +70,8 @@ export default function RentalGuestLanding({
   contactEmail = '',
   contactPhone = '',
 }) {
+  const { lang } = useRentLang();
+
   const [homeCategory, setHomeCategory] = useState('');
   const [homeQuery, setHomeQuery] = useState('');
   const [visible, setVisible] = useState(false);
@@ -182,7 +185,7 @@ export default function RentalGuestLanding({
           </p>
           <ul className="rent-landing-services-list">
             {RENT_SERVICE_FEATURES.map((feature) => {
-              const copy = rentServiceCopy(feature, 'el');
+              const copy = rentServiceCopy(feature, lang);
               return (
                 <li key={feature.id} className="rent-landing-service">
                   <span className="rent-landing-service-icon" aria-hidden>
