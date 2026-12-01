@@ -1,4 +1,11 @@
 import { enrichRentVehicle } from '../../lib/rental/rentFleetEnrichment.js';
+import { useRentLang } from '../../hooks/useRentLang.js';
+import {
+  rentCatLabel,
+  rentFuelDisplay,
+  rentGearDisplay,
+  rentLuggageDisplay,
+} from '../../lib/rental/rentI18n.js';
 
 /**
  * Vehicle result card — competitor-inspired stack (class → specs → photo → total).
@@ -10,16 +17,21 @@ export default function RentOfferCard({
   recommended = false,
   totalPrice = null,
   compareAt = null,
-  priceKicker = 'Συνολική τιμή',
+  priceKicker = '',
   ctaLabel = '',
   onSelect,
   onOpenDetails,
   as = 'article',
 } = {}) {
+  const { t, lang } = useRentLang();
   const v = enrichRentVehicle(vehicle);
   const cover = v.photo_urls?.[0] || v.photo_url || '';
-  const classTitle = String(v.category_label || v.size_label || v.display_headline || 'Όχημα').trim();
-  const modelLine = `${v.model || 'Όχημα'}${v.similar_label ? ` ${v.similar_label}` : ''}`;
+  const classTitle = rentCatLabel(
+    v.category || v.category_label || v.size_label,
+    lang,
+  );
+  const modelName = v.model || t('vehicle');
+  const modelLine = `${modelName} ${t('or_similar')}`;
 
   const seatsLabel =
     Number(v.seating_capacity) > 0
@@ -28,17 +40,15 @@ export default function RentOfferCard({
   const bagsLabel =
     Number(v.luggage_bags) > 0
       ? `${v.luggage_bags}`
-      : String(v.luggage_label || '').replace(/^x/i, '') || '—';
-  const fuelLabel = String(v.fuel || v.fuel_type || '').trim() || 'A/C';
-  const gearLabel = /αυτόματο/i.test(String(v.transmission || ''))
-    ? 'Αυτόματο'
-    : 'Χειροκίνητο';
+      : rentLuggageDisplay(v.luggage || v.luggage_label, 0, lang) || '—';
+  const fuelLabel = rentFuelDisplay(v.fuel || v.fuel_type, lang);
+  const gearLabel = rentGearDisplay(v.transmission || v.transmission_key, lang);
 
   const specs = [
-    { icon: 'person', label: seatsLabel, title: 'Επιβάτες' },
-    { icon: 'luggage', label: bagsLabel, title: 'Αποσκευές' },
-    { icon: 'local_gas_station', label: fuelLabel, title: 'Καύσιμο' },
-    { icon: 'settings', label: gearLabel, title: 'Κιβώτιο' },
+    { icon: 'person', label: seatsLabel, title: t('passengers') },
+    { icon: 'luggage', label: bagsLabel, title: t('luggage') },
+    { icon: 'local_gas_station', label: fuelLabel, title: t('fuel') },
+    { icon: 'settings', label: gearLabel, title: t('gearbox') },
   ];
 
   const total =
@@ -54,6 +64,9 @@ export default function RentOfferCard({
       ? Number(compareAt)
       : null;
   const priceIsDaily = totalPrice == null && v.suggested_total == null && v.daily_rate_eur != null;
+  const kicker = priceIsDaily
+    ? t('from_per_day')
+    : String(priceKicker || '').trim() || t('from_per_day');
 
   const Tag = as === 'button' ? 'button' : 'article';
   const tagProps =
@@ -67,14 +80,14 @@ export default function RentOfferCard({
       {...tagProps}
       aria-pressed={as === 'button' ? selected : undefined}
     >
-      {recommended ? <span className="rent-offer-badge">Προτεινόμενο</span> : null}
+      {recommended ? <span className="rent-offer-badge">{t('recommended')}</span> : null}
 
       <header className="rent-offer-head">
         <h3 className="rent-offer-class">{classTitle}</h3>
         <p className="rent-offer-model">{modelLine}</p>
       </header>
 
-      <ul className="rent-offer-specs" aria-label="Χαρακτηριστικά">
+      <ul className="rent-offer-specs" aria-label={t('features')}>
         {specs.map((s) => (
           <li key={s.icon} title={s.title}>
             <span className="material-symbols-outlined" aria-hidden>
@@ -94,7 +107,7 @@ export default function RentOfferCard({
           if (onOpenDetails) onOpenDetails(vehicle);
           else onSelect?.(vehicle);
         }}
-        aria-label={`Φωτογραφία ${v.model || 'οχήματος'}`}
+        aria-label={t('photo_of', { name: modelName })}
       >
         {cover ? (
           <img src={cover} alt="" loading="lazy" />
@@ -107,7 +120,7 @@ export default function RentOfferCard({
 
       <footer className="rent-offer-foot">
         <div className="rent-offer-price-block">
-          <span className="rent-offer-kicker">{priceIsDaily ? 'από / ημέρα' : priceKicker}</span>
+          <span className="rent-offer-kicker">{kicker}</span>
           <div className="rent-offer-prices">
             {total != null && Number.isFinite(total) ? (
               <strong className="rent-offer-price">€{Math.round(total)}</strong>
@@ -136,7 +149,7 @@ export default function RentOfferCard({
               }
             }}
           >
-            {ctaLabel || (selected ? 'Επιλεγμένο' : 'Επιλογή')}
+            {ctaLabel || (selected ? t('selected') : t('select'))}
             <span className="material-symbols-outlined" aria-hidden>
               arrow_forward
             </span>

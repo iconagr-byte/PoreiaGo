@@ -9,6 +9,7 @@ import {
   rentCategoryLabel,
   rentCategoryMeta,
 } from './rentVehicleCategories.js';
+import { rentHomeCategoryLabel as rentHomeCategoryLabelI18n } from './rentI18n.js';
 
 const DEMO_PHOTO_BY_MODEL = Object.fromEntries(
   DEMO_RENT_FLEET.map((v) => [String(v.model || '').trim().toLowerCase(), v.photo_url]),
@@ -299,7 +300,6 @@ export const RENT_HOME_TRUST = [
   { icon: 'no_crash', label: 'Έλεγχος πριν την αναχώρηση' },
 ];
 
-export function homeCategoryLabel(code) {
-  if (!code) return 'Όλα';
-  return rentCategoryLabel(code) || code;
+export function homeCategoryLabel(code, lang) {
+  return rentHomeCategoryLabelI18n(code, lang);
 }

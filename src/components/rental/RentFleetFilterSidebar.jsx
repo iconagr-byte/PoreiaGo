@@ -12,6 +12,8 @@ import {
   toggleRentFilterValue,
 } from '../../lib/rental/rentFleetFilters.js';
 import { useRentMobile } from '../../lib/rental/rentDevice.js';
+import { useRentLang } from '../../hooks/useRentLang.js';
+import { rentLuggageBagsLabel } from '../../lib/rental/rentI18n.js';
 
 function FilterCheck({ id, label, count, checked, onChange }) {
   return (
@@ -36,6 +38,7 @@ export default function RentFleetFilterSidebar({
   filters = EMPTY_RENT_FLEET_FILTERS,
   onChange,
 } = {}) {
+  const { t, lang } = useRentLang();
   const isMobile = useRentMobile();
   const [extrasOpen, setExtrasOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -61,7 +64,7 @@ export default function RentFleetFilterSidebar({
       className={`rent-side-filters${isMobile ? ' rent-side-filters--mobile' : ''}${
         bodyOpen ? ' is-open' : ''
       }`}
-      aria-label="Φίλτρα στόλου"
+      aria-label={t('filters_aria')}
     >
       <div className="rent-side-filters-card">
         <header className="rent-side-filters-head">
@@ -75,14 +78,14 @@ export default function RentFleetFilterSidebar({
               <span className="material-symbols-outlined" aria-hidden>
                 tune
               </span>
-              <h3>Φίλτρα</h3>
-              {active ? <span className="rent-side-filters-badge">ενεργά</span> : null}
+              <h3>{t('filters')}</h3>
+              {active ? <span className="rent-side-filters-badge">{t('filters_active')}</span> : null}
               <span className="material-symbols-outlined rent-side-filters-chevron" aria-hidden>
                 {bodyOpen ? 'expand_less' : 'expand_more'}
               </span>
             </button>
           ) : (
-            <h3>Φίλτρα</h3>
+            <h3>{t('filters')}</h3>
           )}
           {active ? (
             <button
@@ -90,20 +93,20 @@ export default function RentFleetFilterSidebar({
               className="rent-side-filters-clear"
               onClick={() => onChange?.({ ...EMPTY_RENT_FLEET_FILTERS })}
             >
-              Καθαρισμός
+              {t('clear')}
             </button>
           ) : null}
         </header>
 
         {bodyOpen ? <div className="rent-side-filters-body">
         <section className="rent-side-filters-section">
-          <h4>Τοποθεσία</h4>
+          <h4>{t('location')}</h4>
           <div className="rent-side-filters-list">
             {RENT_FILTER_LOCATIONS.map((opt) => (
               <FilterCheck
                 key={opt.id}
                 id={`rent-loc-${opt.id}`}
-                label={opt.label}
+                label={t(`filter_loc_${opt.id}`)}
                 count={facets.locations[opt.id]}
                 checked={(filters.locations || []).includes(opt.id)}
                 onChange={() =>
@@ -115,13 +118,13 @@ export default function RentFleetFilterSidebar({
         </section>
 
         <section className="rent-side-filters-section">
-          <h4>Κιβώτιο</h4>
+          <h4>{t('gearbox')}</h4>
           <div className="rent-side-filters-list">
             {RENT_FILTER_TRANSMISSIONS.map((opt) => (
               <FilterCheck
                 key={opt.id}
                 id={`rent-tr-${opt.id}`}
-                label={opt.label}
+                label={t(`filter_tr_${opt.id}`)}
                 count={facets.transmissions[opt.id]}
                 checked={(filters.transmissions || []).includes(opt.id)}
                 onChange={() =>
@@ -136,13 +139,13 @@ export default function RentFleetFilterSidebar({
         </section>
 
         <section className="rent-side-filters-section">
-          <h4>Τύπος καυσίμου</h4>
+          <h4>{t('fuel_type')}</h4>
           <div className="rent-side-filters-list">
             {RENT_FILTER_FUEL_TYPES.map((opt) => (
               <FilterCheck
                 key={opt.id}
                 id={`rent-fuel-${opt.id}`}
-                label={opt.label}
+                label={t(`filter_fuel_${opt.id}`)}
                 count={facets.fuelTypes?.[opt.id]}
                 checked={(filters.fuelTypes || []).includes(opt.id)}
                 onChange={() =>
@@ -154,16 +157,14 @@ export default function RentFleetFilterSidebar({
         </section>
 
         <section className="rent-side-filters-section">
-          <h4>Extras</h4>
-          <p className="rent-side-filters-hint">
-            Εμφάνιση οχημάτων με αυτά τα extras διαθέσιμα
-          </p>
+          <h4>{t('extras')}</h4>
+          <p className="rent-side-filters-hint">{t('extras_hint')}</p>
           <div className="rent-side-filters-list">
             {extras.map((opt) => (
               <FilterCheck
                 key={opt.id}
                 id={`rent-ex-${opt.id}`}
-                label={opt.label}
+                label={t(`filter_ex_${opt.id}`)}
                 count={facets.extras[opt.id]}
                 checked={(filters.extras || []).includes(opt.id)}
                 onChange={() =>
@@ -179,7 +180,9 @@ export default function RentFleetFilterSidebar({
               onClick={() => setExtrasOpen((v) => !v)}
               aria-expanded={extrasOpen}
             >
-              {extrasOpen ? 'Λιγότερα' : `Εμφάνιση όλων (${RENT_FILTER_EXTRAS.length})`}
+              {extrasOpen
+                ? t('show_less')
+                : t('show_all_n', { n: RENT_FILTER_EXTRAS.length })}
               <span className="material-symbols-outlined" aria-hidden>
                 {extrasOpen ? 'expand_less' : 'expand_more'}
               </span>
@@ -188,16 +191,14 @@ export default function RentFleetFilterSidebar({
         </section>
 
         <section className="rent-side-filters-section">
-          <h4>Χωρητικότητα αποσκευών</h4>
-          <p className="rent-side-filters-hint">
-            Βάσει βαλίτσας ≈ 62 × 42 × 25 cm
-          </p>
+          <h4>{t('luggage_capacity')}</h4>
+          <p className="rent-side-filters-hint">{t('luggage_hint')}</p>
           <div className="rent-side-filters-list">
             {RENT_FILTER_LUGGAGE.map((opt) => (
               <FilterCheck
                 key={opt.id}
                 id={`rent-bag-${opt.id}`}
-                label={opt.label}
+                label={rentLuggageBagsLabel(opt.id, lang)}
                 count={facets.luggage[opt.id]}
                 checked={(filters.luggage || []).includes(opt.id)}
                 onChange={() =>
