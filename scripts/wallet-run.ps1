@@ -223,6 +223,18 @@ Write-Host "==> cap:sync:packaged (native Google Sign-In)" -ForegroundColor Cyan
 npm.cmd run cap:sync:packaged
 if ($LASTEXITCODE -ne 0) { throw "sync failed" }
 
+# Remote/live WebView (server.url) loads the public site inside the app — looks like
+# Chrome, not PoreiaGo. Packaged builds must never keep a leftover --live URL.
+$capAssetsCfg = Join-Path $repo "android\app\src\main\assets\capacitor.config.json"
+if (-not (Test-Path -LiteralPath $capAssetsCfg)) {
+  throw "Missing android assets capacitor.config.json after sync"
+}
+$capAssetsJson = Get-Content -LiteralPath $capAssetsCfg -Raw -ErrorAction SilentlyContinue
+if ($capAssetsJson -match '"url"\s*:\s*"https?://') {
+  throw "Packaged sync still has server.url — app would open as a website. Re-run npm run cap:sync:packaged (never cap:sync:live)."
+}
+Write-Host "OK: no remote server.url (packaged PoreiaGo program)" -ForegroundColor Green
+
 $settingsGradle = Join-Path $repo "android\capacitor.settings.gradle"
 $settingsText = Get-Content -LiteralPath $settingsGradle -Raw -ErrorAction SilentlyContinue
 if (-not $settingsText -or $settingsText -notmatch 'capgo-capacitor-social-login') {

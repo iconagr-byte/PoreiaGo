@@ -105,8 +105,8 @@ if (-not (Test-Path $cfgPath)) {
   throw "ERROR: missing $cfgPath - sync did not copy assets"
 }
 $cfg = Get-Content $cfgPath -Raw
-if ($cfg -match '"server"') {
-  throw "ERROR: capacitor.config still has server.url - packaged sync failed"
+if ($cfg -match '"url"\s*:\s*"https?://') {
+  throw "ERROR: capacitor.config still has server.url - packaged sync failed (would open as website)"
 }
 
 $androidDir = Join-Path $root "android"

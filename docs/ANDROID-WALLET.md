@@ -34,9 +34,11 @@ No office picker. No “scan QR to find office” as the main path.
 
 ## Windows rebuild (preferred)
 
-Rebuild native whenever Wallet UI/nav changes land on `main`. Stale `android/app/src/main/assets/public` is gitignored — only a fresh `npm run build` + `npx cap sync android` (or `wallet-run.ps1`) picks up the new WebView bundle. Current packaged app version: **1.0.15** (`versionCode` 15).
+Rebuild native whenever Wallet UI/nav changes land on `main`. Stale `android/app/src/main/assets/public` is gitignored — only a fresh `npm run build` + `npx cap sync android` (or `wallet-run.ps1`) picks up the new WebView bundle. Current packaged app version: **1.0.32** (`versionCode` 32).
 
 **Always build from `main`.** Do not use old feature branches. `wallet-run.ps1` defaults to `-Branch main`.
+
+**Never use `npm run cap:sync:live` for tablets/phones.** That sets Capacitor `server.url` (remote WebView) so the app loads the public website inside the shell and looks like Chrome — not the PoreiaGo program. Always `cap:sync:packaged` / `wallet-run.ps1`.
 
 ### Preferred path: `wallet-run.ps1` (not Studio Run)
 

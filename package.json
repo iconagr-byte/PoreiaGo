@@ -14,6 +14,7 @@
     "cap:sync": "node scripts/cap-wallet-sync.mjs --packaged",
     "cap:sync:live": "node scripts/cap-wallet-sync.mjs --live https://www.achilliotravel.com",
     "cap:sync:packaged": "node scripts/cap-wallet-sync.mjs --packaged",
+    "cap:sync:native": "node scripts/cap-wallet-sync.mjs --packaged",
     "cap:app:sync": "node scripts/cap-wallet-sync.mjs --packaged",
     "cap:app:sync:packaged": "node scripts/cap-wallet-sync.mjs --packaged",
     "cap:driver:sync": "node scripts/cap-driver-sync.mjs --packaged",

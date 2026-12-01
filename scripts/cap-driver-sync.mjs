@@ -55,22 +55,23 @@ if (!existsSync(androidDir)) {
 }
 
 const driverCfg = JSON.parse(readFileSync(driverCfgPath, 'utf8'));
+// Keep document navigation off office/marketing hosts so --live leftovers
+// cannot turn the APK into a website shell. API calls use VITE_NATIVE_API_BASE.
 const packagedServer = {
   androidScheme: 'https',
-  allowNavigation: [
-    'https://www.achilliotravel.com/*',
-    'https://achilliotravel.com/*',
-    'https://www.poreiago.com/*',
-    'https://*.poreiago.com/*',
-  ],
+  allowNavigation: [],
 };
 
 if (wantLive) {
   const url = (args[liveIdx + 1] || 'https://www.achilliotravel.com').replace(/\/$/, '');
   driverCfg.server = { ...packagedServer, url, cleartext: false };
+  console.warn('WARNING: driver --live remote WebView looks like a website, not the app.');
   console.log(`Capacitor Driver: live WebView → ${url}`);
 } else {
-  driverCfg.server = { ...packagedServer };
+  const server = { ...packagedServer };
+  delete server.url;
+  delete server.cleartext;
+  driverCfg.server = server;
   console.log('Capacitor Driver: packaged (local dist) → /driver');
 }
 

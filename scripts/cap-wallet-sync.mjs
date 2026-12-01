@@ -6,7 +6,10 @@
  * Usage:
  *   node scripts/cap-wallet-sync.mjs              # packaged dist (default)
  *   node scripts/cap-wallet-sync.mjs --packaged   # same
- *   node scripts/cap-wallet-sync.mjs --live [URL] # remote WebView (optional)
+ *   node scripts/cap-wallet-sync.mjs --live [URL] # remote WebView (DEV ONLY)
+ *
+ * Packaged builds must NOT set server.url — that mode loads the public website
+ * inside the WebView and looks like Chrome, not the PoreiaGo program.
  *
  * Google Sign-In on Android uses native Credential Manager (@capgo/capacitor-social-login),
  * not GIS inside the WebView — so packaged https://localhost is fine for auth.
@@ -23,12 +26,12 @@ const cfgPath = path.join(root, 'capacitor.config.json');
 const args = process.argv.slice(2);
 
 const cfg = JSON.parse(readFileSync(cfgPath, 'utf8'));
+// Do NOT allowNavigation to office/marketing hosts — that lets the WebView
+// navigate into the public website and the app stops feeling like PoreiaGo.
+// API traffic uses CapacitorHttp / fetch (VITE_NATIVE_API_BASE), not document nav.
 const packagedServer = {
   androidScheme: 'https',
   allowNavigation: [
-    'https://www.achilliotravel.com/*',
-    'https://achilliotravel.com/*',
-    'https://www.poreiago.com/*',
     'https://accounts.google.com/*',
     'https://*.googleusercontent.com/*',
   ],
@@ -50,10 +53,20 @@ const wantLive = liveIdx >= 0;
 if (wantLive) {
   const url = (args[liveIdx + 1] || 'https://www.achilliotravel.com').replace(/\/$/, '');
   cfg.server = { ...packagedServer, url, cleartext: false };
+  console.warn('');
+  console.warn('WARNING: remote/live WebView mode — the app will LOOK LIKE A WEBSITE.');
+  console.warn(`  server.url = ${url}`);
+  console.warn('  For the real PoreiaGo program use: npm run cap:sync:packaged');
+  console.warn('  (or scripts/wallet-run.ps1 — never --live for tablets/phones)');
+  console.warn('');
   console.log(`Capacitor: live WebView → ${url}`);
 } else {
-  cfg.server = { ...packagedServer };
-  console.log('Capacitor: packaged (local dist) + native Google Sign-In');
+  // Explicitly drop any leftover server.url from a previous --live run.
+  const server = { ...packagedServer };
+  delete server.url;
+  delete server.cleartext;
+  cfg.server = server;
+  console.log('Capacitor: packaged (local dist) + native Google Sign-In — no remote website');
 }
 
 writeFileSync(cfgPath, `${JSON.stringify(cfg, null, 2)}\n`);
@@ -147,6 +160,21 @@ if (existsSync(assetsCfg)) {
   if (assets.appId !== 'com.poreiago.wallet') {
     console.error(`ERROR: Expected appId com.poreiago.wallet, got ${assets.appId}`);
     process.exit(1);
+  }
+  const remoteUrl = assets?.server?.url;
+  if (!wantLive && remoteUrl) {
+    console.error(
+      `ERROR: packaged sync left server.url=${remoteUrl} — app would open as a website.\n` +
+        'Remove server.url and re-run npm run cap:sync:packaged',
+    );
+    process.exit(1);
+  }
+  if (wantLive && !remoteUrl) {
+    console.error('ERROR: --live sync did not write server.url into android assets');
+    process.exit(1);
+  }
+  if (!wantLive) {
+    console.log('OK: packaged Capacitor config has no server.url (native program, not website)');
   }
   console.log('OK: canonical package com.poreiago.wallet');
 }
