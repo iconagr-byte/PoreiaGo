@@ -61,6 +61,10 @@ def pending_count() -> int:
         return len(_buffer)
 
 
+def buffer_capacity() -> int:
+    return int(_MAX_POINTS)
+
+
 def peek_matching(
     *,
     tenant_id: str,

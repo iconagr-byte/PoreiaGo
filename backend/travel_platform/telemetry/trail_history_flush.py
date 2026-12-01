@@ -5,10 +5,15 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
-from datetime import datetime, timezone
+import threading
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
-from travel_platform.telemetry.coordinate_buffer import BufferedCoordinate, push_coordinate
+from travel_platform.telemetry.coordinate_buffer import (
+    BufferedCoordinate,
+    pending_count,
+    push_coordinate,
+)
 from travel_platform.telemetry.live_fleet_trail_redis import (
     drain_plate_trail,
     drain_trail,
@@ -19,6 +24,15 @@ logger = logging.getLogger(__name__)
 
 # Default 2 min — Redis→PostGIS safety net while office browsers are closed.
 _SNAPSHOT_INTERVAL_SEC = float(os.getenv("FLEET_TRAIL_SNAPSHOT_SEC", "120"))
+# Leave headroom in the 50k in-memory buffer so live Teltonika/driver points
+# are not silently dropped when snapshots re-copy Redis trails.
+_SNAPSHOT_BUFFER_HEADROOM = int(os.getenv("FLEET_TRAIL_SNAPSHOT_HEADROOM", "5000"))
+# Cold-start cap: without a watermark, only enqueue recent Redis points.
+_SNAPSHOT_COLD_HOURS = float(os.getenv("FLEET_TRAIL_SNAPSHOT_COLD_HOURS", "3"))
+
+_wm_lock = threading.Lock()
+# tenant|plate → last ISO timestamp already enqueued by the periodic snapshot.
+_snapshot_watermarks: dict[str, str] = {}
 
 
 def _parse_recorded_at(value: Any) -> datetime:
@@ -34,6 +48,61 @@ def _parse_recorded_at(value: Any) -> datetime:
     if dt.tzinfo is None:
         dt = dt.replace(tzinfo=timezone.utc)
     return dt
+
+
+def _wm_key(tenant_id: str, plate_or_tag: str) -> str:
+    return f"{str(tenant_id).strip()}|{str(plate_or_tag).strip().upper()}"
+
+
+def _point_ts(point: dict[str, Any]) -> str:
+    return str(point.get("t") or point.get("recorded_at") or "")
+
+
+def _filter_points_for_snapshot(
+    points: list[dict[str, Any]],
+    *,
+    watermark: str | None,
+) -> list[dict[str, Any]]:
+    """Keep only NEW Redis points so snapshots do not re-flood the capped buffer.
+
+    Live GPS already enqueues every accepted fix into the coordinate buffer.
+    Re-copying the entire Redis trail every 2 minutes was overflowing the
+    50k deque (silent drop) while Redis TTL (~36h) still held the day — so
+    «7 ημέρες» looked empty after ~1–2 days.
+    """
+    if not points:
+        return []
+    if watermark:
+        return [p for p in points if _point_ts(p) > watermark]
+    # Process restart: only the last few hours — older points should already
+    # be in PostGIS from prior flushes / snapshots.
+    cutoff = datetime.now(timezone.utc) - timedelta(hours=max(0.5, _SNAPSHOT_COLD_HOURS))
+    cutoff_iso = cutoff.isoformat()
+    return [p for p in points if _point_ts(p) >= cutoff_iso]
+
+
+def _advance_watermark(tenant_id: str, plate_or_tag: str, points: list[dict[str, Any]]) -> None:
+    if not points:
+        return
+    newest = max((_point_ts(p) for p in points), default="")
+    if not newest:
+        return
+    key = _wm_key(tenant_id, plate_or_tag)
+    with _wm_lock:
+        prev = _snapshot_watermarks.get(key) or ""
+        if newest > prev:
+            _snapshot_watermarks[key] = newest
+
+
+def _read_watermark(tenant_id: str, plate_or_tag: str) -> str | None:
+    key = _wm_key(tenant_id, plate_or_tag)
+    with _wm_lock:
+        return _snapshot_watermarks.get(key)
+
+
+def clear_snapshot_watermarks_for_tests() -> None:
+    with _wm_lock:
+        _snapshot_watermarks.clear()
 
 
 def _enqueue_trail_points(
@@ -161,15 +230,36 @@ async def persist_vehicle_trail_to_history(
 
 
 async def snapshot_live_trails_to_history() -> int:
-    """Copy (do not drain) plate trails into PostGIS so deploys / offline buses keep the day.
+    """Copy *new* Redis trail points into PostGIS (incremental watermark).
 
     Walks active pins *and* SCAN of Redis plate/vehicle trails so parked buses
     (0 ενεργοί) still land in trip_coordinates for Δείκτες στόλου.
+
+    Does NOT re-enqueue the full trail every cycle — that flooded the capped
+    in-memory buffer and made older days disappear after Redis TTL (~36h).
     """
     try:
         from travel_platform.telemetry.live_fleet_trail_redis import load_all_tenant_trails
         from travel_platform.telemetry.processor import get_live_fleet
     except Exception:
+        return 0
+
+    # Protect live ingress: if the buffer is nearly full, skip this cycle and
+    # let the flush worker catch up first.
+    try:
+        from travel_platform.telemetry.coordinate_buffer import buffer_capacity
+
+        capacity = buffer_capacity()
+    except Exception:
+        capacity = 50_000
+    pending = pending_count()
+    if pending >= max(0, capacity - _SNAPSHOT_BUFFER_HEADROOM):
+        logger.warning(
+            "Skipping trail snapshot — buffer pending=%s capacity=%s headroom=%s",
+            pending,
+            capacity,
+            _SNAPSHOT_BUFFER_HEADROOM,
+        )
         return 0
 
     live = get_live_fleet()
@@ -246,9 +336,16 @@ async def snapshot_live_trails_to_history() -> int:
                     continue
                 if not trail:
                     continue
+                wm = _read_watermark(tid, plate)
+                fresh = _filter_points_for_snapshot(trail, watermark=wm)
+                if not fresh:
+                    # Advance watermark to the trail tip so we do not re-scan
+                    # the same cold points forever after a quiet restart.
+                    _advance_watermark(tid, plate, trail)
+                    continue
                 meta = plate_meta.get(plate) or {}
-                total += _enqueue_trail_points(
-                    trail,
+                queued = _enqueue_trail_points(
+                    fresh,
                     tenant_id=tid,
                     vehicle_id=meta.get("vehicle_id"),
                     trip_id=meta.get("trip_id"),
@@ -256,6 +353,9 @@ async def snapshot_live_trails_to_history() -> int:
                     vehicle_code=plate,
                     source="live_trail_snapshot",
                 )
+                if queued:
+                    _advance_watermark(tid, plate, fresh)
+                    total += queued
 
             # Catch orphan Redis trails (plate unknown to live/Teltonika maps).
             try:
@@ -263,15 +363,24 @@ async def snapshot_live_trails_to_history() -> int:
             except Exception:
                 orphan = []
             if orphan:
-                total += _enqueue_trail_points(
-                    orphan,
-                    tenant_id=tid,
-                    vehicle_id=None,
-                    trip_id=None,
-                    driver_id=None,
-                    vehicle_code=None,
-                    source="live_trail_snapshot_scan",
-                )
+                tag = "__orphan_scan__"
+                wm = _read_watermark(tid, tag)
+                fresh = _filter_points_for_snapshot(orphan, watermark=wm)
+                if fresh:
+                    queued = _enqueue_trail_points(
+                        fresh,
+                        tenant_id=tid,
+                        vehicle_id=None,
+                        trip_id=None,
+                        driver_id=None,
+                        vehicle_code=None,
+                        source="live_trail_snapshot_scan",
+                    )
+                    if queued:
+                        _advance_watermark(tid, tag, fresh)
+                        total += queued
+                else:
+                    _advance_watermark(tid, tag, orphan)
     except Exception:
         logger.exception("snapshot_live_trails_to_history failed")
         return total
@@ -280,7 +389,12 @@ async def snapshot_live_trails_to_history() -> int:
         try:
             from travel_platform.telemetry.coordinate_flush_worker import flush_coordinates_batch
 
-            await flush_coordinates_batch()
+            # Drain harder after a snapshot so history lands in PostGIS before
+            # the next Redis TTL window or process restart.
+            for _ in range(8):
+                n = await flush_coordinates_batch()
+                if not n:
+                    break
         except Exception:
             logger.debug("snapshot flush batch skipped", exc_info=True)
         logger.info("Snapshotted live trails to history points=%s", total)

@@ -738,12 +738,14 @@ export default function FleetRoutePlayback() {
       };
 
       let data = await fetchOnce(from, to);
-      // «Χθες» / μία ημέρα: if empty, widen the pad once (UTC vs Athens stamp skew).
+      // «Χθες» / «7 ημέρες» / μία ημέρα: if empty, widen the pad once
+      // (UTC vs Athens stamp skew after Teltonika reconnect dumps).
       const empty =
         !data?.point_count && !(Array.isArray(data?.points) && data.points.length);
       if (
         empty &&
         (activeDate === 'yesterday' ||
+          activeDate === '7d' ||
           activeDate === 'custom' ||
           /^\d{4}-\d{2}-\d{2}$/.test(activeDate))
       ) {

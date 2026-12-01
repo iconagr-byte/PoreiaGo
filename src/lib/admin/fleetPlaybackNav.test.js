@@ -26,4 +26,12 @@ assert(new Date(wide.to) - new Date(wide.from) > 40 * 3600_000, 'custom padHours
 const today = localDayRangeIso(new Date('2026-11-29T15:00:00+02:00'), { padHours: 0 });
 assert(today.from && today.to, 'today range');
 
+const week = resolvePlaybackDateRange('7d');
+assert(week.from && week.to, '7d range missing bounds');
+// 7 calendar days + default 8h pad on each side → wider than 7*24h
+assert(
+  new Date(week.to) - new Date(week.from) > 7 * 24 * 3600_000,
+  '7d should include pad beyond 7 strict days',
+);
+
 console.log('fleetPlaybackNav.test.js: ok');

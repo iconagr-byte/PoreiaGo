@@ -37,15 +37,32 @@ def _as_uuid_or_none(value: object) -> str | None:
         return None
 
 
+def _flush_session_factory():
+    """Prefer root ``database`` — same engine as Route History / schema ensure.
+
+    ``app.core.database`` usually shares DATABASE_URL, but KPI/history reads go
+    through ``core.dependencies.get_tenant_db`` → root ``database``.
+    """
+    try:
+        from database import AsyncSessionLocal
+
+        return AsyncSessionLocal
+    except ImportError:
+        from app.core.database import AsyncSessionLocal
+
+        return AsyncSessionLocal
+
+
 async def flush_coordinates_batch() -> int:
-    batch = drain_batch(limit=int(os.getenv("TELEMETRY_COORD_BATCH", "500")))
+    # Drain faster when the snapshot / Teltonika burst fills the buffer.
+    base = int(os.getenv("TELEMETRY_COORD_BATCH", "500"))
+    pending = pending_count()
+    limit = base * 4 if pending >= base * 2 else base
+    batch = drain_batch(limit=limit)
     if not batch:
         return 0
 
-    try:
-        from app.core.database import AsyncSessionLocal
-    except ImportError:
-        from database import AsyncSessionLocal
+    AsyncSessionLocal = _flush_session_factory()
 
     inserted = 0
     async with AsyncSessionLocal() as session:
@@ -110,7 +127,15 @@ async def coordinate_flush_loop() -> None:
         fail_backoff = False
         try:
             before = pending_count()
-            count = await flush_coordinates_batch()
+            # Multiple batches when backlog is high so older days reach PostGIS
+            # before Redis TTL (~36h) expires.
+            rounds = 6 if before >= 2000 else 1
+            count = 0
+            for _ in range(rounds):
+                n = await flush_coordinates_batch()
+                count += n
+                if not n:
+                    break
             if count:
                 logger.debug("Flushed %s trip_coordinates rows", count)
             elif before and pending_count() >= before:
@@ -119,9 +144,14 @@ async def coordinate_flush_loop() -> None:
         except Exception:
             logger.exception("coordinate flush loop error")
             fail_backoff = True
-        await asyncio.sleep(
-            _COMMIT_FAIL_BACKOFF_SEC if fail_backoff else FLUSH_INTERVAL_SEC,
-        )
+        # Tight loop while backlog exists (still respect fail backoff).
+        if fail_backoff:
+            sleep_for = _COMMIT_FAIL_BACKOFF_SEC
+        elif pending_count() > 0:
+            sleep_for = min(FLUSH_INTERVAL_SEC, 2.0)
+        else:
+            sleep_for = FLUSH_INTERVAL_SEC
+        await asyncio.sleep(sleep_for)
 
 
 def start_coordinate_flush_worker() -> None:

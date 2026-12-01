@@ -107,15 +107,15 @@ class FlushBatchTests(unittest.IsolatedAsyncioTestCase):
             "travel_platform.telemetry.coordinate_flush_worker.AsyncSessionLocal",
             session_factory,
             create=True,
+        ), patch(
+            # Flush prefers root database (same as Route History reads).
+            "database.AsyncSessionLocal",
+            session_factory,
+        ), patch(
+            "app.core.database.AsyncSessionLocal",
+            session_factory,
         ):
-            # Prefer app.core.database import path used in production.
-            with patch.dict("sys.modules", {}):
-                pass
-            with patch(
-                "app.core.database.AsyncSessionLocal",
-                session_factory,
-            ):
-                inserted = await flush_coordinates_batch()
+            inserted = await flush_coordinates_batch()
 
         self.assertEqual(inserted, 1)
         kwargs = session.execute.await_args.args[1]
@@ -228,7 +228,13 @@ class DurabilityLockTests(unittest.IsolatedAsyncioTestCase):
         session.__aexit__ = AsyncMock(return_value=None)
         session_factory = MagicMock(return_value=session)
 
-        with patch("app.core.database.AsyncSessionLocal", session_factory):
+        with patch(
+            "database.AsyncSessionLocal",
+            session_factory,
+        ), patch(
+            "app.core.database.AsyncSessionLocal",
+            session_factory,
+        ):
             inserted = await flush_coordinates_batch()
 
         self.assertEqual(inserted, 0)
