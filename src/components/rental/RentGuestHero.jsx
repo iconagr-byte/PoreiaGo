@@ -4,6 +4,8 @@ import {
   RENT_GUEST_HERO_IMAGE,
   resolveRentGuestHeroBenefits,
 } from '../../lib/rental/rentGuestHero.js';
+import { rentHeroDefaults } from '../../lib/rental/rentI18n.js';
+import { useRentLang } from '../../hooks/useRentLang.js';
 import { readPageSlider } from '../../lib/homepage/pageSlider.js';
 import SiteHeroSlider from '../shared/SiteHeroSlider.jsx';
 import RentBrandMark from './RentBrandMark.jsx';
@@ -34,19 +36,30 @@ export default function RentGuestHero({
   siteAppearance,
   children,
 } = {}) {
-  const headline = String(title || '').trim() || RENT_GUEST_HERO.title;
-  const accent = String(titleAccent || '').trim() || RENT_GUEST_HERO.titleAccent;
+  const { lang, t } = useRentLang();
+  const defaults = rentHeroDefaults(lang);
+
+  const rawTitle = String(title || '').trim();
+  const rawAccent = String(titleAccent || '').trim();
+  const headline =
+    !rawTitle || rawTitle === RENT_GUEST_HERO.title ? defaults.title : rawTitle;
+  const accent =
+    !rawAccent || rawAccent === RENT_GUEST_HERO.titleAccent
+      ? defaults.titleAccent
+      : rawAccent;
   const subtitle = String(copy || '').trim();
   const guestFirst = String(welcomeName || '')
     .trim()
     .split(/\s+/)[0];
   const welcomeLine = guestFirst
-    ? `Καλώς ήρθες, ${guestFirst}`
-    : 'Καλώς ήρθες — βρες όχημα σε λεπτά';
-  const benefits = useMemo(
-    () => (showBenefits ? resolveRentGuestHeroBenefits(benefitsProp) : []),
-    [benefitsProp, showBenefits],
-  );
+    ? t('welcome_named', { name: guestFirst })
+    : t('welcome_guest');
+  const benefits = useMemo(() => {
+    if (!showBenefits) return [];
+    const resolved = resolveRentGuestHeroBenefits(benefitsProp, { allowEmpty: true });
+    if (resolved.length) return resolved;
+    return defaults.benefits;
+  }, [benefitsProp, showBenefits, defaults.benefits]);
   const slider = readPageSlider(siteAppearance, 'rent');
 
   const heroMode = String(heroStyle || 'coastal').trim().toLowerCase() || 'coastal';
@@ -58,7 +71,7 @@ export default function RentGuestHero({
       className={`rent-hero rent-hero--landing rent-hero--booking rent-hero--bookfirst rent-hero--${heroMode} rent-hero-layout--${heroLayout}`}
       data-rent-hero={heroMode}
       data-rent-hero-layout={heroLayout}
-      aria-label="Ενοικίαση"
+      aria-label={t('rental_aria')}
     >
       <div className="rent-hero-media" aria-hidden={!slider.enabled}>
         {slider.enabled ? (
@@ -69,7 +82,7 @@ export default function RentGuestHero({
             options={slider.options}
             variant="media"
             accent="rent"
-            ariaLabel="Hero slider ενοικιάσεων"
+            ariaLabel={t('rental_aria')}
             className="rent-hero-slider"
           />
         ) : (
@@ -116,7 +129,7 @@ export default function RentGuestHero({
         {subtitle ? <p className="rent-hero-landing-copy rent-hero-booking-copy">{subtitle}</p> : null}
 
         {benefits.length ? (
-          <ul className="rent-hero-benefits" aria-label="Πλεονεκτήματα">
+          <ul className="rent-hero-benefits" aria-label={t('why_us')}>
             {benefits.map((item) => (
               <li key={item}>
                 <span className="material-symbols-outlined" aria-hidden>

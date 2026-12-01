@@ -9,6 +9,7 @@ import {
   rentFleetGridClass,
 } from '../../lib/homepage/homepageTemplates.js';
 import { PreviewBuilderControl } from './preview/PreviewDesignMode.jsx';
+import { useRentLang } from '../../hooks/useRentLang.js';
 
 function RentVehicleCard({ vehicle, templateId, featured = false }) {
   const v = vehicle;
@@ -143,6 +144,8 @@ export default function StorefrontRentSection({
   showServices = false,
   siteAppearance = {},
 }) {
+  const { lang } = useRentLang();
+
   const title = rentOnly ? 'Ενοικιάσεις οχημάτων' : 'Ενοικίαση αυτοκινήτου';
   const subtitle = rentOnly
     ? `${brandName ? `${brandName}: ` : ''}online κράτηση — επιβατικά και van, ημερομηνίες και παραλαβή σε λίγα βήματα.`
@@ -226,7 +229,7 @@ export default function StorefrontRentSection({
             </div>
             <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 list-none p-0 m-0">
               {RENT_SERVICE_FEATURES.map((feature) => {
-                const copy = rentServiceCopy(feature, 'el');
+                const copy = rentServiceCopy(feature, lang);
                 return (
                   <li
                     key={feature.id}

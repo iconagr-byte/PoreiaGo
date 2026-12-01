@@ -1,25 +1,19 @@
 import { RENT_SERVICE_FEATURES, rentServiceCopy } from '../../lib/rental/rentServicesCatalog.js';
-import { RENT_HOME_STEPS, RENT_HOME_TRUST } from '../../lib/rental/rentFleetEnrichment.js';
+import { rentHomeSteps, rentHomeTrust } from '../../lib/rental/rentI18n.js';
+import { useRentLang } from '../../hooks/useRentLang.js';
 import '../../styles/rent-marketing-showcase.css';
-
-const TRUST_COPY = {
-  'Ασφάλεια CDW': 'Καθαρή εξήγηση κάλυψης πριν την υπογραφή.',
-  'Υποστήριξη γραφείου': 'Το γραφείο δίπλα σου πριν και κατά τη διαδρομή.',
-  'Οδική βοήθεια 24/7': 'Τηλέφωνο και QR κάρτα πάνω στο pass.',
-  'Έλεγχος πριν την αναχώρηση': 'Checklist στο mobile πριν φύγεις.',
-};
 
 const TRUST_TONE = ['teal', 'sky', 'mint', 'cyan'];
 const TRUST_VISUAL = ['shield', 'chat', 'sos', 'check'];
 
-function TrustVisual({ kind }) {
+function TrustVisual({ kind, t }) {
   if (kind === 'chat') {
     return (
       <div className="rent-stripe-viz rent-stripe-viz--chat" aria-hidden>
         <div className="rent-stripe-bubbles">
-          <span>Γραφείο εδώ</span>
-          <span className="is-reply">Παραλαβή στις 10:00;</span>
-          <span>Ναι — όλα έτοιμα</span>
+          <span>{t('viz_office_here')}</span>
+          <span className="is-reply">{t('viz_pickup_q')}</span>
+          <span>{t('viz_ready')}</span>
         </div>
       </div>
     );
@@ -30,7 +24,7 @@ function TrustVisual({ kind }) {
         <div className="rent-stripe-sos">
           <span className="material-symbols-outlined">health_and_safety</span>
           <strong>24/7</strong>
-          <p>Οδική βοήθεια στο pass</p>
+          <p>{t('viz_roadside_pass')}</p>
         </div>
       </div>
     );
@@ -40,9 +34,9 @@ function TrustVisual({ kind }) {
       <div className="rent-stripe-viz rent-stripe-viz--check" aria-hidden>
         <div className="rent-stripe-check">
           <ul>
-            <li className="is-done">Καύσιμο</li>
-            <li className="is-done">Χιλιόμετρα</li>
-            <li>Φωτογραφίες</li>
+            <li className="is-done">{t('viz_fuel')}</li>
+            <li className="is-done">{t('viz_km')}</li>
+            <li>{t('viz_photos')}</li>
           </ul>
         </div>
       </div>
@@ -53,7 +47,7 @@ function TrustVisual({ kind }) {
       <div className="rent-stripe-shield">
         <span className="material-symbols-outlined">verified_user</span>
         <strong>CDW / SCDW</strong>
-        <p>Καθαροί όροι πριν την υπογραφή</p>
+        <p>{t('viz_terms')}</p>
       </div>
     </div>
   );
@@ -67,7 +61,10 @@ export default function RentGuestLandingExtras({
   onRequireLogin,
   onStartSearch,
 } = {}) {
+  const { lang, t } = useRentLang();
   const services = RENT_SERVICE_FEATURES.slice(0, 4);
+  const trustItems = rentHomeTrust(lang);
+  const steps = rentHomeSteps(lang);
   const startSearch =
     typeof onStartSearch === 'function'
       ? onStartSearch
@@ -79,20 +76,16 @@ export default function RentGuestLandingExtras({
 
   return (
     <div className="rent-land rent-land--stripe">
-      <section className="rent-stripe-session" aria-label="Εγγυήσεις">
+      <section className="rent-stripe-session" aria-label={t('guarantees')}>
         <div className="rent-stripe-inner">
           <header className="rent-stripe-head">
-            <p className="rent-stripe-kicker">Γιατί εμάς</p>
-            <h2 className="rent-stripe-title">
-              Ό,τι χρειάζεσαι για μια ήρεμη ενοικίαση.
-            </h2>
-            <p className="rent-stripe-sub">
-              Ασφάλεια, υποστήριξη και εργαλεία μέσα στο My Wallet — built-in.
-            </p>
+            <p className="rent-stripe-kicker">{t('why_us')}</p>
+            <h2 className="rent-stripe-title">{t('why_us_title')}</h2>
+            <p className="rent-stripe-sub">{t('why_us_sub')}</p>
           </header>
 
           <div className="rent-stripe-bento rent-stripe-bento--trust" role="list">
-            {RENT_HOME_TRUST.map((item, i) => (
+            {trustItems.map((item, i) => (
               <article
                 key={item.label}
                 className={`rent-stripe-card rent-stripe-card--quarter rent-stripe-card--${TRUST_TONE[i] || 'teal'}`}
@@ -104,23 +97,23 @@ export default function RentGuestLandingExtras({
                     open_in_full
                   </span>
                 </div>
-                <p className="rent-stripe-card-copy">{TRUST_COPY[item.label] || ''}</p>
-                <TrustVisual kind={TRUST_VISUAL[i] || 'shield'} />
+                <p className="rent-stripe-card-copy">{item.copy}</p>
+                <TrustVisual kind={TRUST_VISUAL[i] || 'shield'} t={t} />
               </article>
             ))}
           </div>
         </div>
       </section>
 
-      <section id="rent-guest-how" className="rent-stripe-session rent-stripe-session--how" aria-label="Πώς λειτουργεί">
+      <section id="rent-guest-how" className="rent-stripe-session rent-stripe-session--how" aria-label={t('how_aria')}>
         <div className="rent-stripe-inner">
           <header className="rent-stripe-head rent-stripe-head--center">
-            <h2 className="rent-stripe-title">Πώς κλείνεις</h2>
-            <p className="rent-stripe-sub">Τρία βήματα · από τον στόλο στο Wallet</p>
+            <h2 className="rent-stripe-title">{t('how_title')}</h2>
+            <p className="rent-stripe-sub">{t('how_sub')}</p>
           </header>
 
           <ol className="rent-stripe-steps">
-            {RENT_HOME_STEPS.map((step, idx) => (
+            {steps.map((step, idx) => (
               <li key={step.id} className="rent-stripe-step">
                 <span className="rent-stripe-step-num" aria-hidden>
                   {String(idx + 1).padStart(2, '0')}
@@ -136,7 +129,7 @@ export default function RentGuestLandingExtras({
 
           <div className="rent-stripe-cta-wrap">
             <button type="button" className="rent-stripe-cta" onClick={startSearch}>
-              Ξεκίνα αναζήτηση
+              {t('start_search')}
               <span className="material-symbols-outlined" aria-hidden>
                 arrow_forward
               </span>
@@ -145,19 +138,17 @@ export default function RentGuestLandingExtras({
         </div>
       </section>
 
-      <section id="rent-guest-services" className="rent-stripe-session" aria-label="Τι περιλαμβάνει">
+      <section id="rent-guest-services" className="rent-stripe-session" aria-label={t('includes_aria')}>
         <div className="rent-stripe-inner">
           <header className="rent-stripe-head">
-            <p className="rent-stripe-kicker">Υπηρεσία</p>
-            <h2 className="rent-stripe-title">Τι περιλαμβάνει η ενοικίαση</h2>
-            <p className="rent-stripe-sub">
-              {brandLabel} — SOS, οδική βοήθεια και καθαρή ασφάλεια στο Wallet.
-            </p>
+            <p className="rent-stripe-kicker">{t('service_kicker')}</p>
+            <h2 className="rent-stripe-title">{t('includes_title')}</h2>
+            <p className="rent-stripe-sub">{t('includes_sub', { brand: brandLabel })}</p>
           </header>
 
           <div className="rent-stripe-bento rent-stripe-bento--services" role="list">
             {services.map((feature, i) => {
-              const { title, copy } = rentServiceCopy(feature, 'el');
+              const { title, copy } = rentServiceCopy(feature, lang);
               const tones = ['sky', 'teal', 'mint', 'cyan'];
               return (
                 <article
@@ -182,37 +173,35 @@ export default function RentGuestLandingExtras({
         </div>
       </section>
 
-      <section className="rent-stripe-session rent-stripe-session--cta" aria-label="Παραλαβή">
+      <section className="rent-stripe-session rent-stripe-session--cta" aria-label={t('pickup_aria')}>
         <div className="rent-stripe-inner rent-stripe-cta-band">
           <div>
-            <p className="rent-stripe-kicker">Παραλαβή & επιστροφή</p>
-            <h2 className="rent-stripe-title">Έτοιμοι για το δρόμο</h2>
-            <p className="rent-stripe-sub">
-              Παραλαβή από τα σημεία του γραφείου, προαιρετικό one-way και έλεγχος πριν την αναχώρηση.
-            </p>
+            <p className="rent-stripe-kicker">{t('pickup_return_kicker')}</p>
+            <h2 className="rent-stripe-title">{t('ready_title')}</h2>
+            <p className="rent-stripe-sub">{t('ready_sub')}</p>
             <ul className="rent-stripe-checks">
               <li>
                 <span className="material-symbols-outlined" aria-hidden>
                   check_circle
                 </span>
-                Άδεια οδήγησης και ταυτότητα / διαβατήριο
+                {t('check_license')}
               </li>
               <li>
                 <span className="material-symbols-outlined" aria-hidden>
                   check_circle
                 </span>
-                Ηλικία σύμφωνα με τους όρους του γραφείου
+                {t('check_age')}
               </li>
               <li>
                 <span className="material-symbols-outlined" aria-hidden>
                   check_circle
                 </span>
-                Κάρτα για εγγύηση, όπου απαιτείται
+                {t('check_card')}
               </li>
             </ul>
             <div className="rent-stripe-actions">
               <button type="button" className="rent-stripe-cta" onClick={startSearch}>
-                Ξεκίνα αναζήτηση
+                {t('start_search')}
                 <span className="material-symbols-outlined" aria-hidden>
                   arrow_forward
                 </span>
@@ -223,15 +212,15 @@ export default function RentGuestLandingExtras({
                   className="rent-stripe-cta rent-stripe-cta--secondary"
                   onClick={onRequireLogin}
                 >
-                  Έχεις ήδη λογαριασμό;
+                  {t('have_account')}
                 </button>
               ) : null}
             </div>
           </div>
           <aside className="rent-stripe-wallet-aside" aria-hidden>
             <p>My Wallet</p>
-            <strong>Η κράτησή σου σε μία κάρτα</strong>
-            <span>Ημερομηνίες · παραλαβή · SOS</span>
+            <strong>{t('wallet_aside_title')}</strong>
+            <span>{t('wallet_aside_meta')}</span>
             <div className="rent-stripe-qr rent-stripe-qr--lg">
               {Array.from({ length: 25 }).map((_, i) => (
                 <i key={i} className={i % 2 === 0 || i % 5 === 0 ? 'on' : ''} />

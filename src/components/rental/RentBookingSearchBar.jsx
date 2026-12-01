@@ -12,13 +12,14 @@ import {
   writeRentBookingPrefs,
 } from '../../lib/rental/rentBookingSearch.js';
 import RentLocationPicker from './RentLocationPicker.jsx';
+import { useRentLang } from '../../hooks/useRentLang.js';
 
-function formatLegDate(isoDate) {
+function formatLegDate(isoDate, dateLocale = 'el-GR') {
   if (!isoDate) return '—';
   try {
     const d = new Date(`${isoDate}T12:00:00`);
     if (Number.isNaN(d.getTime())) return isoDate;
-    return new Intl.DateTimeFormat('el-GR', {
+    return new Intl.DateTimeFormat(dateLocale, {
       day: 'numeric',
       month: 'short',
     }).format(d);
@@ -43,8 +44,9 @@ export default function RentBookingSearchBar({
   showPromo = true,
   submitLabel = 'Δες οχήματα',
 } = {}) {
+  const { t, dateLocale } = useRentLang();
   const isHero = variant === 'hero';
-  const ctaLabel = String(submitLabel || '').trim() || 'Δες οχήματα';
+  const ctaLabel = String(submitLabel || '').trim() || t('see_vehicles');
   const locations = useMemo(
     () => buildRentLocationOptions({ brandLabel, footerAddress, pickupLocations }),
     [brandLabel, footerAddress, pickupLocations],
@@ -160,15 +162,15 @@ export default function RentBookingSearchBar({
     e?.preventDefault?.();
     setError('');
     if (!pickupLocation?.trim()) {
-      setError('Επίλεξε σημείο παραλαβής.');
+      setError(t('pick_pickup'));
       return;
     }
     if (!startTime || !endTime) {
-      setError('Συμπλήρωσε ημερομηνίες παραλαβής και επιστροφής.');
+      setError(t('fill_dates'));
       return;
     }
     if (new Date(endTime) <= new Date(startTime)) {
-      setError('Η επιστροφή πρέπει να είναι μετά την παραλαβή.');
+      setError(t('return_after_pickup'));
       return;
     }
 
@@ -196,7 +198,7 @@ export default function RentBookingSearchBar({
     .join(' ');
 
   return (
-    <section className={rootClass} aria-label="Αναζήτηση ενοικίασης" id="rent-guest-search">
+    <section className={rootClass} aria-label={t('search_aria')} id="rent-guest-search">
       <form className="rent-search-panel" onSubmit={handleSubmit}>
         {datesPrompt ? (
           <div className="rent-search-dates-prompt" role="status" aria-live="polite">
@@ -204,13 +206,13 @@ export default function RentBookingSearchBar({
               calendar_month
             </span>
             <div className="rent-search-dates-prompt-copy">
-              <strong>Επίλεξε ημερομηνίες</strong>
+              <strong>{t('choose_dates')}</strong>
               <p>{datesPrompt}</p>
             </div>
             <button
               type="button"
               className="rent-search-dates-prompt-dismiss"
-              aria-label="Κλείσιμο"
+              aria-label={t('close')}
               onClick={() => {
                 setDatesPrompt('');
                 setDatesFocus(false);
@@ -229,10 +231,10 @@ export default function RentBookingSearchBar({
               location_on
             </span>
             <div className="rent-book-place-body">
-              <span className="rent-book-label">Παραλαβή &amp; παράδοση</span>
+              <span className="rent-book-label">{t('pickup_dropoff')}</span>
               <RentLocationPicker
                 id="rent-pickup-location"
-                label="Σημείο παραλαβής"
+                label={t('pickup_point')}
                 value={pickupLocation}
                 locations={locations}
                 onChange={(next) => {
@@ -250,10 +252,10 @@ export default function RentBookingSearchBar({
                   flag
                 </span>
                 <div className="rent-book-place-body">
-                  <span className="rent-book-label">Διαφορετικό σημείο παράδοσης</span>
+                  <span className="rent-book-label">{t('different_dropoff')}</span>
                   <RentLocationPicker
                     id="rent-dropoff-location"
-                    label="Σημείο επιστροφής"
+                    label={t('return_point')}
                     value={dropoffLocation}
                     locations={locations}
                     onChange={setDropoffLocation}
@@ -267,7 +269,7 @@ export default function RentBookingSearchBar({
                     setDropoffLocation(pickupLocation);
                   }}
                 >
-                  Ίδιο σημείο
+                  {t('same_point')}
                 </button>
               </div>
             ) : (
@@ -279,15 +281,15 @@ export default function RentBookingSearchBar({
                 <span className="material-symbols-outlined" aria-hidden>
                   add
                 </span>
-                Διαφορετικό σημείο παράδοσης
+                {t('different_dropoff')}
               </button>
             )
           ) : null}
 
           <div className={`rent-book-trip${datesFocus ? ' is-dates-focus' : ''}`} id="rent-search-dates">
             <label className={`rent-book-leg${datesFocus ? ' is-prompt' : ''}`}>
-              <span className="rent-book-leg-kicker">Παραλαβή</span>
-              <span className="rent-book-leg-date">{formatLegDate(pickupParts.date)}</span>
+              <span className="rent-book-leg-kicker">{t('pickup')}</span>
+              <span className="rent-book-leg-date">{formatLegDate(pickupParts.date, dateLocale)}</span>
               <span className="rent-book-leg-inputs">
                 <input
                   ref={pickupDateRef}
@@ -301,13 +303,13 @@ export default function RentBookingSearchBar({
                       setEndTime(defaultReturnDateTime(next));
                     }
                   }}
-                  aria-label="Ημερομηνία παραλαβής"
+                  aria-label={t('pickup_date')}
                 />
                 <input
                   type="time"
                   value={pickupParts.time}
                   onChange={(e) => setStartTime(mergeDateTime(pickupParts.date, e.target.value))}
-                  aria-label="Ώρα παραλαβής"
+                  aria-label={t('pickup_time')}
                 />
               </span>
             </label>
@@ -317,21 +319,21 @@ export default function RentBookingSearchBar({
             </span>
 
             <label className={`rent-book-leg${datesFocus ? ' is-prompt' : ''}`}>
-              <span className="rent-book-leg-kicker">Παράδοση</span>
-              <span className="rent-book-leg-date">{formatLegDate(returnParts.date)}</span>
+              <span className="rent-book-leg-kicker">{t('dropoff')}</span>
+              <span className="rent-book-leg-date">{formatLegDate(returnParts.date, dateLocale)}</span>
               <span className="rent-book-leg-inputs">
                 <input
                   id="rent-return-date"
                   type="date"
                   value={returnParts.date}
                   onChange={(e) => setEndTime(mergeDateTime(e.target.value, returnParts.time))}
-                  aria-label="Ημερομηνία επιστροφής"
+                  aria-label={t('dropoff_date')}
                 />
                 <input
                   type="time"
                   value={returnParts.time}
                   onChange={(e) => setEndTime(mergeDateTime(returnParts.date, e.target.value))}
-                  aria-label="Ώρα επιστροφής"
+                  aria-label={t('dropoff_time')}
                 />
               </span>
             </label>
@@ -342,7 +344,7 @@ export default function RentBookingSearchBar({
               {promoOpen ? (
                 <>
                   <label className="rent-book-promo-field">
-                    <span className="rent-book-label">Κωδικός προσφοράς</span>
+                    <span className="rent-book-label">{t('promo_code')}</span>
                     <input
                       type="text"
                       value={promoCode}
@@ -352,7 +354,7 @@ export default function RentBookingSearchBar({
                         writeRentBookingPrefs({ promo_code: String(v || '').trim() });
                       }}
                       placeholder="π.χ. RENT10"
-                      aria-label="Κωδικός προσφοράς"
+                      aria-label={t('promo_code')}
                       autoCapitalize="characters"
                     />
                   </label>
@@ -365,7 +367,7 @@ export default function RentBookingSearchBar({
                       writeRentBookingPrefs({ promo_code: '' });
                     }}
                   >
-                    Αφαίρεση
+                    {t('remove')}
                   </button>
                 </>
               ) : (
@@ -377,7 +379,7 @@ export default function RentBookingSearchBar({
                   <span className="material-symbols-outlined" aria-hidden>
                     sell
                   </span>
-                  Προσθήκη κωδικού προσφοράς
+                  {t('add_promo')}
                 </button>
               )}
             </div>

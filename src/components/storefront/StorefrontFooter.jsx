@@ -4,6 +4,7 @@ import { officeLogoImageStyle, resolveOfficeBrand } from '../../lib/branding/off
 import { isTenantStorefrontHost } from '../../lib/platform/tenantHost.js';
 import { resolveFooterContact } from '../../lib/storefront/footerContact.js';
 import OfficeLoginLink from './OfficeLoginLink.jsx';
+import { useRentLang } from '../../hooks/useRentLang.js';
 import '../../styles/storefront-footer.css';
 import '../../styles/storefront-sections.css';
 
@@ -119,17 +120,17 @@ function ExploreLinks({ tripsEnabled, rentEnabled, showFleet, className = '' }) 
     <ul className={`sf-footer__list ${className}`.trim()}>
       {tripsEnabled ? (
         <li>
-          <a href="#search-results">Εκδρομές</a>
+          <a href="#search-results">{t('trips')}</a>
         </li>
       ) : null}
       {rentEnabled && !rentOnly ? (
         <li>
-          <Link to="/rent">Ενοικίαση</Link>
+          <Link to="/rent">{t('rentals')}</Link>
         </li>
       ) : null}
       {rentOnly ? (
         <li>
-          <a href="#rent-guest-fleet">Στόλος</a>
+          <a href="#rent-guest-fleet">{t('fleet')}</a>
         </li>
       ) : null}
       {showFleet ? (
@@ -139,19 +140,19 @@ function ExploreLinks({ tripsEnabled, rentEnabled, showFleet, className = '' }) 
       ) : null}
       {tripsEnabled ? (
         <li>
-          <Link to="/my-booking">Η κράτησή μου</Link>
+          <Link to="/my-booking">{t('my_booking')}</Link>
         </li>
       ) : null}
       {rentOnly ? (
         <li>
-          <a href="#rent-guest-search">Κράτηση</a>
+          <a href="#rent-guest-search">{t('book')}</a>
         </li>
       ) : null}
       <li>
         <Link to="/wallet">My Wallet</Link>
       </li>
       <li>
-        <Link to="/contact">Επικοινωνία</Link>
+        <Link to="/contact">{t('contact')}</Link>
       </li>
     </ul>
   );
@@ -193,6 +194,8 @@ export default function StorefrontFooter({
   tripsEnabled = true,
   rentEnabled = false,
 }) {
+  const { t, lang } = useRentLang();
+
   const brand = resolveOfficeBrand(siteAppearance);
   const contact = resolveFooterContact(siteAppearance);
   const rentOnly = Boolean(rentEnabled && !tripsEnabled);
@@ -219,7 +222,7 @@ export default function StorefrontFooter({
         <div className="sf-footer__inner">
           <div className="sf-footer__hook">
             <p className="sf-footer__hook-kicker">
-              {rentOnly ? 'Έτοιμοι για την επόμενη διαδρομή;' : 'Έτοιμοι για την επόμενη εκδρομή;'}
+              {rentOnly ? (lang === 'en' ? 'Ready for the next drive?' : 'Έτοιμοι για την επόμενη διαδρομή;') : t('ready_next_trip')}
             </p>
             <p className="sf-footer__hook-text">
               {tripsEnabled
@@ -231,12 +234,12 @@ export default function StorefrontFooter({
             <div className="sf-footer__hook-actions">
               {tripsEnabled ? (
                 <a href="#search-results" className="sf-footer__hook-cta">
-                  Δείτε εκδρομές
+                  {t('see_trips')}
                 </a>
               ) : null}
               {rentOnly ? (
                 <a href="#rent-guest-fleet" className="sf-footer__hook-cta">
-                  Δείτε οχήματα
+                  {t('see_vehicles_cta')}
                 </a>
               ) : null}
               <Link to="/contact" className="sf-footer__hook-link">
@@ -252,7 +255,7 @@ export default function StorefrontFooter({
             </div>
 
             <div>
-              <p className="sf-footer__heading">Πλοήγηση</p>
+              <p className="sf-footer__heading">{t('navigation')}</p>
               <ExploreLinks
                 tripsEnabled={tripsEnabled}
                 rentEnabled={rentEnabled}
@@ -261,12 +264,12 @@ export default function StorefrontFooter({
             </div>
 
             <div>
-              <p className="sf-footer__heading">Επικοινωνία</p>
+              <p className="sf-footer__heading">{t('contact')}</p>
               <ContactLines contact={contact} tone="light" />
             </div>
 
             <div>
-              <p className="sf-footer__heading">Νομικά</p>
+              <p className="sf-footer__heading">{t('legal')}</p>
               <LegalLinks siteAppearance={siteAppearance} />
             </div>
           </div>
@@ -291,7 +294,7 @@ export default function StorefrontFooter({
         <div className="max-w-container-max mx-auto px-4 sm:px-margin-desktop flex flex-col items-center">
           <FooterBrandBlock siteAppearance={siteAppearance} tagline={tagline} />
           <div className="mt-8 max-w-md w-full text-left sm:text-center">
-            <p className="sf-footer__heading sm:!text-center">Επικοινωνία</p>
+            <p className="sf-footer__heading sm:!text-center">{t('contact')}</p>
             <ContactLines contact={contact} />
           </div>
           <div className="mt-8 flex flex-wrap justify-center gap-6 text-sm text-secondary">
@@ -357,7 +360,7 @@ export default function StorefrontFooter({
         <div className="max-w-container-max mx-auto px-4 sm:px-margin-desktop">
           <div className="rounded-3xl bg-slate-900 text-white p-8 md:p-10 mb-12 flex flex-col md:flex-row md:items-center justify-between gap-6">
             <div>
-              <p className="text-xl font-bold mb-1">Μείνετε ενημερωμένοι</p>
+              <p className="text-xl font-bold mb-1">{t('stay_updated')}</p>
               <p className="text-white/70 text-sm">Νέες εκδρομές και προσφορές στο inbox σας.</p>
             </div>
             <div className="flex gap-2 w-full md:w-auto">
@@ -376,11 +379,11 @@ export default function StorefrontFooter({
           <div className="grid md:grid-cols-3 gap-8">
             <FooterBrandBlock siteAppearance={siteAppearance} tagline={tagline} />
             <div>
-              <p className="sf-footer__heading">Επικοινωνία</p>
+              <p className="sf-footer__heading">{t('contact')}</p>
               <ContactLines contact={contact} />
             </div>
             <div>
-              <p className="sf-footer__heading">Νομικά</p>
+              <p className="sf-footer__heading">{t('legal')}</p>
               <LegalLinks siteAppearance={siteAppearance} />
             </div>
           </div>
@@ -413,7 +416,7 @@ export default function StorefrontFooter({
             </div>
           </div>
           <div className="pt-2 border-t border-black/[0.05]">
-            <p className="sf-footer__heading">Επικοινωνία</p>
+            <p className="sf-footer__heading">{t('contact')}</p>
             <ContactLines contact={contact} />
           </div>
         </div>
@@ -428,15 +431,15 @@ export default function StorefrontFooter({
         <div className="sf-footer__grid">
           <FooterBrandBlock siteAppearance={siteAppearance} tagline={tagline} />
           <div>
-            <p className="sf-footer__heading">Πλοήγηση</p>
+            <p className="sf-footer__heading">{t('navigation')}</p>
             <ExploreLinks tripsEnabled={tripsEnabled} rentEnabled={rentEnabled} showFleet={showFleet} />
           </div>
           <div>
-            <p className="sf-footer__heading">Επικοινωνία</p>
+            <p className="sf-footer__heading">{t('contact')}</p>
             <ContactLines contact={contact} />
           </div>
           <div>
-            <p className="sf-footer__heading">Νομικά</p>
+            <p className="sf-footer__heading">{t('legal')}</p>
             <LegalLinks siteAppearance={siteAppearance} />
           </div>
         </div>

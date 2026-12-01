@@ -1,0 +1,59 @@
+/* Shared ΕΛ/EN pill for storefront + marketing (+ rent reuse). */
+.public-lang-pill {
+  display: inline-grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.1rem;
+  padding: 0.15rem;
+  border-radius: 980px;
+  background: rgba(118, 118, 128, 0.12);
+  flex-shrink: 0;
+}
+
+.public-lang-pill button {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: #6e6e73;
+  min-width: 2rem;
+  min-height: 1.75rem;
+  border-radius: 980px;
+  font-family: inherit;
+  font-size: 0.6875rem;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.public-lang-pill button.is-active {
+  background: #fff;
+  color: #1d1d1f;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+
+.public-lang-pill--dark {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.public-lang-pill--dark button {
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.public-lang-pill--dark button.is-active {
+  background: rgba(255, 255, 255, 0.95);
+  color: #0f172a;
+}
+
+.public-lang-pill--light {
+  background: rgba(15, 23, 42, 0.08);
+}
+
+.public-lang-pill--light button {
+  color: #64748b;
+}
+
+.public-lang-pill--light button.is-active {
+  background: #fff;
+  color: #0f172a;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.1);
+}

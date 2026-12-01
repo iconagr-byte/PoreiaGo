@@ -3,6 +3,7 @@ import TripPriceDisplay from '../TripPriceDisplay.jsx';
 import { computeDynamicPrice } from '../../lib/revenue/dynamicPricing.js';
 import { isInternationalTrip } from '../../lib/trips/tripMarket.js';
 import { tripCoverUrl } from '../../lib/trips/tripPhotos.js';
+import { useRentLang } from '../../hooks/useRentLang.js';
 
 /** Cover image, or neutral placeholder when the trip has no upload. */
 function TripCover({ src, alt = '', className = '' }) {
@@ -40,11 +41,12 @@ function formatTripDateRange(trip) {
 }
 
 function TripMeta({ trip, compact = false }) {
-  const dateStr = new Date(trip.departureTime).toLocaleDateString('el-GR', {
+  const { t, dateLocale } = useRentLang();
+  const dateStr = new Date(trip.departureTime).toLocaleDateString(dateLocale, {
     day: 'numeric',
     month: 'short',
   });
-  const timeStr = new Date(trip.departureTime).toLocaleTimeString('el-GR', {
+  const timeStr = new Date(trip.departureTime).toLocaleTimeString(dateLocale, {
     hour: '2-digit',
     minute: '2-digit',
   });
@@ -54,7 +56,7 @@ function TripMeta({ trip, compact = false }) {
     return (
       <p className="text-xs text-on-surface-variant">
         {dateStr} · {timeStr}
-        {duration} · {trip.availableSeats} θέσεις
+        {duration} · {trip.availableSeats} {t('seats')}
       </p>
     );
   }
@@ -70,13 +72,14 @@ function TripMeta({ trip, compact = false }) {
       </div>
       <div className="flex items-center gap-3 text-sm text-emerald-700">
         <span className="material-symbols-outlined text-[18px]">event_seat</span>
-        <span className="font-medium">{trip.availableSeats} διαθέσιμες θέσεις</span>
+        <span className="font-medium">{trip.availableSeats} {t('seats_available')}</span>
       </div>
     </div>
   );
 }
 
 function BookButton({ onClick, className = '' }) {
+  const { t } = useRentLang();
   return (
     <button
       type="button"
@@ -86,7 +89,7 @@ function BookButton({ onClick, className = '' }) {
       }}
       className={`inline-flex items-center justify-center gap-1.5 font-bold transition-all whitespace-nowrap ${className}`}
     >
-      Κράτηση
+      {t('book')}
       <span className="material-symbols-outlined text-[18px]" aria-hidden>
         arrow_forward
       </span>
@@ -96,6 +99,7 @@ function BookButton({ onClick, className = '' }) {
 
 /** Compact icon-only info control — fits beside Κράτηση without truncating label. */
 function InfoButton({ onClick, className = '' }) {
+  const { t } = useRentLang();
   return (
     <button
       type="button"
@@ -104,8 +108,8 @@ function InfoButton({ onClick, className = '' }) {
         onClick();
       }}
       className={`inline-flex h-10 w-10 min-w-10 shrink-0 items-center justify-center rounded-full border border-black/[0.08] bg-white/90 p-0 text-slate-600 transition-all hover:bg-slate-50 hover:text-slate-900 ${className}`}
-      aria-label="Πληροφορίες εκδρομής"
-      title="Πληροφορίες"
+      aria-label={t('trip_info')}
+      title={t('info')}
     >
       <span className="material-symbols-outlined text-[20px] leading-none" aria-hidden>
         info
@@ -179,6 +183,7 @@ export default function TripCard({
   index = 0,
   solo = false,
 }) {
+  const { t } = useRentLang();
   const navigate = useNavigate();
   const priceQuote = computeDynamicPrice(trip, pricingSettings);
   const goInfo = () => navigate(`/trip/${trip.id}`);
@@ -257,7 +262,7 @@ export default function TripCard({
   }
 
   if (templateId === 'abroad_horizontal') {
-    const destination = trip.destination || trip.title || 'Εξωτερικό';
+    const destination = trip.destination || trip.title || t('abroad');
     const dateRange = formatTripDateRange(trip);
     const seat = busSeatClassLabel(trip);
     const amount = Number(priceQuote?.finalPrice ?? trip.price ?? 0);
@@ -278,14 +283,14 @@ export default function TripCard({
           <div className="absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-transparent sm:bg-gradient-to-r sm:from-transparent sm:via-transparent sm:to-black/10" />
           {abroad ? (
             <span className="absolute top-4 left-4 z-10 text-[11px] font-black uppercase tracking-wider bg-sky-600 text-white px-3 py-1.5 rounded-full shadow-sm">
-              Εξωτερικό
+              {t('abroad')}
             </span>
           ) : null}
         </div>
         <div className="flex-1 p-6 sm:p-7 lg:p-8 flex flex-col justify-between gap-5 min-w-0">
           <div className="min-w-0">
             <p className="text-xs font-bold uppercase tracking-[0.16em] text-sky-600 mb-2">
-              Coach · διεθνές
+              {t('coach_intl')}
             </p>
             <h3 className="text-2xl sm:text-3xl lg:text-[2.1rem] font-extrabold text-slate-900 tracking-tight leading-tight truncate">
               {destination}
@@ -342,7 +347,7 @@ export default function TripCard({
           }`}
         >
           <p className="text-xs font-bold uppercase tracking-widest text-white/80 mb-1.5">
-            {trip.destination || 'Εκδρομή'}
+            {trip.destination || t('trip')}
           </p>
           <h3
             className={`font-bold leading-tight mb-2 ${

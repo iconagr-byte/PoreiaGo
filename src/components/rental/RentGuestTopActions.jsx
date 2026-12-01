@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { getRentLang, setRentLang } from '../../lib/rental/rentI18n.js';
+import { useRentLang } from '../../hooks/useRentLang.js';
 import { markPreferRentLookup } from '../../lib/rental/preferRentLookup.js';
 import { isPlatformMarketingHost } from '../../lib/platform/tenantHost.js';
 
@@ -62,7 +62,7 @@ export default function RentGuestTopActions({
   onFindVehicle,
   phone = '',
 } = {}) {
-  const [lang, setLang] = useState(() => getRentLang());
+  const { lang, setLang, t } = useRentLang();
   const [menuOpen, setMenuOpen] = useState(false);
   const rootRef = useRef(null);
   const menuBtnRef = useRef(null);
@@ -98,26 +98,20 @@ export default function RentGuestTopActions({
   }, [menuOpen]);
 
   const el = lang !== 'en';
-  const menuLabel = el ? 'Μενού' : 'Menu';
-  const bookingLabel = el ? 'Η κράτησή μου' : 'My booking';
-  const findLabel = el ? 'Βρες όχημα' : 'Find a car';
+  const menuLabel = t('menu');
+  const bookingLabel = t('my_booking');
+  const findLabel = t('find_car');
   const walletLabel = 'My Wallet';
-  const loginLabel = el ? 'Είσοδος' : 'Sign in';
-  const registerLabel = el ? 'Εγγραφή' : 'Register';
+  const loginLabel = t('sign_in');
+  const registerLabel = t('register');
   const walletTitle = el ? 'My Wallet ενοικιάσεων' : 'Rent My Wallet';
-  const supportLabel = el ? 'Κλήση' : 'Call';
+  const supportLabel = t('call');
   const checkInHint = 'Online check-in';
-  const browseKicker = el ? 'Περιήγηση' : 'Browse';
-  const accountKicker = el ? 'Λογαριασμός' : 'Account';
+  const browseKicker = t('browse');
+  const accountKicker = t('account');
 
   const switchLang = (next) => {
-    const value = setRentLang(next);
-    setLang(value);
-    try {
-      window.dispatchEvent(new Event('rent-lang-change'));
-    } catch {
-      /* ignore */
-    }
+    setLang(next);
   };
 
   const close = () => setMenuOpen(false);
@@ -165,10 +159,10 @@ export default function RentGuestTopActions({
           <div
             className="rent-top-menu-lang"
             role="group"
-            aria-label={el ? 'Γλώσσα' : 'Language'}
+            aria-label={t('language')}
           >
             <span className="rent-top-menu-lang-label">
-              {el ? 'Γλώσσα' : 'Language'}
+              {t('language')}
             </span>
             <div className="rent-top-lang rent-top-lang--menu">
               <button
@@ -282,7 +276,7 @@ export default function RentGuestTopActions({
         <div
           className="rent-top-lang rent-top-lang--bar"
           role="group"
-          aria-label={el ? 'Γλώσσα' : 'Language'}
+          aria-label={t('language')}
         >
           <button
             type="button"

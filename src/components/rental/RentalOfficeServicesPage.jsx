@@ -8,7 +8,8 @@ import { RENT_SERVICE_FEATURES, rentServiceCopy } from '../../lib/rental/rentSer
 import { resolveOfficeBrand } from '../../lib/branding/officeBrand.js';
 import { resolveRentAppBranding } from '../../lib/rental/rentAppBranding.js';
 import { fetchSiteAppearance } from '../../services/siteAppearanceApi.js';
-import { getRentLang, setRentLang, t } from '../../lib/rental/rentI18n.js';
+import { useRentLang } from '../../hooks/useRentLang.js';
+import PublicLangPill from '../shared/PublicLangPill.jsx';
 import '../../styles/rental-pwa.css';
 
 function brandHintFromHost() {
@@ -62,8 +63,7 @@ const FLOW_STEPS = {
 };
 
 export default function RentalOfficeServicesPage() {
-  const lang = getRentLang();
-  const en = lang === 'en';
+  const { lang, isEn: en, t } = useRentLang();
   const [branding, setBranding] = useState(() => resolveRentAppBranding({}, { guest: true }));
   const [logoUrl, setLogoUrl] = useState('');
   const [contactEmail, setContactEmail] = useState('');
@@ -118,21 +118,12 @@ export default function RentalOfficeServicesPage() {
             <span className="rent-landing-brand-name">{officeName}</span>
           </Link>
           <div className="rent-landing-top-actions">
-            <button
-              type="button"
-              className="rent-landing-link"
-              onClick={() => {
-                setRentLang(en ? 'el' : 'en');
-                window.location.reload();
-              }}
-            >
-              {en ? 'EL' : 'EN'}
-            </button>
+            <PublicLangPill variant="light" />
             <Link to="/rent" className="rent-landing-link">
-              {en ? 'Fleet' : 'Στόλος'}
+              {t('fleet')}
             </Link>
             <Link to="/rent" className="rent-btn rent-btn-ghost" style={{ textDecoration: 'none' }}>
-              {t('book', lang)}
+              {t('book')}
             </Link>
           </div>
         </div>

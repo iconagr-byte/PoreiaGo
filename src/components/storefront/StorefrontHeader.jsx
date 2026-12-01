@@ -7,6 +7,8 @@ import {
   PreviewBuilderControl,
   usePreviewDesignMode,
 } from './preview/PreviewDesignMode.jsx';
+import PublicLangPill from '../shared/PublicLangPill.jsx';
+import { useRentLang } from '../../hooks/useRentLang.js';
 import '../../styles/storefront-header.css';
 
 const HEADER_INNER =
@@ -84,6 +86,7 @@ export default function StorefrontHeader({
   const [scrolled, setScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [loginOpen, setLoginOpen] = useState(false);
+  const { t, isEn } = useRentLang();
 
   const phone = String(siteAppearance?.footer_contact_phone || '').trim();
   const showFleet = tripsEnabled && siteAppearance?.show_fleet_section !== false;
@@ -166,10 +169,10 @@ export default function StorefrontHeader({
       <div className={style.inner}>
         <StorefrontBrand siteAppearance={siteAppearance} variant={style.variant} />
 
-        <nav className="hidden md:flex items-center gap-4 lg:gap-5" aria-label="Κύριο μενού">
+        <nav className="hidden md:flex items-center gap-4 lg:gap-5" aria-label={t('main_menu')}>
           {tripsEnabled ? (
             <a href="#search-results" className={navLink}>
-              Εκδρομές
+              {t('trips')}
             </a>
           ) : null}
           {rentEnabled ? (
@@ -179,24 +182,24 @@ export default function StorefrontHeader({
           ) : null}
           {rentEnabled ? (
             <a href="#rent-services" className={navLink}>
-              Υπηρεσίες
+              {t('services')}
             </a>
           ) : null}
           {showFleet ? (
             <a href="#our-fleet" className={navLink}>
-              Στόλος
+              {t('fleet')}
             </a>
           ) : null}
           <Link to="/contact" className={navLink}>
-            Επικοινωνία
+            {t('contact')}
           </Link>
           {tripsEnabled ? (
             <Link to="/my-booking" className={navLink}>
-              Η κράτησή μου
+              {t('my_booking')}
             </Link>
           ) : null}
           {tel ? (
-            <a href={tel} className={phoneLink} aria-label={`Τηλέφωνο ${phone}`}>
+            <a href={tel} className={phoneLink} aria-label={`${t('phone')} ${phone}`}>
               <span className="material-symbols-outlined text-[18px]" aria-hidden>
                 call
               </span>
@@ -205,14 +208,15 @@ export default function StorefrontHeader({
           ) : null}
         </nav>
 
-        <div className="sf-header-actions flex items-center">
+        <div className="sf-header-actions flex items-center gap-2">
+          <PublicLangPill variant={isDark ? 'dark' : 'light'} />
           <StorefrontAccountMenu isDark={isDark} compact onOpenLogin={openLogin} />
           <button
             type="button"
             className={menuBtn}
             aria-expanded={menuOpen}
             aria-controls="storefront-mobile-menu"
-            aria-label={menuOpen ? 'Κλείσιμο μενού' : 'Άνοιγμα μενού'}
+            aria-label={menuOpen ? t('close_menu') : t('open_menu')}
             onClick={() => setMenuOpen((o) => !o)}
           >
             <span className="material-symbols-outlined text-[22px]" aria-hidden>
@@ -231,7 +235,7 @@ export default function StorefrontHeader({
         >
           <nav
             className="sf-header-mobile-nav max-w-container-max mx-auto px-3 sm:px-4 md:px-margin-desktop py-4 flex flex-col gap-1"
-            aria-label="Μενού κινητού"
+            aria-label={t('mobile_menu')}
           >
             {tripsEnabled ? (
               <a
@@ -244,7 +248,7 @@ export default function StorefrontHeader({
                 <span className="material-symbols-outlined text-[20px]" aria-hidden>
                   map
                 </span>
-                Εκδρομές
+                {t('trips')}
               </a>
             ) : null}
             {tripsEnabled ? (
@@ -256,7 +260,7 @@ export default function StorefrontHeader({
                 <span className="material-symbols-outlined text-[20px]" aria-hidden>
                   confirmation_number
                 </span>
-                Η κράτησή μου
+                {t('my_booking')}
               </Link>
             ) : null}
             <Link
@@ -267,7 +271,7 @@ export default function StorefrontHeader({
               <span className="material-symbols-outlined text-[20px]" aria-hidden>
                 mail
               </span>
-              Επικοινωνία
+              {t('contact')}
             </Link>
             {rentEnabled ? (
               <Link
@@ -290,7 +294,7 @@ export default function StorefrontHeader({
                 <span className="material-symbols-outlined text-[20px]" aria-hidden>
                   verified_user
                 </span>
-                Υπηρεσίες
+                {t('services')}
               </a>
             ) : null}
             {showFleet ? (
@@ -302,7 +306,7 @@ export default function StorefrontHeader({
                 <span className="material-symbols-outlined text-[20px]" aria-hidden>
                   directions_bus
                 </span>
-                Στόλος
+                {t('fleet')}
               </a>
             ) : null}
             {tel ? (
@@ -329,7 +333,7 @@ export default function StorefrontHeader({
         onSuccess={() => {
           window.dispatchEvent(new Event('focus'));
         }}
-        title="Είσοδος στον λογαριασμό"
+        title={t('account_login')}
         registerFrom="/"
       />
     </header>

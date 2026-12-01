@@ -1,5 +1,5 @@
 /**
- * Platform UI language (EL / EN) — persisted for admin + syncs rent wallet lang.
+ * Platform UI language (EL / EN) — persisted for admin + syncs public/rent lang.
  */
 import { setRentLang } from '../rental/rentI18n.js';
 
@@ -13,7 +13,6 @@ let memoryLang = null;
 
 /** @returns {UiLang} */
 export function getUiLang() {
-  if (memoryLang === 'en' || memoryLang === 'el') return memoryLang;
   try {
     const raw = localStorage.getItem(UI_LANG_KEY);
     if (raw === 'en' || raw === 'el') {
@@ -23,6 +22,7 @@ export function getUiLang() {
   } catch {
     /* ignore */
   }
+  if (memoryLang === 'en' || memoryLang === 'el') return memoryLang;
   return 'el';
 }
 
@@ -36,6 +36,7 @@ export function setUiLang(lang) {
     /* ignore */
   }
   try {
+    // Keeps rent_lang_v1 + html lang + rent listeners in sync.
     setRentLang(next);
   } catch {
     /* ignore */
@@ -69,7 +70,7 @@ export function uiDateLocale(lang = getUiLang()) {
   return lang === 'en' ? 'en-GB' : 'el-GR';
 }
 
-/** Apply <html lang> on boot. */
+/** Apply <html lang> on boot (reads either public key). */
 export function bootUiLang() {
   const lang = getUiLang();
   if (typeof document !== 'undefined') {

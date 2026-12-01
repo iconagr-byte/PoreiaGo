@@ -16,14 +16,14 @@ import {
   rentAddonDisplayPrice,
   rentStandaloneDisplayPrice,
 } from '../lib/billing/planCatalog.js';
-import { getRentLang, setRentLang, t } from '../lib/rental/rentI18n.js';
+import { useRentLang } from '../hooks/useRentLang.js';
+import PublicLangPill from '../components/shared/PublicLangPill.jsx';
 import { isTenantStorefrontHost } from '../lib/platform/tenantHost.js';
 import { fetchPublicRentPlanCatalog } from '../services/rentPlanCatalogApi.js';
 import '../styles/rental-pwa.css';
 
 export default function RentalServicesPage() {
-  const lang = getRentLang();
-  const en = lang === 'en';
+  const { lang, isEn: en, t } = useRentLang();
   const [rentCatalog, setRentCatalog] = useState(() => mergeRentPlanCatalog(null));
 
   useEffect(() => {
@@ -55,27 +55,18 @@ export default function RentalServicesPage() {
         <div className="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between gap-4">
           <PlatformBrand variant="light" />
           <nav className="flex items-center gap-2 sm:gap-3">
-            <button
-              type="button"
-              className="text-xs font-bold px-3 py-2 rounded-full border border-black/[0.08] bg-white text-slate-600"
-              onClick={() => {
-                setRentLang(en ? 'el' : 'en');
-                window.location.reload();
-              }}
-            >
-              {en ? 'EL' : 'EN'}
-            </button>
+            <PublicLangPill variant="light" />
             <Link
               to="/rent"
               className="text-sm font-bold px-4 py-2 rounded-full border border-teal-200 text-teal-800 hover:bg-teal-50"
             >
-              {t('book', lang)}
+              {t('book')}
             </Link>
             <Link
               to="/grafeia"
               className="text-sm font-bold px-4 py-2 rounded-full bg-teal-700 text-white hover:bg-teal-800"
             >
-              {en ? 'Contracts' : 'Συμβόλαια'}
+              {t('contracts')}
             </Link>
           </nav>
         </div>
