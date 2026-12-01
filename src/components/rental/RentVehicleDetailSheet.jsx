@@ -1,6 +1,13 @@
 import { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { enrichRentVehicle } from '../../lib/rental/rentFleetEnrichment.js';
+import { useRentLang } from '../../hooks/useRentLang.js';
+import {
+  rentCatLabel,
+  rentFuelDisplay,
+  rentGearDisplay,
+  rentLuggageDisplay,
+} from '../../lib/rental/rentI18n.js';
 
 function vehiclePhotos(v) {
   const urls = v?.photo_urls?.length ? v.photo_urls : v?.photo_url ? [v.photo_url] : [];
@@ -13,50 +20,64 @@ function euro(n) {
   return `€${Math.round(x)}`;
 }
 
-function buildHook(v) {
+function buildHook(v, lang) {
   const seats = Number(v.seating_capacity) || 0;
   const fuel = String(v.fuel || v.fuel_type || '').toLowerCase();
-  const cat = String(v.category_label || v.size_label || '').toLowerCase();
+  const cat = String(v.category_label || v.size_label || v.category || '').toLowerCase();
+  const en = lang === 'en';
   if (/ηλεκτρ|ev|electric/.test(fuel)) {
-    return 'Σιωπηλή οδήγηση, καθαρή ενέργεια — ιδανικό για πόλη και ακτές χωρίς άγχος καυσίμου.';
+    return en
+      ? 'Quiet drive, clean energy — ideal for city and coast without fuel stress.'
+      : 'Σιωπηλή οδήγηση, καθαρή ενέργεια — ιδανικό για πόλη και ακτές χωρίς άγχος καυσίμου.';
   }
-  if (/υβριδ/.test(fuel)) {
-    return 'Υβριδική οικονομία για περισσότερα χιλιόμετρα με λιγότερο κόστος στο ταξίδι σου.';
+  if (/υβριδ|hybrid/.test(fuel)) {
+    return en
+      ? 'Hybrid efficiency for more miles with lower trip cost.'
+      : 'Υβριδική οικονομία για περισσότερα χιλιόμετρα με λιγότερο κόστος στο ταξίδι σου.';
   }
-  if (seats >= 7 || /van|family|οικογεν/.test(cat)) {
-    return 'Χώρος για όλη την παρέα — βαλίτσες, παραλία και άνεση σε κάθε διαδρομή.';
+  if (seats >= 7 || /van|family|οικογεν|mpv|minibus/.test(cat)) {
+    return en
+      ? 'Room for the whole group — bags, beach and comfort on every stretch.'
+      : 'Χώρος για όλη την παρέα — βαλίτσες, παραλία και άνεση σε κάθε διαδρομή.';
   }
   if (/suv|crossover|jeep/.test(cat)) {
-    return 'Ψηλή θέση οδήγησης και σταθερότητα — για επαρχιακούς δρόμους και νησιωτικά μονοπάτια.';
+    return en
+      ? 'High driving position and stability — for country roads and island trails.'
+      : 'Ψηλή θέση οδήγησης και σταθερότητα — για επαρχιακούς δρόμους και νησιωτικά μονοπάτια.';
   }
-  if (/compact|οικονομ|economy|city/.test(cat) || seats <= 4) {
-    return 'Ελαφρύ, οικονομικό και εύκολο στο πάρκινγκ — το σωστό όχημα για πόλη και κοντινές εξορμήσεις.';
+  if (/compact|οικονομ|economy|city|mini/.test(cat) || seats <= 4) {
+    return en
+      ? 'Light, efficient and easy to park — the right car for city and short trips.'
+      : 'Ελαφρύ, οικονομικό και εύκολο στο πάρκινγκ — το σωστό όχημα για πόλη και κοντινές εξορμήσεις.';
   }
   return (
     v.display_headline ||
-    'Καθαρό, ασφαλισμένο και έτοιμο για παραλαβή — ξεκίνα το ταξίδι χωρίς καθυστερήσεις.'
+    (en
+      ? 'Clean, insured and ready for pickup — start the trip without delays.'
+      : 'Καθαρό, ασφαλισμένο και έτοιμο για παραλαβή — ξεκίνα το ταξίδι χωρίς καθυστερήσεις.')
   );
 }
 
 /**
  * Vehicle detail overlay — portal to body so fixed positioning stays over the
  * tapped card (not trapped by wallet transforms / low stacking contexts).
- * Layout inspired by clean rental detail apps; PoreiaGo teal/deep palette (not Hertz yellow).
  */
 export default function RentVehicleDetailSheet({
   vehicle,
   onClose,
   onSelect,
-  selectLabel = 'Επιλογή οχήματος',
+  selectLabel = '',
   totalPrice = null,
   days = null,
 }) {
+  const { t, lang } = useRentLang();
   const v = enrichRentVehicle(vehicle);
   const photos = vehiclePhotos(v);
   const cover = photos[0] || '';
-  const classTitle = String(v.category_label || v.size_label || v.display_headline || 'Όχημα').trim();
-  const modelLine = `${v.model || 'Όχημα'}${v.similar_label ? ` ${v.similar_label}` : ' ή παρόμοιο'}`;
-  const hook = buildHook(v);
+  const classTitle = rentCatLabel(v.category || v.category_label || v.size_label, lang);
+  const modelName = v.model || t('vehicle');
+  const modelLine = `${modelName} ${t('or_similar')}`;
+  const hook = buildHook(v, lang);
 
   const seatsLabel =
     Number(v.seating_capacity) > 0
@@ -65,27 +86,25 @@ export default function RentVehicleDetailSheet({
   const bagsLabel =
     Number(v.luggage_bags) > 0
       ? `${v.luggage_bags}`
-      : String(v.luggage_label || '').replace(/^x/i, '') || '—';
-  const gearLabel = /αυτόματο/i.test(String(v.transmission || ''))
-    ? 'Αυτόματο'
-    : String(v.transmission || 'Χειροκίνητο');
-  const fuelLabel = String(v.fuel || v.fuel_type || '').trim() || 'A/C';
+      : rentLuggageDisplay(v.luggage || v.luggage_label, 0, lang) || '—';
+  const gearLabel = rentGearDisplay(v.transmission || v.transmission_key, lang);
+  const fuelLabel = rentFuelDisplay(v.fuel || v.fuel_type, lang);
   const doorsLabel = v.doors ? `${v.doors}` : null;
 
   const specs = [
-    { icon: 'person', value: seatsLabel, caption: 'Επιβάτες' },
-    { icon: 'luggage', value: bagsLabel, caption: 'Βαλίτσες' },
-    { icon: 'settings', value: gearLabel, caption: 'Κιβώτιο' },
-    { icon: 'local_gas_station', value: fuelLabel, caption: 'Καύσιμο' },
-    doorsLabel ? { icon: 'sensor_door', value: doorsLabel, caption: 'Πόρτες' } : null,
-    { icon: 'ac_unit', value: 'A/C', caption: 'Κλιματισμός' },
+    { icon: 'person', value: seatsLabel, caption: t('passengers') },
+    { icon: 'luggage', value: bagsLabel, caption: t('bags') },
+    { icon: 'settings', value: gearLabel, caption: t('gearbox') },
+    { icon: 'local_gas_station', value: fuelLabel, caption: t('fuel') },
+    doorsLabel ? { icon: 'sensor_door', value: doorsLabel, caption: t('doors') } : null,
+    { icon: 'ac_unit', value: 'A/C', caption: t('air_conditioning') },
   ].filter(Boolean);
 
   const inclusions = [
-    'Βασική ασφάλεια σύμφωνα με όρους γραφείου',
-    'Δωρεάν ακύρωση έως 24ώρες πριν',
-    'Παραλαβή με έγκυρη άδεια οδήγησης',
-    Array.isArray(v.highlights) && v.highlights[0] ? v.highlights[0] : 'Καθαρισμένο & έτοιμο προς παράδοση',
+    t('include_basic_insurance'),
+    t('include_free_cancel'),
+    t('include_license'),
+    Array.isArray(v.highlights) && v.highlights[0] ? v.highlights[0] : t('include_ready'),
   ];
 
   const dayCount = Number(days) > 0 ? Number(days) : Number(v.suggested_days) > 0 ? Number(v.suggested_days) : 0;
@@ -100,10 +119,10 @@ export default function RentVehicleDetailSheet({
   const priceIsDaily = totalPrice == null && v.suggested_total == null && v.daily_rate_eur != null;
   const priceLabel = euro(total);
   const priceKicker = priceIsDaily
-    ? 'από / ημέρα'
+    ? t('from_per_day')
     : dayCount > 1
-      ? `Σύνολο · ${dayCount} ημέρες`
-      : v.price_label || 'Εκτιμώμενο σύνολο';
+      ? t('total_days', { n: dayCount })
+      : v.price_label || t('estimated_total');
 
   useEffect(() => {
     if (!vehicle) return undefined;
@@ -126,7 +145,7 @@ export default function RentVehicleDetailSheet({
       className="rent-sheet-backdrop rent-sheet-backdrop--over-vehicle"
       role="dialog"
       aria-modal="true"
-      aria-label={v.model || 'Λεπτομέρειες οχήματος'}
+      aria-label={modelName || t('vehicle_details')}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose?.();
       }}
@@ -138,14 +157,14 @@ export default function RentVehicleDetailSheet({
               type="button"
               className="rent-sheet-icon-close"
               onClick={onClose}
-              aria-label="Κλείσιμο"
+              aria-label={t('close')}
             >
               <span className="material-symbols-outlined" aria-hidden>
                 close
               </span>
             </button>
             {cover ? (
-              <img src={cover} alt={v.model || 'Όχημα'} />
+              <img src={cover} alt={modelName} />
             ) : (
               <div className="rent-vehicle-placeholder rent-sheet-hero-fallback">
                 <span className="material-symbols-outlined">directions_car</span>
@@ -156,13 +175,13 @@ export default function RentVehicleDetailSheet({
 
           <div className="rent-sheet-body rent-sheet-body--hero">
             <header className="rent-sheet-titleblock">
-              <h3>{v.model || 'Όχημα'}</h3>
+              <h3>{modelName}</h3>
               <p className="rent-sheet-similar">{modelLine}</p>
             </header>
 
             <p className="rent-sheet-hook">{hook}</p>
 
-            <ul className="rent-sheet-specgrid" aria-label="Χαρακτηριστικά">
+            <ul className="rent-sheet-specgrid" aria-label={t('features')}>
               {specs.map((s) => (
                 <li key={`${s.icon}-${s.caption}`}>
                   <span className="material-symbols-outlined" aria-hidden>
@@ -183,7 +202,7 @@ export default function RentVehicleDetailSheet({
             ) : null}
 
             <div className="rent-sheet-perks">
-              <h4>Τι περιλαμβάνεται</h4>
+              <h4>{t('sheet_includes_title')}</h4>
               <ul>
                 {inclusions.map((line) => (
                   <li key={line}>
@@ -201,17 +220,14 @@ export default function RentVehicleDetailSheet({
                 <span className="rent-sheet-kicker">{priceKicker}</span>
                 <strong className="rent-sheet-price">
                   {priceLabel || '—'}
-                  {!priceIsDaily && priceLabel ? <em> εκτ.</em> : null}
+                  {!priceIsDaily && priceLabel ? <em> {t('est')}</em> : null}
                 </strong>
               </div>
-              <p>Τελική τιμή στο checkout · καύσιμα & χλμ. βάσει πολιτικής γραφείου</p>
+              <p>{t('price_checkout_note')}</p>
             </div>
 
             <div className="rent-sheet-terms">
-              <p>
-                Απαιτείται έγκυρη άδεια οδήγησης. Η κράτηση δεσμεύει το όχημα της κατηγορίας· το ακριβές
-                μοντέλο μπορεί να αντικατασταθεί με ισοδύναμο.
-              </p>
+              <p>{t('terms_similar')}</p>
             </div>
           </div>
         </div>
@@ -226,7 +242,7 @@ export default function RentVehicleDetailSheet({
                 onClose?.();
               }}
             >
-              {selectLabel}
+              {selectLabel || t('select_vehicle')}
               <span className="material-symbols-outlined" aria-hidden>
                 arrow_forward
               </span>

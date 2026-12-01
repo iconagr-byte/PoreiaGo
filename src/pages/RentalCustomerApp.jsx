@@ -118,7 +118,7 @@ function rememberPreferredVehicle(vehicle) {
 }
 
 function RentalGuestPreviewApp({ onRequireLogin, onPickVehicle } = {}) {
-  const { t } = useRentLang();
+  const { t, lang } = useRentLang();
   const isMobile = useRentMobile();
   const navigate = useNavigate();
   const [branding, setBranding] = useState(() => resolveRentAppBranding({}, { guest: true }));
@@ -305,10 +305,10 @@ function RentalGuestPreviewApp({ onRequireLogin, onPickVehicle } = {}) {
   }, [categoryScopedFleet, fleetFilters, fleetSort]);
 
   const fleetSubtitle = searchActive
-    ? `${filteredHomeFleet.length} διαθέσιμα για τις ημερομηνίες σου`
+    ? t('available_dates', { n: filteredHomeFleet.length })
     : showingDemoFleet
-      ? `${carCount} επιβατικά · ${vanCount} van · demo προεπισκόπηση`
-      : `${carCount} επιβατικά · ${vanCount} van`;
+      ? t('cars_vans_demo', { cars: carCount, vans: vanCount })
+      : t('cars_vans', { cars: carCount, vans: vanCount });
 
   const rentTheme = useMemo(() => resolveRentTheme(siteAppearance || {}), [siteAppearance]);
   const rentThemeVars = useMemo(
@@ -482,7 +482,7 @@ function RentalGuestPreviewApp({ onRequireLogin, onPickVehicle } = {}) {
                       </div>
 
                       <div className="rent-pick-toolbar">
-                        <div className="rent-pick-cats" role="tablist" aria-label="Κατηγορία">
+                        <div className="rent-pick-cats" role="tablist" aria-label={t('fleet')}>
                           {homeCategories.map((c) => (
                             <button
                               key={c || 'all'}
@@ -492,7 +492,7 @@ function RentalGuestPreviewApp({ onRequireLogin, onPickVehicle } = {}) {
                               className={`rent-pick-cat${homeCategory === c ? ' is-active' : ''}`}
                               onClick={() => setHomeCategory(c)}
                             >
-                              <span>{homeCategoryLabel(c)}</span>
+                              <span>{homeCategoryLabel(c, lang)}</span>
                               <span className="rent-pick-cat-count">{categoryCounts[c] ?? 0}</span>
                             </button>
                           ))}
@@ -743,7 +743,7 @@ function RentalAuthGate() {
 }
 
 function RentalAuthenticatedApp({ walletFocus = false } = {}) {
-  const { t } = useRentLang();
+  const { t, lang } = useRentLang();
   const isMobile = useRentMobile();
   const location = useLocation();
   const [branding, setBranding] = useState(() => resolveRentAppBranding({}));
@@ -975,7 +975,7 @@ function RentalAuthenticatedApp({ walletFocus = false } = {}) {
                           className={homeCategory === c ? 'is-active' : ''}
                           onClick={() => setHomeCategory(c)}
                         >
-                          {homeCategoryLabel(c)}
+                          {homeCategoryLabel(c, lang)}
                         </button>
                       ))}
                     </div>

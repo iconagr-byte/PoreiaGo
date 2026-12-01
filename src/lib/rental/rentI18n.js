@@ -240,6 +240,97 @@ const DICTS = {
     nav_wallet_hint: 'QR εισιτήριο στο κινητό',
     nav_features: 'Λειτουργίες',
     nav_features_hint: 'GPS, QR, πίνακας, email',
+    // Fleet pick filters + cards
+    filters: 'Φίλτρα',
+    filters_aria: 'Φίλτρα στόλου',
+    filters_active: 'ενεργά',
+    clear: 'Καθαρισμός',
+    location: 'Τοποθεσία',
+    gearbox: 'Κιβώτιο',
+    fuel_type: 'Τύπος καυσίμου',
+    extras: 'Extras',
+    extras_hint: 'Εμφάνιση οχημάτων με αυτά τα extras διαθέσιμα',
+    show_all_n: 'Εμφάνιση όλων ({n})',
+    show_less: 'Λιγότερα',
+    luggage_capacity: 'Χωρητικότητα αποσκευών',
+    luggage_hint: 'Βάσει βαλίτσας ≈ 62 × 42 × 25 cm',
+    filter_loc_airport_terminal: 'Αεροδρόμιο (τερματικό)',
+    filter_loc_airport_shuttle: 'Αεροδρόμιο (shuttle)',
+    filter_loc_other: 'Άλλα σημεία',
+    filter_tr_automatic: 'Αυτόματο',
+    filter_tr_manual: 'Χειροκίνητο',
+    filter_fuel_electric: 'Πλήρως ηλεκτρικό',
+    filter_fuel_hybrid: 'Υβριδικό',
+    filter_fuel_plug_in_hybrid: 'Plug-in υβριδικό',
+    filter_fuel_petrol_diesel: 'Βενζίνη ή ντίζελ',
+    filter_ex_extra_driver: 'Επιπλέον οδηγός',
+    filter_ex_baby_seat: 'Κάθισμα βρέφους',
+    filter_ex_booster_seat: 'Booster κάθισμα',
+    filter_ex_child_seat: 'Παιδικό κάθισμα',
+    filter_ex_gps: 'GPS',
+    filter_ex_wifi: 'Wi‑Fi hotspot',
+    filter_ex_snow_chains: 'Αλυσίδες χιονιού',
+    luggage_one: '{n} βαλίτσα',
+    luggage_many: '{n} βαλίτσες',
+    large_cargo: 'Μεγάλος χώρος φόρτωσης',
+    fuel_electric: 'Πλήρως ηλεκτρικό',
+    fuel_hybrid: 'Υβριδικό',
+    fuel_plugin: 'Plug-in υβριδικό',
+    fuel_petrol: 'Βενζίνη',
+    fuel_diesel: 'Ντίζελ',
+    fuel_petrol_diesel: 'Βενζίνη ή ντίζελ',
+    gear_auto: 'Αυτόματο',
+    gear_manual: 'Χειροκίνητο',
+    recommended: 'Προτεινόμενο',
+    or_similar: 'ή παρόμοιο',
+    passengers: 'Επιβάτες',
+    luggage: 'Αποσκευές',
+    fuel: 'Καύσιμο',
+    features: 'Χαρακτηριστικά',
+    vehicle: 'Όχημα',
+    selected: 'Επιλεγμένο',
+    photos: 'Φωτογραφίες',
+    favorite_add: 'Προσθήκη στα αγαπημένα',
+    favorite_remove: 'Αφαίρεση από αγαπημένα',
+    from: 'από',
+    per_day: '/ημέρα',
+    price_on_select: 'Τιμή κατόπιν επιλογής',
+    group_letter: 'Ομάδα {letter}',
+    with_ac: 'Με κλιματισμό',
+    all_fleet: 'Όλα',
+    cars_vans: '{cars} επιβατικά · {vans} van',
+    cars_vans_demo: '{cars} επιβατικά · {vans} van · demo προεπισκόπηση',
+    available_dates: '{n} διαθέσιμα για τις ημερομηνίες σου',
+    photo_of: 'Φωτογραφία {name}',
+    details_of: 'Λεπτομέρειες {name}',
+    dblclick_details: 'Διπλό κλικ για περισσότερες φωτογραφίες & στοιχεία μίσθωσης',
+
+    doors: 'Πόρτες',
+    air_conditioning: 'Κλιματισμός',
+    bags: 'Βαλίτσες',
+    sheet_includes_title: 'Τι περιλαμβάνεται',
+    select_vehicle: 'Επιλογή οχήματος',
+    vehicle_details: 'Λεπτομέρειες οχήματος',
+    est: 'εκτ.',
+    total_days: 'Σύνολο · {n} ημέρες',
+    estimated_total: 'Εκτιμώμενο σύνολο',
+    price_checkout_note: 'Τελική τιμή στο checkout · καύσιμα & χλμ. βάσει πολιτικής γραφείου',
+    terms_similar: 'Απαιτείται έγκυρη άδεια οδήγησης. Η κράτηση δεσμεύει το όχημα της κατηγορίας· το ακριβές μοντέλο μπορεί να αντικατασταθεί με ισοδύναμο.',
+    include_basic_insurance: 'Βασική ασφάλεια σύμφωνα με όρους γραφείου',
+    include_free_cancel: 'Δωρεάν ακύρωση έως 24ώρες πριν',
+    include_license: 'Παραλαβή με έγκυρη άδεια οδήγησης',
+    include_ready: 'Καθαρισμένο & έτοιμο προς παράδοση',
+    cat_MINI: 'Mini',
+    cat_ECONOMY: 'Οικονομικό',
+    cat_COMPACT: 'Compact',
+    cat_INTERMEDIATE: 'Μεσαίο',
+    cat_STANDARD: 'Standard',
+    cat_FULLSIZE: 'Μεγάλο',
+    cat_PREMIUM: 'Premium',
+    cat_LUXURY: 'Luxury',
+    cat_SUV: 'SUV',
+    cat_VAN: 'Van / Πολυμορφικό',
+    cat_MINIBUS: 'Minibus',
   },
   en: {
     book: 'Book',
@@ -468,6 +559,97 @@ const DICTS = {
     nav_wallet_hint: 'QR ticket on your phone',
     nav_features: 'Features',
     nav_features_hint: 'GPS, QR, desk, email',
+    // Fleet pick filters + cards
+    filters: 'Filters',
+    filters_aria: 'Fleet filters',
+    filters_active: 'active',
+    clear: 'Clear',
+    location: 'Location',
+    gearbox: 'Transmission',
+    fuel_type: 'Fuel type',
+    extras: 'Extras',
+    extras_hint: 'Show vehicles with these extras available',
+    show_all_n: 'Show all ({n})',
+    show_less: 'Show less',
+    luggage_capacity: 'Luggage capacity',
+    luggage_hint: 'Based on suitcase ≈ 62 × 42 × 25 cm',
+    filter_loc_airport_terminal: 'Airport (terminal)',
+    filter_loc_airport_shuttle: 'Airport (shuttle)',
+    filter_loc_other: 'Other locations',
+    filter_tr_automatic: 'Automatic',
+    filter_tr_manual: 'Manual',
+    filter_fuel_electric: 'Fully electric',
+    filter_fuel_hybrid: 'Hybrid',
+    filter_fuel_plug_in_hybrid: 'Plug-in hybrid',
+    filter_fuel_petrol_diesel: 'Petrol or diesel',
+    filter_ex_extra_driver: 'Additional driver',
+    filter_ex_baby_seat: 'Infant seat',
+    filter_ex_booster_seat: 'Booster seat',
+    filter_ex_child_seat: 'Child seat',
+    filter_ex_gps: 'GPS',
+    filter_ex_wifi: 'Wi‑Fi hotspot',
+    filter_ex_snow_chains: 'Snow chains',
+    luggage_one: '{n} suitcase',
+    luggage_many: '{n} suitcases',
+    large_cargo: 'Large cargo space',
+    fuel_electric: 'Fully electric',
+    fuel_hybrid: 'Hybrid',
+    fuel_plugin: 'Plug-in hybrid',
+    fuel_petrol: 'Petrol',
+    fuel_diesel: 'Diesel',
+    fuel_petrol_diesel: 'Petrol or diesel',
+    gear_auto: 'Automatic',
+    gear_manual: 'Manual',
+    recommended: 'Recommended',
+    or_similar: 'or similar',
+    passengers: 'Passengers',
+    luggage: 'Luggage',
+    fuel: 'Fuel',
+    features: 'Features',
+    vehicle: 'Vehicle',
+    selected: 'Selected',
+    photos: 'Photos',
+    favorite_add: 'Add to favorites',
+    favorite_remove: 'Remove from favorites',
+    from: 'from',
+    per_day: '/day',
+    price_on_select: 'Price after selection',
+    group_letter: 'Group {letter}',
+    with_ac: 'Air conditioning',
+    all_fleet: 'All',
+    cars_vans: '{cars} cars · {vans} vans',
+    cars_vans_demo: '{cars} cars · {vans} vans · demo preview',
+    available_dates: '{n} available for your dates',
+    photo_of: 'Photo of {name}',
+    details_of: 'Details for {name}',
+    dblclick_details: 'Double-click for more photos & rental details',
+    doors: 'Doors',
+    air_conditioning: 'Air conditioning',
+    bags: 'Suitcases',
+    sheet_includes_title: "What's included",
+    select_vehicle: 'Select vehicle',
+    vehicle_details: 'Vehicle details',
+    est: 'est.',
+    total_days: 'Total · {n} days',
+    estimated_total: 'Estimated total',
+    price_checkout_note: 'Final price at checkout · fuel & mileage per office policy',
+    terms_similar:
+      'A valid driving licence is required. Booking reserves a vehicle in this class; the exact model may be replaced with an equivalent.',
+    include_basic_insurance: 'Basic insurance per office terms',
+    include_free_cancel: 'Free cancellation up to 24 hours before',
+    include_license: 'Pickup with a valid driving licence',
+    include_ready: 'Cleaned & ready for handover',
+    cat_MINI: 'Mini',
+    cat_ECONOMY: 'Economy',
+    cat_COMPACT: 'Compact',
+    cat_INTERMEDIATE: 'Intermediate',
+    cat_STANDARD: 'Standard',
+    cat_FULLSIZE: 'Fullsize',
+    cat_PREMIUM: 'Premium',
+    cat_LUXURY: 'Luxury',
+    cat_SUV: 'SUV',
+    cat_VAN: 'Van / MPV',
+    cat_MINIBUS: 'Minibus',
   },
 };
 
@@ -614,6 +796,60 @@ export function rentHeroDefaults(lang = getRentLang()) {
     benefits: [t('hero_benefit_1', lang), t('hero_benefit_2', lang), t('hero_benefit_3', lang)],
     submitLabel: t('see_vehicles', lang),
   };
+}
+
+
+export function rentLuggageBagsLabel(n, lang = getRentLang()) {
+  const count = Math.max(0, Number(n) || 0);
+  return t(count === 1 ? 'luggage_one' : 'luggage_many', lang, { n: count });
+}
+
+export function rentFuelDisplay(raw, lang = getRentLang()) {
+  const s = String(raw || '').trim();
+  if (!s) return 'A/C';
+  const low = s.toLowerCase();
+  if (/plug[-\s]?in|plugin|phev/.test(low)) return t('fuel_plugin', lang);
+  if (/fully\s*electric|πλήρως\s*ηλεκτρ|ηλεκτρ|\bev\b|electric/.test(low)) {
+    return t('fuel_electric', lang);
+  }
+  if (/υβριδ|hybrid|\bhev\b/.test(low)) return t('fuel_hybrid', lang);
+  if (/ντίζελ|diesel/.test(low) && !/βενζίν|petrol|gasoline|ή/.test(low)) {
+    return t('fuel_diesel', lang);
+  }
+  if (/βενζίν\s*ή|petrol\s*or|gasoline\s*or/.test(low)) return t('fuel_petrol_diesel', lang);
+  if (/βενζίν|petrol|gasoline/.test(low)) return t('fuel_petrol', lang);
+  if (/ντίζελ|diesel/.test(low)) return t('fuel_diesel', lang);
+  return s;
+}
+
+export function rentGearDisplay(raw, lang = getRentLang()) {
+  const s = String(raw || '').trim();
+  if (/αυτόματο|automatic|\bauto\b/i.test(s)) return t('gear_auto', lang);
+  return t('gear_manual', lang);
+}
+
+export function rentLuggageDisplay(raw, bags, lang = getRentLang()) {
+  const s = String(raw || '').trim();
+  if (/μεγάλος|cargo|φόρτωσης|large\s*cargo/i.test(s)) return t('large_cargo', lang);
+  const n = Number(bags) > 0 ? Number(bags) : (() => {
+    const m = s.match(/(\d+)/);
+    return m ? Number(m[1]) : 0;
+  })();
+  if (n > 0) return rentLuggageBagsLabel(n, lang);
+  return s || t('luggage', lang);
+}
+
+export function rentCatLabel(category, lang = getRentLang()) {
+  const id = String(category || '').trim().toUpperCase();
+  if (!id) return t('vehicle', lang);
+  const key = `cat_${id}`;
+  const translated = t(key, lang);
+  return translated === key ? id : translated;
+}
+
+export function rentHomeCategoryLabel(code, lang = getRentLang()) {
+  if (!code) return t('all_fleet', lang);
+  return rentCatLabel(code, lang);
 }
 
 export { DICTS };
