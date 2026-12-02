@@ -261,6 +261,38 @@ def test_process_telemetry_prefers_gps_recorded_at_for_history():
     asyncio.run(run())
 
 
+def test_paint_keepalive_skips_history_enqueue():
+    """Hydrate/keepalive must refresh the live pin without flooding PostGIS."""
+    from uuid import uuid4
+
+    from travel_platform.telemetry.coordinate_buffer import drain_batch, pending_count
+    from travel_platform.telemetry.processor import process_telemetry_payload
+
+    async def run():
+        tid = str(uuid4())
+        clear_buffer_for_tests()
+        before = pending_count()
+        await process_telemetry_payload(
+            {
+                "tenant_id": tid,
+                "vehicle_code": "EEX5670",
+                "bus_plate": "EEX5670",
+                "latitude": 40.90,
+                "longitude": 26.38,
+                "speed_kmh": 0,
+                "engine_status": "on",
+                "source": "teltonika",
+                "recorded_at": datetime.now(timezone.utc).isoformat(),
+                "skip_history": True,
+                "paint_reason": "tcp_keepalive",
+            },
+        )
+        assert pending_count() == before
+        assert drain_batch(limit=10) == []
+
+    asyncio.run(run())
+
+
 def test_drain_trail_clears_and_persist_queues_history(monkeypatch):
     async def _noop_flush():
         return 0

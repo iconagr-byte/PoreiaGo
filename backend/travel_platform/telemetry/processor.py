@@ -151,61 +151,65 @@ async def process_telemetry_payload(payload: dict) -> NormalizedTelemetry:
     # Prefer device GPS time for history/trails — Teltonika AVL dumps after
     # reconnect would otherwise collapse onto server receive time and vanish
     # from prior-day Route History windows.
+    # skip_history: paint/hydrate/keepalive refresh the live pin only — do not
+    # flood PostGIS / Redis trails with synthetic "now" parked points.
+    skip_history = bool(raw.get("skip_history"))
     history_at = _history_recorded_at(update, raw)
-    try:
-        from travel_platform.telemetry.coordinate_buffer import BufferedCoordinate, push_coordinate
+    if not skip_history:
+        try:
+            from travel_platform.telemetry.coordinate_buffer import BufferedCoordinate, push_coordinate
 
-        plate = (
-            str(raw.get("bus_plate") or raw.get("vehicle_code") or update.vehicle_code or "")
-            .strip()
-            or None
-        )
-        push_coordinate(
-            BufferedCoordinate(
-                tenant_id=str(update.tenant_id),
-                trip_id=update.trip_id,
-                driver_id=str(raw.get("driver_id")) if raw.get("driver_id") else None,
-                vehicle_id=str(vehicle_id),
+            plate = (
+                str(raw.get("bus_plate") or raw.get("vehicle_code") or update.vehicle_code or "")
+                .strip()
+                or None
+            )
+            push_coordinate(
+                BufferedCoordinate(
+                    tenant_id=str(update.tenant_id),
+                    trip_id=update.trip_id,
+                    driver_id=str(raw.get("driver_id")) if raw.get("driver_id") else None,
+                    vehicle_id=str(vehicle_id),
+                    lat=float(update.latitude),
+                    lng=float(update.longitude),
+                    speed_kmh=float(update.speed_kmh or 0),
+                    heading_deg=raw.get("heading_deg")
+                    if raw.get("heading_deg") is not None
+                    else None,
+                    recorded_at=history_at,
+                    raw={
+                        **{k: v for k, v in raw.items() if k not in {"accel_x", "accel_y", "accel_z"}},
+                        "vehicle_id": str(vehicle_id),
+                        "bus_plate": plate,
+                        "vehicle_code": plate,
+                        "plate": plate,
+                        "tracking_started_at": meta.get("tracking_started_at"),
+                    },
+                ),
+            )
+        except Exception:
+            logger.exception("history coordinate enqueue failed vehicle=%s", vehicle_id)
+
+        try:
+            from travel_platform.telemetry.live_fleet_trail_redis import append_trail_point
+
+            await append_trail_point(
+                str(update.tenant_id),
+                str(vehicle_id),
                 lat=float(update.latitude),
                 lng=float(update.longitude),
                 speed_kmh=float(update.speed_kmh or 0),
-                heading_deg=raw.get("heading_deg")
-                if raw.get("heading_deg") is not None
-                else None,
+                heading_deg=raw.get("heading_deg"),
                 recorded_at=history_at,
-                raw={
-                    **{k: v for k, v in raw.items() if k not in {"accel_x", "accel_y", "accel_z"}},
-                    "vehicle_id": str(vehicle_id),
-                    "bus_plate": plate,
-                    "vehicle_code": plate,
-                    "plate": plate,
-                    "tracking_started_at": meta.get("tracking_started_at"),
-                },
-            ),
-        )
-    except Exception:
-        logger.exception("history coordinate enqueue failed vehicle=%s", vehicle_id)
-
-    try:
-        from travel_platform.telemetry.live_fleet_trail_redis import append_trail_point
-
-        await append_trail_point(
-            str(update.tenant_id),
-            str(vehicle_id),
-            lat=float(update.latitude),
-            lng=float(update.longitude),
-            speed_kmh=float(update.speed_kmh or 0),
-            heading_deg=raw.get("heading_deg"),
-            recorded_at=history_at,
-            trip_id=update.trip_id,
-            driver_id=str(raw.get("driver_id")) if raw.get("driver_id") else None,
-            vehicle_code=str(
-                raw.get("bus_plate") or raw.get("vehicle_code") or update.vehicle_code or ""
-            ).strip()
-            or None,
-        )
-    except Exception:
-        logger.exception("live trail append failed vehicle=%s", vehicle_id)
+                trip_id=update.trip_id,
+                driver_id=str(raw.get("driver_id")) if raw.get("driver_id") else None,
+                vehicle_code=str(
+                    raw.get("bus_plate") or raw.get("vehicle_code") or update.vehicle_code or ""
+                ).strip()
+                or None,
+            )
+        except Exception:
+            logger.exception("live trail append failed vehicle=%s", vehicle_id)
 
     source = str(raw.get("source") or "").lower()
     is_tracker_src = source.startswith("teltonika") or source in {"test_ping", "tracker"}
