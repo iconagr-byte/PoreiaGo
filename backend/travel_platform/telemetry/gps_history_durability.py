@@ -11,8 +11,9 @@ Pipeline (all offices / tenants):
 
 Auto-purge is disabled (keep forever). Manual delete only via admin purge API.
 Failed PostGIS commits re-queue the batch — points are not silently dropped.
-Snapshots only enqueue NEW Redis points (watermark) so the capped buffer cannot
-drop older days before they reach PostGIS / before Redis TTL (~36h) expires.
+Snapshots only enqueue NEW Redis points (watermark, Redis-persisted) so the
+capped buffer cannot drop older days before they reach PostGIS. After API
+restart, cold-start covers the full Redis TTL window (~36h+), not a short tip.
 """
 
 from __future__ import annotations

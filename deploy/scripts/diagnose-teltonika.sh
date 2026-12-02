@@ -296,6 +296,96 @@ asyncio.run(main())
 PY
 
 echo
+echo "=== trip_coordinates history (EEX5670 / last 7 days) ==="
+"${COMPOSE[@]}" exec -T api-blue python - <<'PY'
+import asyncio
+from datetime import datetime, timedelta, timezone
+from sqlalchemy import text
+
+async def main():
+    try:
+        from database import AsyncSessionLocal
+    except ImportError:
+        from app.core.database import AsyncSessionLocal
+    from travel_platform.telemetry.coordinate_buffer import pending_count
+    from travel_platform.telemetry.teltonika import list_devices
+    from travel_platform.telemetry.live_fleet_trail_redis import load_trails_matching_plate
+
+    print("pending_buffer_points=", pending_count())
+    devices = [d for d in (list_devices() or []) if d.get("enabled")]
+    if not devices:
+        print("HISTORY_CHECK no enabled Teltonika devices")
+        return
+
+    now = datetime.now(timezone.utc)
+    since = now - timedelta(days=7)
+    async with AsyncSessionLocal() as session:
+        for d in devices:
+            plate = str(d.get("vehicle_code") or "").strip() or "?"
+            tid = str(d.get("tenant_id") or "").strip()
+            imei = str(d.get("imei") or "").strip()
+            if not tid:
+                print("HISTORY_SKIP plate=", plate, "no tenant")
+                continue
+            # Counts by UTC day for this plate / IMEI under its tenant.
+            sql = text(
+                """
+                SELECT date_trunc('day', recorded_at AT TIME ZONE 'UTC') AS day_utc,
+                       COUNT(*)::int AS n
+                FROM trip_coordinates
+                WHERE tenant_id = CAST(:tenant_id AS uuid)
+                  AND recorded_at >= :since
+                  AND (
+                    UPPER(regexp_replace(COALESCE(raw_payload->>'bus_plate',''), '[^0-9A-Za-z]', '', 'g'))
+                      = UPPER(regexp_replace(:plate, '[^0-9A-Za-z]', '', 'g'))
+                    OR UPPER(regexp_replace(COALESCE(raw_payload->>'vehicle_code',''), '[^0-9A-Za-z]', '', 'g'))
+                      = UPPER(regexp_replace(:plate, '[^0-9A-Za-z]', '', 'g'))
+                    OR (:imei <> '' AND (
+                      raw_payload->>'imei' = :imei
+                      OR regexp_replace(COALESCE(raw_payload->>'imei',''), '[^0-9]', '', 'g') = :imei
+                    ))
+                  )
+                GROUP BY 1
+                ORDER BY 1
+                """
+            )
+            try:
+                rows = (await session.execute(
+                    sql,
+                    {"tenant_id": tid, "since": since, "plate": plate, "imei": imei},
+                )).mappings().all()
+            except Exception as exc:
+                print("HISTORY_QUERY_FAIL plate=", plate, type(exc).__name__, str(exc)[:180])
+                continue
+            total = sum(int(r["n"] or 0) for r in rows)
+            print(
+                "HISTORY_7D",
+                "plate=", plate,
+                "tenant=", tid,
+                "total=", total,
+                "days=", len(rows),
+                "last_seen=", d.get("last_seen_at"),
+            )
+            for r in rows:
+                print("  DAY", r["day_utc"], "n=", r["n"])
+            if total == 0:
+                print("HISTORY_EMPTY plate=", plate, "— PostGIS has 0 points in last 7d")
+            try:
+                trail = await load_trails_matching_plate(tid, plate, limit=100000)
+                print("REDIS_TRAIL plate=", plate, "points=", len(trail or []))
+                if trail:
+                    print(
+                        "REDIS_TRAIL_SPAN",
+                        "first=", (trail[0] or {}).get("t"),
+                        "last=", (trail[-1] or {}).get("t"),
+                    )
+            except Exception as exc:
+                print("REDIS_TRAIL_FAIL plate=", plate, type(exc).__name__, str(exc)[:120])
+
+asyncio.run(main())
+PY
+
+echo
 echo "=== recent api logs (teltonika/codec/imei) ==="
 "${COMPOSE[@]}" logs --tail=400 api-blue 2>&1 \
   | grep -Ei 'teltonika|codec.?8|imei|5027|gps tracker' \
@@ -304,4 +394,4 @@ echo "=== recent api logs (teltonika/codec/imei) ==="
 echo
 echo "=== done ==="
 
-# diagnose bump 20261007T105817Z — end-shift clear pin
+# diagnose bump 20261202T090000Z — trip_coordinates 7d history dump

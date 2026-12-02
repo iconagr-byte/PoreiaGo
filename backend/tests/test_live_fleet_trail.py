@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
@@ -205,12 +205,17 @@ def test_snapshot_watermark_skips_already_copied_points():
 
     clear_snapshot_watermarks_for_tests()
     tid, plate = "tenant-wm", "EEX5670"
+    # Overnight point (~20h ago) must survive cold start (covers Redis TTL, not 3h).
+    overnight = {
+        "t": (datetime.now(timezone.utc) - timedelta(hours=20)).isoformat(),
+        "lat": 38.05,
+        "lng": 23.65,
+    }
     older = {"t": "2026-12-01T08:00:00+00:00", "lat": 38.1, "lng": 23.7}
     newer = {"t": "2026-12-01T09:00:00+00:00", "lat": 38.2, "lng": 23.8}
     assert _read_watermark(tid, plate) is None
-    cold = _filter_points_for_snapshot([older, newer], watermark=None)
-    # Cold start keeps recent points (both within default 3h window when run "now").
-    assert len(cold) >= 1
+    cold = _filter_points_for_snapshot([overnight, older, newer], watermark=None)
+    assert overnight in cold, "cold start must keep overnight Redis trail points"
     _advance_watermark(tid, plate, [older, newer])
     assert _read_watermark(tid, plate) == newer["t"]
     assert _filter_points_for_snapshot([older, newer], watermark=newer["t"]) == []
