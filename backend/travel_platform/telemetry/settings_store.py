@@ -76,6 +76,8 @@ def get_telemetry_settings(tenant_id: str | None = None) -> TelemetryRuntimeSett
     # Hard lock — ignore any saved/override values for live refresh.
     base["eta_ws_push_seconds"] = LOCKED_LIVE_REFRESH_SECONDS
     base["eta_refresh_seconds"] = LOCKED_LIVE_REFRESH_SECONDS
+    # Hard lock — GPS history stays forever unless admin uses manual purge API.
+    base["gps_retention_days"] = 0
     return TelemetryRuntimeSettings(**base)
 
 
@@ -92,6 +94,8 @@ def update_telemetry_settings(
         # Locked — cannot be changed from admin UI / API.
         "eta_ws_push_seconds",
         "eta_refresh_seconds",
+        # Keep forever — only manual purge endpoint may delete history.
+        "gps_retention_days",
     }
     clean = {k: v for k, v in patch.items() if k in allowed}
 

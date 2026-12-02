@@ -213,8 +213,8 @@ export default function TelemetrySettingsPanel() {
               <div>
                 <p className="text-sm font-bold text-emerald-950">Διατηρείται για πάντα</p>
                 <p className="text-xs text-emerald-900/70 mt-0.5">
-                  Το σύστημα δεν σβήνει αυτόματα διαδρομές. Μόνο εσύ ως admin μπορείς να διαγράψεις
-                  παλιά σημεία χειροκίνητα.
+                  Κλειδωμένο: το σύστημα δεν σβήνει ποτέ αυτόματα διαδρομές GPS. Μένουν στον server
+                  μέχρι εσύ να πατήσεις «Διαγραφή παλιού ιστορικού» παρακάτω.
                 </p>
               </div>
             </div>

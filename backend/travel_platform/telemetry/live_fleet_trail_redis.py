@@ -42,12 +42,12 @@ def _min_move_m() -> float:
 
 
 def _ttl_seconds() -> int:
-    # 8 days — covers «7 ημέρες» Route History even if PostGIS flush briefly fails.
-    # (Old 36h default let overnight + weekend trails evaporate before Ιστορικό load.)
+    # Safety buffer only — durable history is PostGIS (kept forever until admin purge).
+    # 365 days so a flush outage cannot erase months of Redis trails before snapshot.
     try:
-        return max(3600, int(os.getenv("FLEET_TRAIL_TTL_SEC", "691200")))
+        return max(3600, int(os.getenv("FLEET_TRAIL_TTL_SEC", "31536000")))
     except ValueError:
-        return 691200
+        return 31536000
 
 
 def _normalize_plate(value: str | None) -> str | None:

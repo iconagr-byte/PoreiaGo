@@ -43,16 +43,21 @@ export function resolvePlaybackDateRange(dateKey, customDate = '', { padHours } 
     const [yy, mm, dd] = y.split('-').map(Number);
     return localDayRangeIso(new Date(yy, mm - 1, dd), dayPad);
   }
-  if (dateKey === '7d') {
+  if (dateKey === '7d' || dateKey === '30d') {
     // Soft pad: Teltonika/PostGIS mix UTC-aware and Athens-local naive stamps.
     const pad = padHours ?? 8;
-    const base = localDaysRangeIso(7);
+    const days = dateKey === '30d' ? 30 : 7;
+    const base = localDaysRangeIso(days);
     if (!pad) return base;
     const start = new Date(base.from);
     start.setTime(start.getTime() - pad * 3600_000);
     const end = new Date(base.to);
     end.setTime(end.getTime() + pad * 3600_000);
     return { from: start.toISOString(), to: end.toISOString() };
+  }
+  if (dateKey === 'all') {
+    // No bounds — PostGIS returns the full kept history (forever until admin purge).
+    return { from: undefined, to: undefined };
   }
   if (dateKey === 'custom' && /^\d{4}-\d{2}-\d{2}$/.test(customDate)) {
     const [y, m, d] = customDate.split('-').map(Number);
@@ -149,9 +154,8 @@ export function parsePlaybackFilters(searchParams) {
     ({ from, to } = localDayRangeIso());
   } else if (dateKey === 'yesterday') {
     ({ from, to } = resolvePlaybackDateRange('yesterday'));
-  } else if (dateKey === '7d') {
-    // Same soft pad as resolvePlaybackDateRange('7d') — UTC/Athens stamp skew.
-    ({ from, to } = resolvePlaybackDateRange('7d'));
+  } else if (dateKey === '7d' || dateKey === '30d' || dateKey === 'all') {
+    ({ from, to } = resolvePlaybackDateRange(dateKey));
   } else if (/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) {
     const [y, m, d] = dateKey.split('-').map(Number);
     ({ from, to } = localDayRangeIso(new Date(y, m - 1, d)));

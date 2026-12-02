@@ -9,11 +9,11 @@ Pipeline (all offices / tenants):
                          ├─► in-memory buffer → PostGIS trip_coordinates (every ~15s)
                          └─► Redis live trail  → incremental watermark snapshot (~2min)
 
-Auto-purge is disabled (keep forever). Manual delete only via admin purge API.
-Failed PostGIS commits re-queue the batch — points are not silently dropped.
-Snapshots only enqueue NEW Redis points (watermark, Redis-persisted) so the
-capped buffer cannot drop older days before they reach PostGIS. After API
-restart, cold-start covers the full Redis TTL window (~36h+), not a short tip.
+Auto-purge is disabled (keep forever until YOU delete). Manual delete only via
+admin purge API. Failed PostGIS commits re-queue the batch — points are not
+silently dropped. Snapshots only enqueue NEW Redis points (watermark) so the
+capped buffer cannot drop older days before they reach PostGIS. Redis is only a
+safety buffer (default 365d); PostGIS is the permanent store.
 """
 
 from __future__ import annotations
@@ -32,7 +32,7 @@ def history_durability_status(*, tenant_id: str | None = None) -> dict:
     """Machine-readable lock status for admin / ops."""
     flush_sec = float(os.getenv("TELEMETRY_COORD_FLUSH_SEC", "15"))
     snapshot_sec = float(os.getenv("FLEET_TRAIL_SNAPSHOT_SEC", "120"))
-    trail_ttl_sec = int(os.getenv("FLEET_TRAIL_TTL_SEC", "691200"))
+    trail_ttl_sec = int(os.getenv("FLEET_TRAIL_TTL_SEC", "31536000"))
     return {
         "durable_without_office_browser": GPS_HISTORY_DURABLE_WITHOUT_BROWSER,
         "auto_purge_disabled": GPS_AUTO_PURGE_DISABLED,
@@ -45,7 +45,8 @@ def history_durability_status(*, tenant_id: str | None = None) -> dict:
         "sources": ["teltonika_tcp", "driver_app", "live_trail_snapshot"],
         "storage": "postgres_trip_coordinates",
         "note_el": (
-            "Οι καταγραφές GPS γράφονται στον server για κάθε γραφείο. "
+            "Οι διαδρομές GPS αποθηκεύονται μόνιμα στον server (PostGIS). "
+            "Δεν σβήνονται αυτόματα — μόνο εσύ από Ρυθμίσεις → Διαγραφή παλιού ιστορικού. "
             "Δεν χρειάζεται ανοιχτός υπολογιστής στο γραφείο."
         ),
     }

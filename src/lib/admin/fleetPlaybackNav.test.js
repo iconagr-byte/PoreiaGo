@@ -43,4 +43,14 @@ assert(
   'parsePlaybackFilters 7d must use the same padded window',
 );
 
+const month = resolvePlaybackDateRange('30d');
+assert(month.from && month.to, '30d range missing bounds');
+assert(
+  new Date(month.to) - new Date(month.from) > 30 * 24 * 3600_000,
+  '30d should include pad beyond 30 strict days',
+);
+
+const allTime = resolvePlaybackDateRange('all');
+assert(allTime.from === undefined && allTime.to === undefined, 'all = unbounded history');
+
 console.log('fleetPlaybackNav.test.js: ok');

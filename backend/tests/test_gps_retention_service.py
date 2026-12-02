@@ -35,7 +35,8 @@ class GpsRetentionServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsInstance(cutoff, datetime)
         self.assertLess(cutoff, datetime.now(timezone.utc))
 
-    async def test_purge_uses_tenant_settings_when_days_omitted(self) -> None:
+    async def test_purge_without_days_is_noop_when_keep_forever_locked(self) -> None:
+        """Tenant cannot enable auto retention — omitted days → keep forever (0)."""
         from travel_platform.telemetry.gps_retention_service import purge_tenant_gps
         from travel_platform.telemetry.settings_store import update_telemetry_settings
 
@@ -43,15 +44,9 @@ class GpsRetentionServiceTests(unittest.IsolatedAsyncioTestCase):
         update_telemetry_settings({"gps_retention_days": 14}, tenant_id=tid)
 
         session = AsyncMock()
-        result = MagicMock()
-        result.rowcount = 3
-        session.execute = AsyncMock(return_value=result)
-
         deleted = await purge_tenant_gps(session, tenant_id=tid)
-        self.assertEqual(deleted, 3)
-        cutoff = session.execute.await_args.args[1]["cutoff"]
-        expected = datetime.now(timezone.utc) - timedelta(days=14)
-        self.assertAlmostEqual(cutoff.timestamp(), expected.timestamp(), delta=5)
+        self.assertEqual(deleted, 0)
+        session.execute.assert_not_called()
 
     async def test_list_tenants_with_coordinates(self) -> None:
         from travel_platform.telemetry.gps_retention_service import list_tenants_with_coordinates
@@ -70,6 +65,17 @@ class GpsRetentionSettingsTests(unittest.TestCase):
         from travel_platform.telemetry.settings_store import get_telemetry_settings
 
         settings = get_telemetry_settings()
+        self.assertEqual(settings.gps_retention_days, 0)
+
+    def test_gps_retention_days_locked_against_overrides(self) -> None:
+        from travel_platform.telemetry.settings_store import (
+            get_telemetry_settings,
+            update_telemetry_settings,
+        )
+
+        tid = "97798681-2f60-4398-b1f6-9eb38dc341b0"
+        update_telemetry_settings({"gps_retention_days": 30}, tenant_id=tid)
+        settings = get_telemetry_settings(tid)
         self.assertEqual(settings.gps_retention_days, 0)
 
 
