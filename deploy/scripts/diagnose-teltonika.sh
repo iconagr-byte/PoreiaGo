@@ -327,6 +327,13 @@ async def main():
 
             ok = await ensure_trip_coordinates_schema(session)
             print("HISTORY_SCHEMA_ENSURE ok=", ok)
+            if ok:
+                from travel_platform.telemetry.teltonika_history_backfill import (
+                    backfill_teltonika_last_known,
+                )
+
+                n = await backfill_teltonika_last_known(session)
+                print("HISTORY_BACKFILL inserted=", n)
         except Exception as exc:
             print("HISTORY_SCHEMA_ENSURE_FAIL", type(exc).__name__, str(exc)[:180])
         for d in devices:
@@ -477,5 +484,5 @@ echo "=== recent api logs (teltonika/codec/imei) ==="
 echo
 echo "=== done ==="
 
-# diagnose bump 20261202T122800Z — recover scan Redis/PostGIS/backups; keep trails
+# diagnose bump 20261202T124500Z — backfill last pin + verbose skip reasons
 
