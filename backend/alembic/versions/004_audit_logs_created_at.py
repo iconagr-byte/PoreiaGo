@@ -17,18 +17,48 @@ depends_on: Union[str, Sequence[str], None] = None
 
 
 def upgrade() -> None:
-    op.add_column(
-        "audit_logs",
-        sa.Column(
-            "created_at",
-            sa.DateTime(timezone=True),
-            server_default=sa.text("now()"),
-            nullable=False,
-        ),
+    # Prod may already have created_at from an earlier manual/bootstrap path —
+    # making this idempotent unblocks alembic past 004 → 008 (trip_coordinates).
+    conn = op.get_bind()
+    exists = conn.execute(
+        sa.text(
+            """
+            SELECT 1
+            FROM information_schema.columns
+            WHERE table_schema = 'public'
+              AND table_name = 'audit_logs'
+              AND column_name = 'created_at'
+            """
+        )
+    ).scalar()
+    if not exists:
+        op.add_column(
+            "audit_logs",
+            sa.Column(
+                "created_at",
+                sa.DateTime(timezone=True),
+                server_default=sa.text("now()"),
+                nullable=False,
+            ),
+        )
+    op.execute(
+        "CREATE INDEX IF NOT EXISTS ix_audit_logs_created_at ON audit_logs (created_at)"
     )
-    op.create_index("ix_audit_logs_created_at", "audit_logs", ["created_at"])
 
 
 def downgrade() -> None:
-    op.drop_index("ix_audit_logs_created_at", table_name="audit_logs")
-    op.drop_column("audit_logs", "created_at")
+    op.execute("DROP INDEX IF EXISTS ix_audit_logs_created_at")
+    conn = op.get_bind()
+    exists = conn.execute(
+        sa.text(
+            """
+            SELECT 1
+            FROM information_schema.columns
+            WHERE table_schema = 'public'
+              AND table_name = 'audit_logs'
+              AND column_name = 'created_at'
+            """
+        )
+    ).scalar()
+    if exists:
+        op.drop_column("audit_logs", "created_at")
