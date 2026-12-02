@@ -15,6 +15,7 @@ import {
   fetchTripRoute,
   fetchVehicleRoute,
   downloadTripRouteExport,
+  fetchTeltonikaDevices,
 } from '../../services/telemetryApi.js';
 import {
   parsePlaybackFilters,
@@ -363,6 +364,7 @@ export default function FleetRoutePlayback() {
   const [selectedSessionId, setSelectedSessionId] = useState('all');
   const [catalogDrivers, setCatalogDrivers] = useState([]);
   const [catalogVehicles, setCatalogVehicles] = useState([]);
+  const [teltonikaDevices, setTeltonikaDevices] = useState([]);
   const [catalogLoading, setCatalogLoading] = useState(true);
   const [officeBrand, setOfficeBrand] = useState({ name: '', logoUrl: '' });
   const scrubbing = useRef(false);
@@ -397,18 +399,20 @@ export default function FleetRoutePlayback() {
   const { index, position, setIndex } = useRoutePlayback(points, { playing, speed });
   const routeStats = useMemo(() => summarizeRoutePoints(points), [points]);
 
-  // Office catalog — drivers + buses even when nobody is live on the map.
+  // Office catalog — drivers + buses + Teltonika plates even when nobody is live.
   useEffect(() => {
     let cancelled = false;
     setCatalogLoading(true);
     Promise.all([
       fetchFleetDrivers().catch(() => []),
       fetchFleetVehicles().catch(() => []),
+      fetchTeltonikaDevices().catch(() => []),
     ])
-      .then(([drivers, fleet]) => {
+      .then(([drivers, fleet, devices]) => {
         if (cancelled) return;
         setCatalogDrivers(Array.isArray(drivers) ? drivers : []);
         setCatalogVehicles(Array.isArray(fleet) ? fleet : []);
+        setTeltonikaDevices(Array.isArray(devices) ? devices : []);
       })
       .finally(() => {
         if (!cancelled) setCatalogLoading(false);
@@ -567,11 +571,29 @@ export default function FleetRoutePlayback() {
         live: false,
       });
     }
+    for (const d of teltonikaDevices) {
+      if (d && d.enabled === false) continue;
+      const plate = String(d?.vehicle_code || d?.vehicleCode || '').trim();
+      if (!plate) continue;
+      const pKey = plateNorm(plate);
+      if (pKey && seenPlates.has(pKey)) continue;
+      if (pKey) seenPlates.add(pKey);
+      const imei = String(d?.imei || '').trim();
+      const key = `teltonika:${imei || plate}`;
+      map.set(key, {
+        id: key,
+        plate,
+        label: `${plate} · GPS συσκευή`,
+        trip_id: null,
+        driver_id: '',
+        live: false,
+      });
+    }
     return [...map.values()].sort((a, b) => {
       if (a.live !== b.live) return a.live ? -1 : 1;
       return String(a.plate).localeCompare(String(b.plate), 'el');
     });
-  }, [liveVehicles, catalogVehicles]);
+  }, [liveVehicles, catalogVehicles, teltonikaDevices]);
 
   useEffect(() => {
     if (urlFilters.tripId) setTripId(urlFilters.tripId);
@@ -1051,7 +1073,7 @@ export default function FleetRoutePlayback() {
                 setVehicleCode(e.target.value);
                 setTripId('');
               }}
-              placeholder="rent / bus"
+              placeholder="π.χ. EEX5670"
               className="w-32 rounded-xl border border-gray-200 px-3 py-2 font-mono uppercase"
             />
           </label>
