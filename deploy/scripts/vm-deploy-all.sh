@@ -503,9 +503,12 @@ async def main():
     async with AsyncSessionLocal() as session:
         ok = await ensure_trip_coordinates_schema(session)
         print("trip_coordinates_ensure_ok=", ok)
-        if ok:
-            n = await backfill_teltonika_last_known(session)
-            print("teltonika_last_known_backfill=", n)
+    if not ok:
+        return
+    # Fresh session — avoid leftover txn state after DDL commits.
+    async with AsyncSessionLocal() as session:
+        n = await backfill_teltonika_last_known(session)
+        print("teltonika_last_known_backfill=", n)
 
 asyncio.run(main())
 PY
