@@ -341,6 +341,7 @@ export default function FleetRoutePlayback() {
     urlFilters.dateKey === 'today' ||
       urlFilters.dateKey === 'yesterday' ||
       urlFilters.dateKey === '7d' ||
+      urlFilters.dateKey === '30d' ||
       urlFilters.dateKey === 'all'
       ? urlFilters.dateKey || 'today'
       : /^\d{4}-\d{2}-\d{2}$/.test(urlFilters.dateKey)
@@ -605,6 +606,7 @@ export default function FleetRoutePlayback() {
       urlFilters.dateKey === 'today' ||
       urlFilters.dateKey === 'yesterday' ||
       urlFilters.dateKey === '7d' ||
+      urlFilters.dateKey === '30d' ||
       urlFilters.dateKey === 'all'
     ) {
       setDateFilter(urlFilters.dateKey);
@@ -768,6 +770,7 @@ export default function FleetRoutePlayback() {
         empty &&
         (activeDate === 'yesterday' ||
           activeDate === '7d' ||
+          activeDate === '30d' ||
           activeDate === 'custom' ||
           /^\d{4}-\d{2}-\d{2}$/.test(activeDate))
       ) {
@@ -784,11 +787,15 @@ export default function FleetRoutePlayback() {
             ? 'χθες'
             : activeDate === '7d'
               ? 'τις τελευταίες 7 ημέρες'
-              : activeDate === 'custom'
-                ? `την ${activeCustom}`
-                : activeDate !== 'all'
-                  ? `την ${activeDate}`
-                  : 'την επιλεγμένη περίοδο';
+              : activeDate === '30d'
+                ? 'τις τελευταίες 30 ημέρες'
+                : activeDate === 'all'
+                  ? 'σε όλο το αποθηκευμένο ιστορικό'
+                  : activeDate === 'custom'
+                    ? `την ${activeCustom}`
+                    : /^\d{4}-\d{2}-\d{2}$/.test(activeDate)
+                      ? `την ${activeDate}`
+                      : 'την επιλεγμένη περίοδο';
       const emptyExtra =
         liveVehicles.length > 0
           ? ' Δοκιμάστε ενεργό όχημα από τον live χάρτη παρακάτω.'
@@ -1067,6 +1074,9 @@ export default function FleetRoutePlayback() {
           <p className="text-sm text-on-surface-variant">
             Ενεργός στόλος · αναπαραγωγή · έκθεση οδηγού με ταχύτητες, υψόμετρα και στάσεις
           </p>
+          <p className="mt-1.5 text-xs font-semibold text-emerald-800">
+            Αποθήκευση μόνιμη στον server — δεν σβήνεται αυτόματα· μόνο εσύ από Ρυθμίσεις GPS.
+          </p>
         </div>
         <div className="flex flex-wrap items-end gap-2">
           <label className="text-sm">
@@ -1221,6 +1231,8 @@ export default function FleetRoutePlayback() {
               <option value="today">Σήμερα</option>
               <option value="yesterday">Χθες</option>
               <option value="7d">7 ημέρες</option>
+              <option value="30d">30 ημέρες</option>
+              <option value="all">Όλα (μόνιμο ιστορικό)</option>
               <option value="custom">Συγκεκριμένη</option>
               <option value="all">Όλες</option>
             </select>

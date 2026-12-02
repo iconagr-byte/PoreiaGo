@@ -38,11 +38,12 @@ def _cold_snapshot_hours() -> float:
     except ValueError:
         pass
     try:
-        ttl_sec = max(3600, int(os.getenv("FLEET_TRAIL_TTL_SEC", "691200")))
+        ttl_sec = max(3600, int(os.getenv("FLEET_TRAIL_TTL_SEC", "31536000")))
     except ValueError:
-        ttl_sec = 691200
+        ttl_sec = 31536000
     # Slightly wider than Redis TTL so clock skew does not clip the oldest point.
-    return max(36.0, (ttl_sec / 3600.0) + 4.0)
+    # Cap cold window at 40 days so a restart does not re-flood the 50k buffer.
+    return min(40.0 * 24.0, max(36.0, (ttl_sec / 3600.0) + 4.0))
 
 _wm_lock = threading.Lock()
 # tenant|plate → last ISO timestamp already enqueued by the periodic snapshot.
