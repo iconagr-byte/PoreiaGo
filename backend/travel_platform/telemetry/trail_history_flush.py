@@ -38,9 +38,9 @@ def _cold_snapshot_hours() -> float:
     except ValueError:
         pass
     try:
-        ttl_sec = max(3600, int(os.getenv("FLEET_TRAIL_TTL_SEC", "129600")))
+        ttl_sec = max(3600, int(os.getenv("FLEET_TRAIL_TTL_SEC", "691200")))
     except ValueError:
-        ttl_sec = 129600
+        ttl_sec = 691200
     # Slightly wider than Redis TTL so clock skew does not clip the oldest point.
     return max(36.0, (ttl_sec / 3600.0) + 4.0)
 

@@ -365,7 +365,13 @@ async def lifespan(app: FastAPI):
         from travel_platform.telemetry.ensure_gps_schema import ensure_trip_coordinates_schema
 
         async with RootSessionLocal() as session:
-            await ensure_trip_coordinates_schema(session)
+            ok = await ensure_trip_coordinates_schema(session)
+            if ok:
+                from travel_platform.telemetry.teltonika_history_backfill import (
+                    backfill_teltonika_last_known,
+                )
+
+                await backfill_teltonika_last_known(session)
     except Exception as gps_exc:
         __import__("logging").getLogger("poreiago.startup").warning(
             "GPS schema ensure skipped: %s", gps_exc

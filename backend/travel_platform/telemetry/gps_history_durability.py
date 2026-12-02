@@ -32,7 +32,7 @@ def history_durability_status(*, tenant_id: str | None = None) -> dict:
     """Machine-readable lock status for admin / ops."""
     flush_sec = float(os.getenv("TELEMETRY_COORD_FLUSH_SEC", "15"))
     snapshot_sec = float(os.getenv("FLEET_TRAIL_SNAPSHOT_SEC", "120"))
-    trail_ttl_sec = int(os.getenv("FLEET_TRAIL_TTL_SEC", "129600"))
+    trail_ttl_sec = int(os.getenv("FLEET_TRAIL_TTL_SEC", "691200"))
     return {
         "durable_without_office_browser": GPS_HISTORY_DURABLE_WITHOUT_BROWSER,
         "auto_purge_disabled": GPS_AUTO_PURGE_DISABLED,

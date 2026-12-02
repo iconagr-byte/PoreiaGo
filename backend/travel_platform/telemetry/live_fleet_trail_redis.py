@@ -42,11 +42,12 @@ def _min_move_m() -> float:
 
 
 def _ttl_seconds() -> int:
-    # 36h so overnight routes still load the next morning.
+    # 8 days — covers «7 ημέρες» Route History even if PostGIS flush briefly fails.
+    # (Old 36h default let overnight + weekend trails evaporate before Ιστορικό load.)
     try:
-        return max(3600, int(os.getenv("FLEET_TRAIL_TTL_SEC", "129600")))
+        return max(3600, int(os.getenv("FLEET_TRAIL_TTL_SEC", "691200")))
     except ValueError:
-        return 129600
+        return 691200
 
 
 def _normalize_plate(value: str | None) -> str | None:
