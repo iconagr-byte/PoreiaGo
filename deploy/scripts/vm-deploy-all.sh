@@ -489,6 +489,21 @@ echo "==> DB migrations (alembic → hybrid flights/meta, trip_coordinates / Pos
 $COMPOSE exec -T api-blue alembic upgrade head \
   || echo "WARNING: alembic upgrade failed — will retry ensure on API lifespan"
 
+echo "==> Ensure trip_coordinates PostGIS schema (Route History / Fleet KPIs)"
+$COMPOSE exec -T api-blue python - <<'PY' \
+  || echo "WARNING: trip_coordinates ensure failed"
+import asyncio
+from database import AsyncSessionLocal
+from travel_platform.telemetry.ensure_gps_schema import ensure_trip_coordinates_schema
+
+async def main():
+    async with AsyncSessionLocal() as session:
+        ok = await ensure_trip_coordinates_schema(session)
+        print("trip_coordinates_ensure_ok=", ok)
+
+asyncio.run(main())
+PY
+
 echo "==> Ensure Achillio Travel office + Rent modules (Achillio off / PoreiaGo on)"
 $COMPOSE exec -T api-blue python - <<'PY' \
   || echo "WARNING: office policy sync failed (API lifespan will retry)"

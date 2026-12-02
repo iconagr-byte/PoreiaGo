@@ -806,6 +806,62 @@ async def fetch_vehicle_route(
     points.sort(key=_point_sort_key)
     points = _downsample_span(points, cap)
 
+    # Offline Teltonika: when PostGIS/Redis are empty but the durable device
+    # store still has a last fix inside the requested window, show that pin so
+    # Route History is not a blank page after API restarts / missing table.
+    if not points and (code or imei):
+        try:
+            from travel_platform.telemetry.teltonika.device_store import (
+                get_enabled_device_by_vehicle_code,
+                list_devices,
+                live_map_fix,
+            )
+
+            device = None
+            if code:
+                device = get_enabled_device_by_vehicle_code(str(tenant_id), code)
+            if not device and imei:
+                for row in list_devices() or []:
+                    if str(row.get("tenant_id") or "") != str(tenant_id):
+                        continue
+                    row_imei = "".join(
+                        ch for ch in str(row.get("imei") or "") if ch.isdigit()
+                    )
+                    if row_imei and row_imei == imei:
+                        device = row
+                        break
+            fix = live_map_fix(device) if device else None
+            recorded = (device or {}).get("last_seen_at") if device else None
+            if fix and _in_time_window(str(recorded or ""), from_time, to_time):
+                lat_f, lng_f = fix
+                recorded_at = (
+                    recorded.isoformat()
+                    if isinstance(recorded, datetime)
+                    else str(recorded or "")
+                )
+                points.append(
+                    {
+                        "id": -1,
+                        "trip_id": None,
+                        "driver_id": None,
+                        "vehicle_id": vid or (live_vids[0] if live_vids else None),
+                        "lat": lat_f,
+                        "lng": lng_f,
+                        "speed_kmh": float(device.get("last_speed_kmh") or 0),
+                        "heading_deg": None,
+                        "altitude_m": None,
+                        "satellites": None,
+                        "recorded_at": recorded_at or None,
+                        "source": "teltonika_last_known",
+                        "imei": str(device.get("imei") or imei or "") or None,
+                        "bus_plate": str(device.get("vehicle_code") or code or "")
+                        or None,
+                    }
+                )
+                total_matched = max(total_matched, 1)
+        except Exception:
+            logger.debug("teltonika last-known fallback skipped", exc_info=True)
+
     if not started:
         started = points[0]["recorded_at"] if points else None
 

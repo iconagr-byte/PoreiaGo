@@ -403,4 +403,4 @@ echo "=== recent api logs (teltonika/codec/imei) ==="
 echo
 echo "=== done ==="
 
-# diagnose bump 20261202T090000Z — trip_coordinates 7d history dump
+# diagnose bump 20261202T101500Z — recheck trip_coordinates after alembic 005+ensure
