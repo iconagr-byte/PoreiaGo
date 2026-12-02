@@ -1,5 +1,6 @@
 import {
   localDayRangeIso,
+  parsePlaybackFilters,
   resolvePlaybackDateRange,
   yesterdayIsoDate,
 } from './fleetPlaybackNav.js';
@@ -32,6 +33,14 @@ assert(week.from && week.to, '7d range missing bounds');
 assert(
   new Date(week.to) - new Date(week.from) > 7 * 24 * 3600_000,
   '7d should include pad beyond 7 strict days',
+);
+
+const parsed = parsePlaybackFilters(new URLSearchParams('date=7d&vehicle_code=EEX5670'));
+assert(parsed.dateKey === '7d', 'parse dateKey');
+assert(parsed.vehicleCode === 'EEX5670', 'parse vehicleCode');
+assert(
+  new Date(parsed.to) - new Date(parsed.from) > 7 * 24 * 3600_000,
+  'parsePlaybackFilters 7d must use the same padded window',
 );
 
 console.log('fleetPlaybackNav.test.js: ok');

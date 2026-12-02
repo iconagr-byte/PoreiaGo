@@ -27,12 +27,27 @@ _SNAPSHOT_INTERVAL_SEC = float(os.getenv("FLEET_TRAIL_SNAPSHOT_SEC", "120"))
 # Leave headroom in the 50k in-memory buffer so live Teltonika/driver points
 # are not silently dropped when snapshots re-copy Redis trails.
 _SNAPSHOT_BUFFER_HEADROOM = int(os.getenv("FLEET_TRAIL_SNAPSHOT_HEADROOM", "5000"))
-# Cold-start cap: without a watermark, only enqueue recent Redis points.
-_SNAPSHOT_COLD_HOURS = float(os.getenv("FLEET_TRAIL_SNAPSHOT_COLD_HOURS", "3"))
+# Cold-start (no watermark after API restart): cover the full Redis trail TTL
+# (~36h) so parked overnight buses still reach PostGIS. The old 3h default
+# dropped Redis points older than 3h on every redeploy — «7 ημέρες» went empty.
+def _cold_snapshot_hours() -> float:
+    try:
+        override = os.getenv("FLEET_TRAIL_SNAPSHOT_COLD_HOURS")
+        if override is not None and str(override).strip() != "":
+            return max(0.5, float(override))
+    except ValueError:
+        pass
+    try:
+        ttl_sec = max(3600, int(os.getenv("FLEET_TRAIL_TTL_SEC", "129600")))
+    except ValueError:
+        ttl_sec = 129600
+    # Slightly wider than Redis TTL so clock skew does not clip the oldest point.
+    return max(36.0, (ttl_sec / 3600.0) + 4.0)
 
 _wm_lock = threading.Lock()
 # tenant|plate → last ISO timestamp already enqueued by the periodic snapshot.
 _snapshot_watermarks: dict[str, str] = {}
+_WM_REDIS_PREFIX = "fleet:trail:wm:"
 
 
 def _parse_recorded_at(value: Any) -> datetime:
@@ -69,14 +84,16 @@ def _filter_points_for_snapshot(
     Re-copying the entire Redis trail every 2 minutes was overflowing the
     50k deque (silent drop) while Redis TTL (~36h) still held the day — so
     «7 ημέρες» looked empty after ~1–2 days.
+
+    After an API restart there is no in-memory watermark: keep the full Redis
+    TTL window (not a short 3h tip) so overnight / parked trails still flush.
     """
     if not points:
         return []
     if watermark:
         return [p for p in points if _point_ts(p) > watermark]
-    # Process restart: only the last few hours — older points should already
-    # be in PostGIS from prior flushes / snapshots.
-    cutoff = datetime.now(timezone.utc) - timedelta(hours=max(0.5, _SNAPSHOT_COLD_HOURS))
+    cold_hours = _cold_snapshot_hours()
+    cutoff = datetime.now(timezone.utc) - timedelta(hours=max(0.5, cold_hours))
     cutoff_iso = cutoff.isoformat()
     return [p for p in points if _point_ts(p) >= cutoff_iso]
 
@@ -92,12 +109,60 @@ def _advance_watermark(tenant_id: str, plate_or_tag: str, points: list[dict[str,
         prev = _snapshot_watermarks.get(key) or ""
         if newest > prev:
             _snapshot_watermarks[key] = newest
+    # Best-effort durable watermark so the next redeploy does not re-flood
+    # (or worse: cold-skip) Redis trails that already reached PostGIS.
+    try:
+        import asyncio
+
+        loop = asyncio.get_running_loop()
+        loop.create_task(_persist_watermark_redis(key, newest))
+    except Exception:
+        pass
 
 
 def _read_watermark(tenant_id: str, plate_or_tag: str) -> str | None:
     key = _wm_key(tenant_id, plate_or_tag)
     with _wm_lock:
-        return _snapshot_watermarks.get(key)
+        hit = _snapshot_watermarks.get(key)
+    if hit:
+        return hit
+    return None
+
+
+async def _hydrate_watermark(tenant_id: str, plate_or_tag: str) -> str | None:
+    """Memory first, then Redis — survives api-blue restarts."""
+    existing = _read_watermark(tenant_id, plate_or_tag)
+    if existing:
+        return existing
+    key = _wm_key(tenant_id, plate_or_tag)
+    try:
+        from travel_platform.telemetry.live_fleet_trail_redis import _get_redis
+
+        r = await _get_redis()
+        if r is not None:
+            stored = await r.get(f"{_WM_REDIS_PREFIX}{key}")
+            if stored:
+                with _wm_lock:
+                    prev = _snapshot_watermarks.get(key) or ""
+                    if str(stored) > prev:
+                        _snapshot_watermarks[key] = str(stored)
+                return str(stored)
+    except Exception:
+        logger.debug("watermark redis hydrate skipped", exc_info=True)
+    return None
+
+
+async def _persist_watermark_redis(key: str, newest: str) -> None:
+    try:
+        from travel_platform.telemetry.live_fleet_trail_redis import _get_redis, _ttl_seconds
+
+        r = await _get_redis()
+        if r is None:
+            return
+        # Keep a bit longer than trail TTL so restart still sees the tip.
+        await r.set(f"{_WM_REDIS_PREFIX}{key}", newest, ex=int(_ttl_seconds()) + 86400)
+    except Exception:
+        logger.debug("watermark redis persist skipped", exc_info=True)
 
 
 def clear_snapshot_watermarks_for_tests() -> None:
@@ -336,12 +401,14 @@ async def snapshot_live_trails_to_history() -> int:
                     continue
                 if not trail:
                     continue
-                wm = _read_watermark(tid, plate)
+                wm = await _hydrate_watermark(tid, plate)
                 fresh = _filter_points_for_snapshot(trail, watermark=wm)
                 if not fresh:
-                    # Advance watermark to the trail tip so we do not re-scan
-                    # the same cold points forever after a quiet restart.
-                    _advance_watermark(tid, plate, trail)
+                    # Only tip-advance when we already had a watermark (caught up).
+                    # On cold start with an empty fresh window, do NOT stamp the tip
+                    # — that would permanently skip Redis points still missing from PostGIS.
+                    if wm:
+                        _advance_watermark(tid, plate, trail)
                     continue
                 meta = plate_meta.get(plate) or {}
                 queued = _enqueue_trail_points(
@@ -364,7 +431,7 @@ async def snapshot_live_trails_to_history() -> int:
                 orphan = []
             if orphan:
                 tag = "__orphan_scan__"
-                wm = _read_watermark(tid, tag)
+                wm = await _hydrate_watermark(tid, tag)
                 fresh = _filter_points_for_snapshot(orphan, watermark=wm)
                 if fresh:
                     queued = _enqueue_trail_points(
@@ -379,7 +446,7 @@ async def snapshot_live_trails_to_history() -> int:
                     if queued:
                         _advance_watermark(tid, tag, fresh)
                         total += queued
-                else:
+                elif wm:
                     _advance_watermark(tid, tag, orphan)
     except Exception:
         logger.exception("snapshot_live_trails_to_history failed")

@@ -108,6 +108,9 @@ async def paint_live_pin_from_device(
     signal_at = str(device.get("last_seen_at") or recorded)
     # Server receive time keeps list_active from dropping the pin as stale.
     # Omit heading_deg when unknown — do not overwrite a real AVL heading with 0.
+    # skip_history: paint/hydrate/keepalive must NOT enqueue PostGIS / Redis-trail
+    # points stamped "now" at the last parked fix — that flooded the 50k history
+    # buffer and made Route History days vanish. Real AVL carries gps_recorded_at.
     payload: dict[str, Any] = {
         "tenant_id": tid,
         "vehicle_code": plate,
@@ -123,6 +126,8 @@ async def paint_live_pin_from_device(
         "recorded_at": recorded,
         "tracker_signal_at": recorded if open_channel else signal_at,
         "hydrated_from_store": not open_channel,
+        "skip_history": True,
+        "paint_reason": reason,
     }
     if heading_deg is not None:
         payload["heading_deg"] = heading_deg

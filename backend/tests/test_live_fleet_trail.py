@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
@@ -205,12 +205,17 @@ def test_snapshot_watermark_skips_already_copied_points():
 
     clear_snapshot_watermarks_for_tests()
     tid, plate = "tenant-wm", "EEX5670"
+    # Overnight point (~20h ago) must survive cold start (covers Redis TTL, not 3h).
+    overnight = {
+        "t": (datetime.now(timezone.utc) - timedelta(hours=20)).isoformat(),
+        "lat": 38.05,
+        "lng": 23.65,
+    }
     older = {"t": "2026-12-01T08:00:00+00:00", "lat": 38.1, "lng": 23.7}
     newer = {"t": "2026-12-01T09:00:00+00:00", "lat": 38.2, "lng": 23.8}
     assert _read_watermark(tid, plate) is None
-    cold = _filter_points_for_snapshot([older, newer], watermark=None)
-    # Cold start keeps recent points (both within default 3h window when run "now").
-    assert len(cold) >= 1
+    cold = _filter_points_for_snapshot([overnight, older, newer], watermark=None)
+    assert overnight in cold, "cold start must keep overnight Redis trail points"
     _advance_watermark(tid, plate, [older, newer])
     assert _read_watermark(tid, plate) == newer["t"]
     assert _filter_points_for_snapshot([older, newer], watermark=newer["t"]) == []
@@ -252,6 +257,38 @@ def test_process_telemetry_prefers_gps_recorded_at_for_history():
         batch = drain_batch(limit=10)
         assert len(batch) == 1
         assert batch[0].recorded_at.isoformat().startswith("2026-11-30T14:22:11")
+
+    asyncio.run(run())
+
+
+def test_paint_keepalive_skips_history_enqueue():
+    """Hydrate/keepalive must refresh the live pin without flooding PostGIS."""
+    from uuid import uuid4
+
+    from travel_platform.telemetry.coordinate_buffer import drain_batch, pending_count
+    from travel_platform.telemetry.processor import process_telemetry_payload
+
+    async def run():
+        tid = str(uuid4())
+        clear_buffer_for_tests()
+        before = pending_count()
+        await process_telemetry_payload(
+            {
+                "tenant_id": tid,
+                "vehicle_code": "EEX5670",
+                "bus_plate": "EEX5670",
+                "latitude": 40.90,
+                "longitude": 26.38,
+                "speed_kmh": 0,
+                "engine_status": "on",
+                "source": "teltonika",
+                "recorded_at": datetime.now(timezone.utc).isoformat(),
+                "skip_history": True,
+                "paint_reason": "tcp_keepalive",
+            },
+        )
+        assert pending_count() == before
+        assert drain_batch(limit=10) == []
 
     asyncio.run(run())
 

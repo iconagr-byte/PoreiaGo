@@ -150,7 +150,8 @@ export function parsePlaybackFilters(searchParams) {
   } else if (dateKey === 'yesterday') {
     ({ from, to } = resolvePlaybackDateRange('yesterday'));
   } else if (dateKey === '7d') {
-    ({ from, to } = localDaysRangeIso(7));
+    // Same soft pad as resolvePlaybackDateRange('7d') — UTC/Athens stamp skew.
+    ({ from, to } = resolvePlaybackDateRange('7d'));
   } else if (/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) {
     const [y, m, d] = dateKey.split('-').map(Number);
     ({ from, to } = localDayRangeIso(new Date(y, m - 1, d)));
