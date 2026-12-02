@@ -320,6 +320,15 @@ async def main():
     now = datetime.now(timezone.utc)
     since = now - timedelta(days=7)
     async with AsyncSessionLocal() as session:
+        try:
+            from travel_platform.telemetry.ensure_gps_schema import (
+                ensure_trip_coordinates_schema,
+            )
+
+            ok = await ensure_trip_coordinates_schema(session)
+            print("HISTORY_SCHEMA_ENSURE ok=", ok)
+        except Exception as exc:
+            print("HISTORY_SCHEMA_ENSURE_FAIL", type(exc).__name__, str(exc)[:180])
         for d in devices:
             plate = str(d.get("vehicle_code") or "").strip() or "?"
             tid = str(d.get("tenant_id") or "").strip()
