@@ -910,6 +910,8 @@ export default function FleetRoutePlayback() {
   ]);
 
   // Live map → pick first bus/rent vehicle + load history immediately.
+  // If nothing is live (Teltonika offline), still auto-pick a GPS device plate
+  // so «7 ημέρες» does not stay blank after hard refresh.
   useEffect(() => {
     if (autoLoadedRef.current) return;
     const urlHasIdentity = Boolean(
@@ -919,16 +921,31 @@ export default function FleetRoutePlayback() {
         urlFilters.vehicleCode,
     );
     if (urlHasIdentity) return;
-    if (!liveVehicles.length) return;
+    if (liveVehicles.length) {
+      autoLoadedRef.current = true;
+      loadFromLiveVehicle(liveVehicles[0]);
+      return;
+    }
+    if (catalogLoading) return;
+    const gpsBus = (busOptions || []).find((b) =>
+      String(b?.label || '').includes('GPS συσκευή'),
+    );
+    const plate = String(gpsBus?.plate || busOptions[0]?.plate || '').trim();
+    if (!plate) return;
     autoLoadedRef.current = true;
-    loadFromLiveVehicle(liveVehicles[0]);
+    setVehicleId(String(gpsBus?.id || ''));
+    setVehicleCode(plate);
+    loadRoute({ vehicleId: String(gpsBus?.id || ''), vehicleCode: plate });
   }, [
     liveVehicles,
+    catalogLoading,
+    busOptions,
     urlFilters.tripId,
     urlFilters.driverId,
     urlFilters.vehicleId,
     urlFilters.vehicleCode,
     loadFromLiveVehicle,
+    loadRoute,
   ]);
 
   const handleExport = async (format) => {

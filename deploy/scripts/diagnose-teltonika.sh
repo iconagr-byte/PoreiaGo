@@ -395,12 +395,87 @@ asyncio.run(main())
 PY
 
 echo
+echo "=== GPS recovery scan (all-time PostGIS + Redis trail keys + backups) ==="
+"${COMPOSE[@]}" exec -T api-blue python - <<'PY'
+import asyncio
+from sqlalchemy import text
+
+async def main():
+    try:
+        from database import AsyncSessionLocal
+    except ImportError:
+        from app.core.database import AsyncSessionLocal
+    async with AsyncSessionLocal() as session:
+        try:
+            total = (await session.execute(text("SELECT COUNT(*)::int FROM trip_coordinates"))).scalar()
+            print("POSTGIS_TOTAL_ROWS=", total)
+            rows = (await session.execute(text(
+                """
+                SELECT date_trunc('day', recorded_at AT TIME ZONE 'UTC') AS day_utc,
+                       COUNT(*)::int AS n
+                FROM trip_coordinates
+                GROUP BY 1 ORDER BY 1 DESC LIMIT 14
+                """
+            ))).mappings().all()
+            for r in rows:
+                print("POSTGIS_DAY", r["day_utc"], "n=", r["n"])
+            sample = (await session.execute(text(
+                """
+                SELECT recorded_at, ST_Y(geom) AS lat, ST_X(geom) AS lng,
+                       raw_payload->>'vehicle_code' AS plate,
+                       raw_payload->>'imei' AS imei,
+                       raw_payload->>'source' AS source
+                FROM trip_coordinates
+                ORDER BY recorded_at DESC LIMIT 5
+                """
+            ))).mappings().all()
+            for r in sample:
+                print("POSTGIS_TIP", dict(r))
+        except Exception as exc:
+            print("POSTGIS_SCAN_FAIL", type(exc).__name__, str(exc)[:200])
+
+    # Redis trail key inventory (do not delete — recovery only).
+    try:
+        import os
+        import redis
+        url = os.getenv("REDIS_URL") or os.getenv("CELERY_BROKER_URL") or "redis://redis:6379/0"
+        r = redis.from_url(url, decode_responses=True)
+        keys = list(r.scan_iter(match="fleet:trail*", count=200))
+        print("REDIS_TRAIL_KEYS=", len(keys))
+        for k in sorted(keys)[:40]:
+            try:
+                n = r.llen(k)
+            except Exception:
+                n = "?"
+            ttl = r.ttl(k)
+            print("REDIS_KEY", k, "llen=", n, "ttl=", ttl)
+    except Exception as exc:
+        print("REDIS_SCAN_FAIL", type(exc).__name__, str(exc)[:200])
+
+asyncio.run(main())
+PY
+
+echo
+echo "=== postgres backup files (host) ==="
+ls -lah /opt/poreiago/backups/postgres 2>/dev/null | tail -20 || echo "no backup dir"
+# Search recent dumps for trip_coordinates without extracting fully.
+for f in $(ls -1t /opt/poreiago/backups/postgres/*.{sql,sql.gz,dump} 2>/dev/null | head -5); do
+  echo "BACKUP_FILE $f"
+  if [[ "$f" == *.gz ]]; then
+    zgrep -c 'trip_coordinates' "$f" 2>/dev/null | awk -v f="$f" '{print "BACKUP_TRIP_COORD_HITS", f, $1}'
+  else
+    grep -c 'trip_coordinates' "$f" 2>/dev/null | awk -v f="$f" '{print "BACKUP_TRIP_COORD_HITS", f, $1}' || true
+  fi
+done || true
+
+echo
 echo "=== recent api logs (teltonika/codec/imei) ==="
 "${COMPOSE[@]}" logs --tail=400 api-blue 2>&1 \
-  | grep -Ei 'teltonika|codec.?8|imei|5027|gps tracker' \
+  | grep -Ei 'teltonika|codec.?8|imei|5027|gps tracker|trip_coordinates insert' \
   | tail -80 || true
 
 echo
 echo "=== done ==="
 
-# diagnose bump 20261202T101500Z — recheck trip_coordinates after alembic 005+ensure
+# diagnose bump 20261202T122800Z — recover scan Redis/PostGIS/backups; keep trails
+

@@ -495,11 +495,17 @@ $COMPOSE exec -T api-blue python - <<'PY' \
 import asyncio
 from database import AsyncSessionLocal
 from travel_platform.telemetry.ensure_gps_schema import ensure_trip_coordinates_schema
+from travel_platform.telemetry.teltonika_history_backfill import (
+    backfill_teltonika_last_known,
+)
 
 async def main():
     async with AsyncSessionLocal() as session:
         ok = await ensure_trip_coordinates_schema(session)
         print("trip_coordinates_ensure_ok=", ok)
+        if ok:
+            n = await backfill_teltonika_last_known(session)
+            print("teltonika_last_known_backfill=", n)
 
 asyncio.run(main())
 PY
