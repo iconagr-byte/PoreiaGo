@@ -63,7 +63,7 @@ import RentGuestDock from '../components/rental/RentGuestDock.jsx';
 import RentServicesMosaic from '../components/rental/RentServicesMosaic.jsx';
 import RentNewsletterStrip from '../components/rental/RentNewsletterStrip.jsx';
 import RentGuestTopActions from '../components/rental/RentGuestTopActions.jsx';
-import { PreviewDesignModeProvider } from '../components/storefront/preview/PreviewDesignMode.jsx';
+import { PreviewDesignModeProvider, usePreviewDesignMode } from '../components/storefront/preview/PreviewDesignMode.jsx';
 import RentOfferCard from '../components/rental/RentOfferCard.jsx';
 import RentFleetFilterSidebar from '../components/rental/RentFleetFilterSidebar.jsx';
 import RentVehicleDetailSheet from '../components/rental/RentVehicleDetailSheet.jsx';
@@ -115,6 +115,108 @@ function rememberPreferredVehicle(vehicle) {
   } catch {
     /* ignore */
   }
+}
+
+function RentStudioBrandButton({ branding }) {
+  const preview = usePreviewDesignMode();
+  const live = preview?.form ? resolveRentAppBranding(preview.form, { guest: true }) : null;
+  const brand = live || branding;
+  return (
+    <button
+      type="button"
+      className={`rent-topbar-brand${preview?.enabled ? ' pdw-click-block' : ''}`}
+      data-pdw-block={preview?.enabled ? '1' : undefined}
+      aria-label={brand.brandLabel}
+      onClick={(e) => {
+        if (preview?.enabled && preview.openBlock) {
+          e.preventDefault();
+          preview.openBlock({
+            sectionId: 'rent-brand',
+            instanceId: 'rent-header',
+            title: brand.brandLabel || 'Header',
+          });
+          return;
+        }
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }}
+    >
+      <RentBrandMark
+        label={brand.brandLabel}
+        logoUrl={brand.logoUrl}
+        showName={brand.showName}
+        subtitle={brand.brandSubtitle}
+        logoHeightPx={brand.logoHeightPx}
+        logoMaxWidthPx={brand.logoMaxWidthPx}
+        logoRadiusPx={brand.logoRadiusPx}
+        logoPaddingPx={brand.logoPaddingPx}
+        logoBgMode={brand.logoBgMode}
+        logoShadow={brand.logoShadow}
+        compact={brand.headerCompact}
+      />
+    </button>
+  );
+}
+
+function RentStudioFleetHead({ className, children }) {
+  const preview = usePreviewDesignMode();
+  return (
+    <header
+      className={`${className || ''}${preview?.enabled ? ' pdw-click-block' : ''}`}
+      data-pdw-block={preview?.enabled ? '1' : undefined}
+      onClick={(e) => {
+        if (!preview?.enabled || !preview.openBlock) return;
+        if (e.target.closest?.('button, input, select, textarea, label, a')) return;
+        preview.openBlock({
+          sectionId: 'rent-fleet',
+          instanceId: 'rent-fleet-layout',
+          title: 'Στόλος',
+          initialTab: 'layout',
+        });
+      }}
+    >
+      {children}
+    </header>
+  );
+}
+
+function RentStudioOfferCard(props) {
+  const preview = usePreviewDesignMode();
+  if (!preview?.enabled || !preview.openBlock) return <RentOfferCard {...props} />;
+  const name = props.vehicle?.display_name || props.vehicle?.model || 'Κάρτα οχήματος';
+  const edit = () => {
+    preview.openBlock({
+      sectionId: 'rent-fleet',
+      instanceId: `fleet-card:${props.vehicle?.id || name}`,
+      title: name,
+      initialTab: 'card',
+    });
+  };
+  return (
+    <div className="pdw-click-block" data-pdw-block="1" onClick={edit}>
+      <RentOfferCard {...props} onSelect={edit} onOpenDetails={edit} />
+    </div>
+  );
+}
+
+function RentStudioFooter({ children }) {
+  const preview = usePreviewDesignMode();
+  if (!preview?.enabled || !preview.openBlock) return children;
+  return (
+    <div
+      className="pdw-click-block"
+      data-pdw-block="1"
+      onClick={(e) => {
+        e.preventDefault();
+        preview.openBlock({
+          sectionId: 'footer',
+          instanceId: 'rent-footer',
+          title: 'Footer',
+        });
+      }}
+    >
+      {children}
+    </div>
+  );
 }
 
 function RentalGuestPreviewApp({ onRequireLogin, onPickVehicle } = {}) {
@@ -336,28 +438,7 @@ function RentalGuestPreviewApp({ onRequireLogin, onPickVehicle } = {}) {
           <div className="rent-topbar-row">
             <RentGuestTopActions
               brand={
-                <button
-                  type="button"
-                  className="rent-topbar-brand"
-                  aria-label={branding.brandLabel}
-                  onClick={() => {
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
-                  }}
-                >
-                  <RentBrandMark
-                    label={branding.brandLabel}
-                    logoUrl={branding.logoUrl}
-                    showName={branding.showName}
-                    subtitle={branding.brandSubtitle}
-                    logoHeightPx={branding.logoHeightPx}
-                    logoMaxWidthPx={branding.logoMaxWidthPx}
-                    logoRadiusPx={branding.logoRadiusPx}
-                    logoPaddingPx={branding.logoPaddingPx}
-                    logoBgMode={branding.logoBgMode}
-                    logoShadow={branding.logoShadow}
-                    compact={branding.headerCompact}
-                  />
-                </button>
+                <RentStudioBrandButton branding={branding} />
               }
               onAccount={onRequireLogin}
               phone={String(siteAppearance?.footer_contact_phone || '').trim()}
@@ -457,7 +538,7 @@ function RentalGuestPreviewApp({ onRequireLogin, onPickVehicle } = {}) {
 
                 <section className="rent-land-band rent-land-band--pick" aria-label={t('fleet_rental')}>
                   <div className="rent-land-inner rent-land-inner--pick">
-                    <header className="rent-pick-head">
+                    <RentStudioFleetHead className="rent-pick-head">
                       <div className="rent-pick-head-main">
                         <p className="rent-pick-eyebrow">{t('fleet')}</p>
                         <h2 className="rent-pick-head-title">
@@ -540,14 +621,14 @@ function RentalGuestPreviewApp({ onRequireLogin, onPickVehicle } = {}) {
                           </label>
                         </div>
                       </div>
-                    </header>
+                    </RentStudioFleetHead>
 
                     {fleetLoading ? (
                       <p className="rent-home-fleet-empty">{t('loading_fleet')}</p>
                     ) : filteredHomeFleet.length ? (
                       <div className="rent-offer-list rent-offer-list--guest">
                         {filteredHomeFleet.map((v, index) => (
-                          <RentOfferCard
+                          <RentStudioOfferCard
                             key={v.id}
                             vehicle={v}
                             recommended={index === 0}
@@ -611,6 +692,7 @@ function RentalGuestPreviewApp({ onRequireLogin, onPickVehicle } = {}) {
           ) : null}
 
           {/* Full office footer — legal, contact, copyright + discreet staff login. */}
+          <RentStudioFooter>
           <StorefrontFooter
             siteAppearance={siteAppearance || {}}
             templateId={
@@ -619,6 +701,7 @@ function RentalGuestPreviewApp({ onRequireLogin, onPickVehicle } = {}) {
             tripsEnabled={false}
             rentEnabled
           />
+          </RentStudioFooter>
         </main>
 
         {/* Phone-only bottom dock — desktop already has header Account / filters. */}

@@ -4,6 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_RENT_SERVICES_MOSAIC_CARDS,
+  mosaicCardsForStudio,
   resolveRentServicesMosaic,
 } from './rentServicesMosaic.js';
 
@@ -50,5 +51,27 @@ describe('resolveRentServicesMosaic', () => {
       rent_services_mosaic_cards: [{ title: 'Hidden' }],
     });
     expect(mosaic.enabled).toBe(false);
+  });
+});
+
+describe('mosaicCardsForStudio', () => {
+  const cards = [
+    { id: 'a', title: 'Α' },
+    { id: 'b', title: 'Β' },
+  ];
+
+  it('returns every card with its real index unless one card is focused', () => {
+    expect(mosaicCardsForStudio(cards, { part: 'all' })).toEqual([
+      { card: cards[0], index: 0 },
+      { card: cards[1], index: 1 },
+    ]);
+    expect(mosaicCardsForStudio(cards, { part: 'heading' })).toHaveLength(2);
+  });
+
+  it('keeps only the clicked card and falls back when the id is missing', () => {
+    expect(mosaicCardsForStudio(cards, { part: 'card', focusCardId: 'b' })).toEqual([
+      { card: cards[1], index: 1 },
+    ]);
+    expect(mosaicCardsForStudio(cards, { part: 'card', focusCardId: 'missing' })).toHaveLength(2);
   });
 });

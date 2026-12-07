@@ -16,6 +16,12 @@ import { pageSliderPatch } from '../../../lib/homepage/pageSlider.js';
 import { scrollPreviewToSection } from '../../../lib/homepage/pageDesignBridge.js';
 import { DEFAULT_SITE_APPEARANCE } from '../../../services/siteAppearanceApi.js';
 import RentServicesMosaicFields from '../fleet/RentServicesMosaicFields.jsx';
+import {
+  RentBrandStudioFields,
+  RentFleetStudioFields,
+  RentHeroStudioFields,
+  RentNewsletterStudioFields,
+} from './RentStudioFields.jsx';
 
 /** Keep the trips strip in view when picking layout/card from Page Studio. */
 function revealTripsPreview() {
@@ -71,6 +77,26 @@ const SECTION_META = {
     title: 'Υπηρεσίες /rent',
     blurb: 'Φωτογραφίες και κείμενα κάτω από τον στόλο.',
     icon: 'view_quilt',
+  },
+  'rent-brand': {
+    title: 'Header',
+    blurb: 'Όνομα γραφείου και λογότυπο στο /rent.',
+    icon: 'image',
+  },
+  'rent-hero': {
+    title: 'Hero',
+    blurb: 'Κείμενα και φωτογραφίες του hero.',
+    icon: 'panorama',
+  },
+  'rent-fleet': {
+    title: 'Στόλος',
+    blurb: 'Διάταξη και στυλ καρτών οχημάτων.',
+    icon: 'directions_car',
+  },
+  'rent-newsletter': {
+    title: 'Newsletter',
+    blurb: 'Τίτλος, χρώμα και φωτογραφία της λωρίδας.',
+    icon: 'mail',
   },
 };
 
@@ -258,6 +284,8 @@ export default function PageDesignBuilderPanel({
   studio = false,
   /** Optional starting tab (hero: photo|template|copy, trips: layout|card|copy). */
   initialTab = null,
+  /** Clicked preview block — mosaic card id, or `heading` for the section title. */
+  focusId = null,
 }) {
   const [tripsTab, setTripsTab] = useState(
     section === 'trips' && initialTab ? initialTab : 'layout',
@@ -675,9 +703,39 @@ export default function PageDesignBuilderPanel({
 
         {section === 'copy' ? (
           <div className="pdw-builder__stack">
-            <p className="pdw-builder__subhead">Φωτογραφίες & κείμενα καρτών</p>
-            <RentServicesMosaicFields form={form} setForm={setForm} compact />
+            <p className="pdw-builder__subhead">
+              {focusId && focusId !== 'heading'
+                ? 'Αυτή η υπηρεσία'
+                : focusId === 'heading'
+                  ? 'Τίτλος ενότητας'
+                  : 'Φωτογραφίες & κείμενα καρτών'}
+            </p>
+            <RentServicesMosaicFields
+              form={form}
+              setForm={setForm}
+              compact
+              part={
+                focusId === 'heading' ? 'heading' : focusId ? 'card' : 'all'
+              }
+              focusCardId={focusId && focusId !== 'heading' ? focusId : ''}
+            />
           </div>
+        ) : null}
+
+        {section === 'rent-brand' ? (
+          <RentBrandStudioFields form={form} setForm={setForm} />
+        ) : null}
+
+        {section === 'rent-hero' ? (
+          <RentHeroStudioFields form={form} setForm={setForm} saving={saving} />
+        ) : null}
+
+        {section === 'rent-fleet' ? (
+          <RentFleetStudioFields form={form} setForm={setForm} initialTab={initialTab} />
+        ) : null}
+
+        {section === 'rent-newsletter' ? (
+          <RentNewsletterStudioFields form={form} setForm={setForm} />
         ) : null}
       </div>
     </div>

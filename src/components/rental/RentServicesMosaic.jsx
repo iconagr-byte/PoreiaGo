@@ -35,11 +35,30 @@ export default function RentServicesMosaic({ appearance = {} } = {}) {
   };
 
   const onCardActivate = (card) => {
+    if (previewMode && preview?.openBlock) {
+      preview.openBlock({
+        sectionId: 'copy',
+        instanceId: `mosaic-card:${card.id}`,
+        focusId: card.id,
+        title: card.title || 'Υπηρεσία',
+      });
+      return;
+    }
     if (card.body) {
       setOpenCard(card);
       return;
     }
     goHref(card.href);
+  };
+
+  const onHeadingActivate = () => {
+    if (!previewMode || !preview?.openBlock) return;
+    preview.openBlock({
+      sectionId: 'copy',
+      instanceId: 'mosaic-heading',
+      focusId: 'heading',
+      title: mosaic.title || 'Υπηρεσίες',
+    });
   };
 
   return (
@@ -52,7 +71,25 @@ export default function RentServicesMosaic({ appearance = {} } = {}) {
       <div className="rent-svc-mosaic-inner">
         <header className="rent-svc-mosaic-head">
           <div className="rent-svc-mosaic-head-row">
-            <div className="rent-svc-mosaic-head-copy min-w-0 flex-1">
+            <div
+              className={`rent-svc-mosaic-head-copy min-w-0 flex-1${
+                previewMode ? ' pdw-click-block' : ''
+              }`}
+              data-pdw-block={previewMode ? '1' : undefined}
+              onClick={previewMode ? onHeadingActivate : undefined}
+              onKeyDown={
+                previewMode
+                  ? (e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        onHeadingActivate();
+                      }
+                    }
+                  : undefined
+              }
+              role={previewMode ? 'button' : undefined}
+              tabIndex={previewMode ? 0 : undefined}
+            >
               {mosaic.kicker ? <p className="rent-svc-mosaic-kicker">{mosaic.kicker}</p> : null}
               <h2 id="rent-svc-mosaic-title" className="rent-svc-mosaic-title">
                 {mosaic.title}
@@ -82,10 +119,11 @@ export default function RentServicesMosaic({ appearance = {} } = {}) {
             const tone = paneTone(index);
             const indexLabel = String(index + 1).padStart(2, '0');
             return (
-              <li key={card.id} className={`rent-svc-pane rent-svc-pane--${tone}`}>
+              <li key={card.id} className={`rent-svc-pane rent-svc-pane--${tone}${previewMode ? ' pdw-click-block' : ''}`}>
                 <button
                   type="button"
                   className="rent-svc-pane-link"
+                  data-pdw-block={previewMode ? '1' : undefined}
                   onClick={() => onCardActivate(card)}
                 >
                   <div className="rent-svc-pane-media" aria-hidden>

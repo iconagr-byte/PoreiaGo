@@ -35,6 +35,10 @@ const SECTION_LABELS = {
   branding: 'Μάρκα',
   footer: 'Footer',
   copy: 'Υπηρεσίες /rent',
+  'rent-hero': 'Hero',
+  'rent-brand': 'Header',
+  'rent-fleet': 'Στόλος',
+  'rent-newsletter': 'Newsletter',
 };
 
 /** Nav sections that should outline the hero block when focused. */
@@ -58,9 +62,18 @@ export function PreviewDesignModeProvider({ children, appearance }) {
   });
   const [focusedSection, setFocusedSection] = useState(null);
   /** `{ section, instance }` — instance distinguishes multiple Builders for the same section (fleet cards). */
-  const [openBuilderState, setOpenBuilderState] = useState({ section: null, instance: null });
+  const [openBuilderState, setOpenBuilderState] = useState({
+    section: null,
+    instance: null,
+    focusId: null,
+    title: null,
+    initialTab: null,
+  });
   const openSection = openBuilderState.section;
   const openInstance = openBuilderState.instance;
+  const openFocus = openBuilderState.focusId;
+  const openTitle = openBuilderState.title;
+  const openTab = openBuilderState.initialTab;
   const syncingFromParent = useRef(false);
 
   useEffect(() => {
@@ -120,23 +133,49 @@ export function PreviewDesignModeProvider({ children, appearance }) {
   }, []);
 
   const openBuilder = useCallback(
-    (sectionId, instanceId = null) => {
+    (sectionId, instanceId = null, initialTab = null) => {
       if (!sectionId) return;
       // Highlight left-nav only — parent must not scrollPreviewToSection here
       // (Γενικά → hero was jumping the preview to the top on every Builder click).
       selectSection(sectionId);
       setOpenBuilderState((cur) => {
         if (cur.section === sectionId && cur.instance === instanceId) {
-          return { section: null, instance: null };
+          return { section: null, instance: null, focusId: null, title: null, initialTab: null };
         }
-        return { section: sectionId, instance: instanceId };
+        return {
+          section: sectionId,
+          instance: instanceId,
+          focusId: null,
+          title: null,
+          initialTab,
+        };
       });
     },
     [selectSection],
   );
 
+  /** Open one block's studio and keep it open while the click target changes. */
+  const openBlock = useCallback((spec) => {
+    const sectionId = spec?.sectionId;
+    if (!sectionId) return;
+    setFocusedSection(sectionId);
+    setOpenBuilderState({
+      section: sectionId,
+      instance: spec.instanceId ?? null,
+      focusId: spec.focusId ?? null,
+      title: spec.title ?? null,
+      initialTab: spec.initialTab ?? null,
+    });
+  }, []);
+
   const closeBuilder = useCallback(() => {
-    setOpenBuilderState({ section: null, instance: null });
+    setOpenBuilderState({
+      section: null,
+      instance: null,
+      focusId: null,
+      title: null,
+      initialTab: null,
+    });
   }, []);
 
   const requestThemes = useCallback(() => {
@@ -153,7 +192,9 @@ export function PreviewDesignModeProvider({ children, appearance }) {
       focusedSection,
       openSection,
       openInstance,
+      openFocus,
       openBuilder,
+      openBlock,
       closeBuilder,
       selectSection,
       requestThemes,
@@ -168,7 +209,9 @@ export function PreviewDesignModeProvider({ children, appearance }) {
     focusedSection,
     openSection,
     openInstance,
+    openFocus,
     openBuilder,
+    openBlock,
     closeBuilder,
     selectSection,
     requestThemes,
@@ -176,7 +219,24 @@ export function PreviewDesignModeProvider({ children, appearance }) {
 
   if (!enabled) return children;
 
-  return <PreviewDesignCtx.Provider value={value}>{children}</PreviewDesignCtx.Provider>;
+  return (
+    <PreviewDesignCtx.Provider value={value}>
+      {children}
+      {openSection ? (
+        <PreviewBuilderStudio
+          key={`${openSection}:${openInstance || ''}:${openFocus || ''}:${openTab || ''}`}
+          sectionId={openSection}
+          title={openTitle || (value?.sectionLabel ? value.sectionLabel(openSection) : openSection)}
+          focusId={openFocus}
+          form={form}
+          setForm={setForm}
+          onClose={closeBuilder}
+          onSelectThemes={requestThemes}
+          initialTab={openTab}
+        />
+      ) : null}
+    </PreviewDesignCtx.Provider>
+  );
 }
 
 /**
@@ -229,7 +289,7 @@ export function PreviewBuilderControl({
           e.preventDefault();
           e.stopPropagation();
           const y = typeof window !== 'undefined' ? window.scrollY : 0;
-          ctx.openBuilder(sectionId, instanceId);
+          ctx.openBuilder(sectionId, instanceId, studioTab);
           // Opening the portal must not change scroll position.
           if (typeof window !== 'undefined') {
             requestAnimationFrame(() => {
@@ -243,18 +303,6 @@ export function PreviewBuilderControl({
         </span>
         <span className="sf-preview-builder__label">{isOpen ? 'Κλείσιμο' : chipLabel}</span>
       </button>
-      {isOpen ? (
-        <PreviewBuilderStudio
-          sectionId={sectionId}
-          title={title}
-          form={ctx.form}
-          setForm={ctx.setForm}
-          onClose={ctx.closeBuilder}
-          onSelectThemes={ctx.requestThemes}
-          anchorRef={wrapRef}
-          initialTab={studioTab}
-        />
-      ) : null}
     </div>
   );
 }
@@ -291,11 +339,11 @@ export function PreviewCardBuilder({
 function PreviewBuilderStudio({
   sectionId,
   title,
+  focusId = null,
   form,
   setForm,
   onClose,
   onSelectThemes,
-  anchorRef,
   initialTab = null,
 }) {
   const panelRef = useRef(null);
@@ -316,8 +364,8 @@ function PreviewBuilderStudio({
     };
     const onDoc = (e) => {
       const t = e.target;
-      if (panelRef.current?.contains(t) || anchorRef.current?.contains(t)) return;
-      // Backdrop / outside click closes without scrolling the host page.
+      if (panelRef.current?.contains(t)) return;
+      if (t?.closest?.('.sf-preview-builder, [data-pdw-block], .sf-studio')) return;
       onClose();
     };
     document.addEventListener('keydown', onKey);
@@ -333,7 +381,7 @@ function PreviewBuilderStudio({
         });
       }
     };
-  }, [onClose, anchorRef]);
+  }, [onClose]);
 
   if (typeof document === 'undefined') return null;
 
@@ -381,6 +429,7 @@ function PreviewBuilderStudio({
         <div className="sf-studio__scroll">
           <PageDesignBuilderPanel
             section={sectionId}
+            focusId={focusId}
             form={form}
             setForm={setForm}
             onSelectThemes={onSelectThemes}

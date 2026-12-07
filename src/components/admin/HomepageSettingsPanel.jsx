@@ -656,9 +656,16 @@ export default function HomepageSettingsPanel({ initialDesignPage } = {}) {
   }, [designPage, section]);
 
   useEffect(() => {
-    if (designPage !== 'home') return undefined;
+    if (designPage !== 'home' && designPage !== 'rent') return undefined;
     return subscribePdwBridge((msg) => {
       if (msg.type === PDW_BRIDGE.SELECT_SECTION && msg.section) {
+        // Block clicks use openBlock and do not post SELECT_SECTION.
+        // The Edit chip still does. Unknown rent ids (rent-hero, rent-fleet, …)
+        // must not snap the left nav back to Θέματα and shrink the preview.
+        if (designPage === 'rent') {
+          const ids = RENT_SECTIONS.map((s) => s.id);
+          if (!ids.includes(msg.section)) return;
+        }
         // Preview already shows this section (Builder / click-to-edit). Update
         // left-nav only — scrolling would jump the iframe (e.g. Γενικά → hero top).
         selectSection(msg.section, { scroll: false });

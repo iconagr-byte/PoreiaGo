@@ -6,9 +6,11 @@ import { useEffect, useRef, useState } from 'react';
 import { resolveSiteAssetUrl } from '../../services/siteAppearanceApi.js';
 import { subscribeNewsletter } from '../../services/newsletterApi.js';
 import { resolveRentNewsletterStrip } from '../../lib/rental/rentNewsletterStrip.js';
+import { usePreviewDesignMode } from '../storefront/preview/PreviewDesignMode.jsx';
 
 export default function RentNewsletterStrip({ appearance = {} } = {}) {
-  const cfg = resolveRentNewsletterStrip(appearance);
+  const preview = usePreviewDesignMode();
+  const cfg = resolveRentNewsletterStrip(preview?.form || appearance);
   const rootRef = useRef(null);
   const [visible, setVisible] = useState(false);
   const [email, setEmail] = useState('');
@@ -36,12 +38,13 @@ export default function RentNewsletterStrip({ appearance = {} } = {}) {
     return () => io.disconnect();
   }, []);
 
-  if (!cfg.enabled) return null;
+  if (!cfg.enabled && !preview?.enabled) return null;
 
   const imageSrc = cfg.image_url ? resolveSiteAssetUrl(cfg.image_url) : '';
 
   const onSubmit = async (e) => {
     e.preventDefault();
+    if (preview?.enabled) return;
     setError('');
     if (!consent) {
       setError('Χρειάζεται να συμφωνήσεις με την Πολιτική Απορρήτου.');
@@ -65,14 +68,32 @@ export default function RentNewsletterStrip({ appearance = {} } = {}) {
     }
   };
 
+  const openStudio = (e) => {
+    if (!preview?.enabled || !preview.openBlock) return;
+    e.preventDefault();
+    e.stopPropagation();
+    preview.openBlock({
+      sectionId: 'rent-newsletter',
+      instanceId: 'rent-newsletter',
+      title: 'Newsletter',
+    });
+  };
+
   return (
     <section
       ref={rootRef}
       id="rent-newsletter-strip"
-      className={`rent-nl${visible ? ' rent-nl--in' : ''}`}
+      className={`rent-nl${visible ? ' rent-nl--in' : ''}${preview?.enabled ? ' pdw-click-block' : ''}`}
       aria-labelledby="rent-nl-title"
       style={{ '--rent-nl-panel': cfg.panel_color }}
+      data-pdw-block={preview?.enabled ? '1' : undefined}
+      onClick={preview?.enabled ? openStudio : undefined}
     >
+      {!cfg.enabled && preview?.enabled ? (
+        <p className="rent-svc-mosaic-preview-note">
+          Το newsletter είναι κρυφό στο live /rent — πάτα για να το ενεργοποιήσεις.
+        </p>
+      ) : null}
       <div className="rent-nl-shell">
         <div className="rent-nl-media">
           {imageSrc ? (
