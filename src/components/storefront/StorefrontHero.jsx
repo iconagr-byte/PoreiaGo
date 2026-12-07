@@ -14,6 +14,7 @@ function HeroMedia({ siteAppearance, heroUrl }) {
   const fit = heroBackgroundSize(siteAppearance);
   if (slider.enabled) {
     return (
+      <div className="absolute inset-0" data-pdw-hero-photo="">
       <SiteHeroSlider
         slides={slider.slides}
         autoplay={slider.autoplay}
@@ -23,10 +24,12 @@ function HeroMedia({ siteAppearance, heroUrl }) {
         accent="bus"
         ariaLabel="Hero slider εκδρομών"
       />
+      </div>
     );
   }
   return (
     <div
+      data-pdw-hero-photo=""
       className="absolute inset-0 bg-no-repeat"
       style={{
         backgroundImage: `url('${heroUrl}')`,
@@ -75,15 +78,53 @@ export default function StorefrontHero({
   const focal = heroFocalCss(appearance?.hero_image_focal || 'center');
   const fit = heroBackgroundSize(appearance);
 
+  const openHeroStudio = (e) => {
+    if (!previewCtx?.enabled || !previewCtx.openBlock) return;
+    if (e.target.closest?.('.sf-preview-builder, .sf-studio')) return;
+    if (e.target.closest?.('[data-pdw-hero-copy], h1')) {
+      e.preventDefault();
+      e.stopPropagation();
+      previewCtx.openBlock({
+        sectionId: 'hero',
+        instanceId: 'hero-copy',
+        title: 'Κείμενα hero',
+        initialTab: 'copy',
+      });
+      return;
+    }
+    if (e.target.closest?.('input, select, textarea, button, label, a')) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const onPhoto = e.target.closest?.('[data-pdw-hero-photo]');
+    if (sliderOn && onPhoto) {
+      previewCtx.openBlock({
+        sectionId: 'slider',
+        instanceId: 'hero-slider',
+        title: 'Slider',
+      });
+      return;
+    }
+    previewCtx.openBlock({
+      sectionId: 'hero',
+      instanceId: 'hero-photo',
+      title: 'Hero',
+      initialTab: 'photo',
+    });
+  };
+  const studioProps = previewCtx?.enabled
+    ? { 'data-pdw-block': '1', onClick: openHeroStudio }
+    : {};
+  const studioClass = previewCtx?.enabled ? ' pdw-click-block' : '';
+
   const badge = appearance.hero_badge ? (
-    <span className="inline-flex items-center gap-2 px-4 py-1.5 bg-white/10 text-white/95 font-bold text-[11px] uppercase tracking-[0.2em] rounded-full mb-6 border border-white/20 backdrop-blur-md">
+    <span data-pdw-hero-copy="" className="inline-flex items-center gap-2 px-4 py-1.5 bg-white/10 text-white/95 font-bold text-[11px] uppercase tracking-[0.2em] rounded-full mb-6 border border-white/20 backdrop-blur-md">
       <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
       {appearance.hero_badge}
     </span>
   ) : null;
 
   const titleBlock = (
-    <>
+    <div className="contents" data-pdw-hero-copy="">
       <h1 className="text-[1.75rem] sm:text-3xl md:text-[2rem] lg:text-[2.25rem] font-display-md font-bold text-white mb-5 leading-snug tracking-tight">
         {appearance.hero_title}
         {appearance.hero_title_accent && (
@@ -98,12 +139,12 @@ export default function StorefrontHero({
           {appearance.hero_subtitle}
         </p>
       )}
-    </>
+    </div>
   );
 
   if (templateId === 'split_left') {
     return (
-      <section className="relative grid md:grid-cols-2 bg-slate-950" style={{ minHeight }}>
+      <section className={`relative grid md:grid-cols-2 bg-slate-950${studioClass}`} style={{ minHeight }} {...studioProps}>
         <div className="flex items-center px-margin-desktop py-28 lg:py-32 pt-36 order-2 md:order-1">
           <div className="max-w-xl">
             {badge}
@@ -132,8 +173,9 @@ export default function StorefrontHero({
   if (templateId === 'centered_compact') {
     return (
       <section
-        className="relative flex items-center justify-center px-margin-desktop overflow-hidden bg-slate-900"
+        className={`relative flex items-center justify-center px-margin-desktop overflow-hidden bg-slate-900${studioClass}`}
         style={{ minHeight: compactMinHeight }}
+        {...studioProps}
       >
         <div className="absolute inset-0 opacity-40">
           <HeroMedia siteAppearance={appearance} heroUrl={heroUrl} />
@@ -149,7 +191,7 @@ export default function StorefrontHero({
               )}
             </h1>
             {appearance.hero_subtitle && (
-              <p className="text-white/75 mb-8 max-w-lg">{appearance.hero_subtitle}</p>
+              <p className="text-white/75 mb-8 max-w-lg" data-pdw-hero-copy="">{appearance.hero_subtitle}</p>
             )}
           </div>
           <div className="text-left">{searchForm}</div>
@@ -161,8 +203,9 @@ export default function StorefrontHero({
   if (templateId === 'bottom_search') {
     return (
       <section
-        className="relative flex flex-col justify-end px-margin-desktop overflow-hidden"
+        className={`relative flex flex-col justify-end px-margin-desktop overflow-hidden${studioClass}`}
         style={{ minHeight: heroMinHeightCss(appearance, 880) }}
+        {...studioProps}
       >
         <HeroMedia siteAppearance={appearance} heroUrl={heroUrl} />
         <HeroOverlays />
@@ -180,8 +223,9 @@ export default function StorefrontHero({
   if (templateId === 'gradient_mesh') {
     return (
       <section
-        className="relative flex items-center px-margin-desktop overflow-hidden bg-gradient-to-br from-indigo-950 via-violet-900 to-sky-900"
+        className={`relative flex items-center px-margin-desktop overflow-hidden bg-gradient-to-br from-indigo-950 via-violet-900 to-sky-900${studioClass}`}
         style={{ minHeight: heroMinHeightCss(appearance, 760) }}
+        {...studioProps}
       >
         <div className="absolute inset-0 opacity-20 mix-blend-overlay">
           <HeroMedia siteAppearance={appearance} heroUrl={heroUrl} />
@@ -201,7 +245,7 @@ export default function StorefrontHero({
 
   if (templateId === 'card_inset') {
     return (
-      <section className="relative px-margin-desktop py-28 lg:py-32 pt-36 bg-slate-100">
+      <section className={`relative px-margin-desktop py-28 lg:py-32 pt-36 bg-slate-100${studioClass}`} {...studioProps}>
         <div
           className="max-w-container-max mx-auto rounded-[40px] overflow-hidden shadow-2xl border border-black/[0.06] flex items-center relative"
           style={{ minHeight: heroMinHeightCss(appearance, 680) }}
@@ -222,8 +266,9 @@ export default function StorefrontHero({
   // overflow-x only — overflow-y:hidden clipped hero title/search on short phones.
   return (
     <section
-      className="sf-hero-fullscreen relative w-full flex items-center justify-center px-4 sm:px-margin-desktop overflow-x-clip"
+      className={`sf-hero-fullscreen relative w-full flex items-center justify-center px-4 sm:px-margin-desktop overflow-x-clip${studioClass}`}
       style={{ minHeight }}
+      {...studioProps}
     >
       <HeroMedia siteAppearance={appearance} heroUrl={heroUrl} />
       <HeroOverlays />

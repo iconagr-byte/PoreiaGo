@@ -17,6 +17,7 @@ import { scrollPreviewToSection } from '../../../lib/homepage/pageDesignBridge.j
 import { DEFAULT_SITE_APPEARANCE } from '../../../services/siteAppearanceApi.js';
 import RentServicesMosaicFields from '../fleet/RentServicesMosaicFields.jsx';
 import {
+  BusBrandStudioFields,
   RentBrandStudioFields,
   RentFleetStudioFields,
   RentHeroStudioFields,
@@ -77,6 +78,11 @@ const SECTION_META = {
     title: 'Υπηρεσίες /rent',
     blurb: 'Φωτογραφίες και κείμενα κάτω από τον στόλο.',
     icon: 'view_quilt',
+  },
+  branding: {
+    title: 'Μάρκα',
+    blurb: 'Επωνυμία και λογότυπο του γραφείου λεωφορείων.',
+    icon: 'image',
   },
   'rent-brand': {
     title: 'Header',
@@ -410,6 +416,10 @@ export default function PageDesignBuilderPanel({
               })}
             </div>
           </div>
+        ) : null}
+
+        {section === 'branding' ? (
+          <BusBrandStudioFields form={form} setForm={setForm} />
         ) : null}
 
         {section === 'header' ? (

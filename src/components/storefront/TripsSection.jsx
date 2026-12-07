@@ -75,7 +75,27 @@ export default function TripsSection({
       data-trips-layout={layoutId}
       data-trip-card={cardId}
     >
-      <div className={`text-center ${dense ? (abroadStrip ? 'mb-8' : 'mb-6') : 'mb-16'}`}>
+      <div
+        className={`text-center ${dense ? (abroadStrip ? 'mb-8' : 'mb-6') : 'mb-16'}${
+          previewCtx?.enabled ? ' pdw-click-block' : ''
+        }`}
+        data-pdw-block={previewCtx?.enabled ? '1' : undefined}
+        onClick={
+          previewCtx?.enabled && previewCtx.openBlock
+            ? (e) => {
+                if (e.target.closest?.('.sf-preview-builder, button, a')) return;
+                e.preventDefault();
+                e.stopPropagation();
+                previewCtx.openBlock({
+                  sectionId: 'trips',
+                  instanceId: international ? 'trips-intl-copy' : 'trips-copy',
+                  title: international ? 'Εξωτερικό' : 'Καρτέλες',
+                  initialTab: 'copy',
+                });
+              }
+            : undefined
+        }
+      >
         {resolvedEyebrow && (
           <span className="text-primary font-semibold tracking-wider uppercase text-sm mb-3 block">
             {resolvedEyebrow}
@@ -127,7 +147,27 @@ export default function TripsSection({
           {trips.map((trip, index) => (
             <div
               key={String(trip.id ?? index)}
-              className={`sf-trips-card-wrap ${tripCardWrapperClass(layoutId, tripCount, index, cardId)}`}
+              className={`sf-trips-card-wrap ${tripCardWrapperClass(layoutId, tripCount, index, cardId)}${
+                previewCtx?.enabled ? ' pdw-click-block' : ''
+              }`}
+              data-pdw-block={previewCtx?.enabled ? '1' : undefined}
+              onClick={
+                previewCtx?.enabled && previewCtx.openBlock
+                  ? (e) => {
+                      if (e.target.closest?.('.sf-preview-builder, button, a, input, select, textarea')) {
+                        return;
+                      }
+                      e.preventDefault();
+                      e.stopPropagation();
+                      previewCtx.openBlock({
+                        sectionId: 'trips',
+                        instanceId: `trip-card:${trip.id ?? index}`,
+                        title: String(trip.title || trip.destination || 'Κάρτα εκδρομής'),
+                        initialTab: 'card',
+                      });
+                    }
+                  : undefined
+              }
             >
               <TripCard
                 trip={trip}
