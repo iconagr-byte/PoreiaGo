@@ -136,12 +136,21 @@
   border: 0;
   padding: 0;
   margin: 0;
-  cursor: pointer;
-  background: rgba(15, 23, 42, 0.28);
-  backdrop-filter: blur(2px);
-  -webkit-backdrop-filter: blur(2px);
-  pointer-events: auto;
+  cursor: default;
+  background: rgba(15, 23, 42, 0.18);
+  pointer-events: none;
   animation: sf-studio-fade 0.18s ease;
+}
+
+/* Click-to-edit on the live /rent preview. The studio stays open so the next
+   block click switches editors instead of closing on the backdrop. */
+.pdw-click-block {
+  cursor: pointer;
+}
+
+.pdw-click-block:hover {
+  outline: 2px solid rgba(13, 148, 136, 0.7);
+  outline-offset: 4px;
 }
 
 .sf-studio__panel {

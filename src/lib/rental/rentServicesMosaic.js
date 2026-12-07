@@ -168,3 +168,16 @@ export function resolveRentServicesMosaic(appearance = {}) {
 
   return { enabled, kicker, title, lead, cards };
 }
+
+/**
+ * Which cards the studio shows.
+ * `part: 'card'` keeps only the clicked card; unknown ids fall back to every card.
+ */
+export function mosaicCardsForStudio(cards, { part = 'all', focusCardId = '' } = {}) {
+  const list = Array.isArray(cards) ? cards : [];
+  const indexed = list.map((card, index) => ({ card, index }));
+  if (part !== 'card') return indexed;
+  const id = String(focusCardId || '');
+  const matched = indexed.filter(({ card }) => String(card?.id || '') === id);
+  return matched.length ? matched : indexed;
+}

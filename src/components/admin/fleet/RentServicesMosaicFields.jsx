@@ -7,6 +7,7 @@ import {
   DEFAULT_RENT_SERVICES_MOSAIC_CTA,
   RENT_SERVICES_MOSAIC_LINK_PRESETS,
   RENT_SERVICES_MOSAIC_MAX,
+  mosaicCardsForStudio,
   resolveRentServicesMosaic,
 } from '../../../lib/rental/rentServicesMosaic.js';
 import { uploadSiteAsset } from '../../../services/siteAppearanceApi.js';
@@ -46,9 +47,15 @@ export default function RentServicesMosaicFields({
   form,
   setForm,
   compact = false,
+  /** 'all' | 'heading' | 'card' — card opens only the clicked service. */
+  part = 'all',
+  focusCardId = '',
 }) {
   const mosaic = ensureRentServicesMosaicForm(form);
   const cards = mosaic.rent_services_mosaic_cards;
+  const shown = mosaicCardsForStudio(cards, { part, focusCardId });
+  const showHeading = part !== 'card';
+  const showCards = part !== 'heading';
 
   const setField = (key, value) => setForm((p) => ({ ...p, [key]: value }));
 
@@ -110,6 +117,7 @@ export default function RentServicesMosaicFields({
 
   return (
     <div className={compact ? 'space-y-3' : 'space-y-4'}>
+      {showHeading ? (
       <label className="flex items-center gap-2 text-sm font-semibold text-slate-800">
         <input
           type="checkbox"
@@ -118,7 +126,9 @@ export default function RentServicesMosaicFields({
         />
         Εμφάνιση ενότητας στο /rent
       </label>
+      ) : null}
 
+      {showHeading ? (
       <div className={`grid gap-3 ${compact ? '' : 'sm:grid-cols-2'}`}>
         <label className="block text-sm">
           <span className="font-semibold text-slate-700">Eyebrow</span>
@@ -148,7 +158,9 @@ export default function RentServicesMosaicFields({
           />
         </label>
       </div>
+      ) : null}
 
+      {showCards && part !== 'card' ? (
       <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"
@@ -166,9 +178,11 @@ export default function RentServicesMosaicFields({
           Επαναφορά προεπιλογών
         </button>
       </div>
+      ) : null}
 
+      {showCards ? (
       <div className="space-y-4">
-        {cards.map((card, index) => (
+        {shown.map(({ card, index }) => (
           <div
             key={card.id || index}
             className="rounded-2xl border border-slate-200 bg-slate-50/70 p-3 sm:p-4 space-y-3"
@@ -266,6 +280,7 @@ export default function RentServicesMosaicFields({
           </div>
         ))}
       </div>
+      ) : null}
     </div>
   );
 }

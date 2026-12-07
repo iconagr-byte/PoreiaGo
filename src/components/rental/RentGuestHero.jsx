@@ -9,6 +9,8 @@ import { useRentLang } from '../../hooks/useRentLang.js';
 import { readPageSlider } from '../../lib/homepage/pageSlider.js';
 import SiteHeroSlider from '../shared/SiteHeroSlider.jsx';
 import RentBrandMark from './RentBrandMark.jsx';
+import { usePreviewDesignMode } from '../storefront/preview/PreviewDesignMode.jsx';
+import { resolveRentAppBranding } from '../../lib/rental/rentAppBranding.js';
 
 /**
  * Full-bleed guest /rent hero — book-first: brand, short welcome, search card.
@@ -38,16 +40,21 @@ export default function RentGuestHero({
 } = {}) {
   const { lang, t } = useRentLang();
   const defaults = rentHeroDefaults(lang);
+  const preview = usePreviewDesignMode();
+  const liveBrand = preview?.form
+    ? resolveRentAppBranding(preview.form, { guest: true })
+    : null;
+  const liveSliderAppearance = preview?.form || siteAppearance;
 
-  const rawTitle = String(title || '').trim();
-  const rawAccent = String(titleAccent || '').trim();
+  const rawTitle = String((liveBrand && liveBrand.title) || title || '').trim();
+  const rawAccent = String((liveBrand && liveBrand.titleAccent) || titleAccent || '').trim();
   const headline =
     !rawTitle || rawTitle === RENT_GUEST_HERO.title ? defaults.title : rawTitle;
   const accent =
     !rawAccent || rawAccent === RENT_GUEST_HERO.titleAccent
       ? defaults.titleAccent
       : rawAccent;
-  const subtitle = String(copy || '').trim();
+  const subtitle = String((liveBrand && liveBrand.copy) || copy || '').trim();
   const guestFirst = String(welcomeName || '')
     .trim()
     .split(/\s+/)[0];
@@ -60,7 +67,19 @@ export default function RentGuestHero({
     if (resolved.length) return resolved;
     return defaults.benefits;
   }, [benefitsProp, showBenefits, defaults.benefits]);
-  const slider = readPageSlider(siteAppearance, 'rent');
+  const slider = readPageSlider(liveSliderAppearance, 'rent');
+  const openHeroStudio = (e) => {
+    if (!preview?.enabled || !preview.openBlock) return;
+    if (e.target.closest?.('.rent-hero-search-slot, a, button, input, select, textarea, label')) {
+      return;
+    }
+    e.preventDefault();
+    preview.openBlock({
+      sectionId: 'rent-hero',
+      instanceId: 'rent-hero',
+      title: 'Hero',
+    });
+  };
 
   const heroMode = String(heroStyle || 'coastal').trim().toLowerCase() || 'coastal';
   const heroLayout = String(heroLayoutProp || 'strip').trim().toLowerCase() || 'strip';
@@ -68,10 +87,14 @@ export default function RentGuestHero({
 
   return (
     <section
-      className={`rent-hero rent-hero--landing rent-hero--booking rent-hero--bookfirst rent-hero--${heroMode} rent-hero-layout--${heroLayout}`}
+      className={`rent-hero rent-hero--landing rent-hero--booking rent-hero--bookfirst rent-hero--${heroMode} rent-hero-layout--${heroLayout}${
+        preview?.enabled ? ' pdw-click-block' : ''
+      }`}
       data-rent-hero={heroMode}
       data-rent-hero-layout={heroLayout}
       aria-label={t('rental_aria')}
+      data-pdw-block={preview?.enabled ? '1' : undefined}
+      onClick={preview?.enabled ? openHeroStudio : undefined}
     >
       <div className="rent-hero-media" aria-hidden={!slider.enabled}>
         {slider.enabled ? (
@@ -103,10 +126,26 @@ export default function RentGuestHero({
       </div>
 
       <div className="rent-hero-landing-inner rent-hero-booking-inner">
-        <div className="rent-hero-booking-brand">
+        <div
+          className={`rent-hero-booking-brand${preview?.enabled ? ' pdw-click-block' : ''}`}
+          data-pdw-block={preview?.enabled ? '1' : undefined}
+          onClick={
+            preview?.enabled && preview.openBlock
+              ? (e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  preview.openBlock({
+                    sectionId: 'rent-brand',
+                    instanceId: 'rent-hero-brand',
+                    title: liveBrand?.brandLabel || brandLabel || 'Header',
+                  });
+                }
+              : undefined
+          }
+        >
           <RentBrandMark
-            label={brandLabel}
-            logoUrl={logoUrl}
+            label={liveBrand?.brandLabel || brandLabel}
+            logoUrl={liveBrand?.logoUrl || logoUrl}
             showName
             subtitle={brandSubtitle}
             variant="onDark"
