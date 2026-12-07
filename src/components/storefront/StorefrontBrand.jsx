@@ -1,8 +1,10 @@
 import { Link } from 'react-router-dom';
 import { resolveSiteAssetUrl } from '../../services/siteAppearanceApi.js';
 import { officeLogoImageStyle, resolveOfficeBrand } from '../../lib/branding/officeBrand.js';
+import { usePreviewDesignMode } from './preview/PreviewDesignMode.jsx';
 
 export default function StorefrontBrand({ siteAppearance, variant = 'dark', className = '' }) {
+  const preview = usePreviewDesignMode();
   const isDark = variant === 'dark';
   const brand = resolveOfficeBrand(siteAppearance);
   const logoUrl = brand.hasLogo ? resolveSiteAssetUrl(brand.logoUrl) : '';
@@ -15,8 +17,21 @@ export default function StorefrontBrand({ siteAppearance, variant = 'dark', clas
       to="/"
       id="pdw-brand"
       data-pdw-brand=""
-      className={`group inline-flex items-center gap-2.5 shrink-0 transition-opacity hover:opacity-95 ${className}`}
+      data-pdw-block={preview?.enabled ? '1' : undefined}
+      className={`group inline-flex items-center gap-2.5 shrink-0 transition-opacity hover:opacity-95${
+        preview?.enabled ? ' pdw-click-block' : ''
+      } ${className}`}
       aria-label={name}
+      onClick={(e) => {
+        if (!preview?.enabled || !preview.openBlock) return;
+        e.preventDefault();
+        e.stopPropagation();
+        preview.openBlock({
+          sectionId: 'branding',
+          instanceId: 'bus-brand',
+          title: name || 'Μάρκα',
+        });
+      }}
     >
       {logoUrl ? (
         <>

@@ -129,7 +129,7 @@ export default function StorefrontHeader({
   const wrapClass = [
     style.wrap,
     scrolled ? style.wrapScrolled : style.wrapTop,
-    preview?.enabled ? 'sf-preview-section' : '',
+    preview?.enabled ? 'sf-preview-section pdw-click-block' : '',
   ]
     .filter(Boolean)
     .join(' ');
@@ -146,13 +146,21 @@ export default function StorefrontHeader({
       id="header"
       className={wrapClass}
       data-pdw-editable={preview?.enabled ? 'header' : undefined}
+      data-pdw-block={preview?.enabled ? '1' : undefined}
       data-pdw-focused={previewFocused ? '1' : undefined}
       onClick={(e) => {
-        if (!preview?.enabled) return;
+        if (!preview?.enabled || !preview.openBlock) return;
+        if (e.target.closest?.('.sf-preview-builder, .sf-studio')) return;
+        const nested = e.target.closest?.('[data-pdw-block]');
+        if (nested && nested !== e.currentTarget) return;
         if (e.target.closest?.('a, button, input, select, textarea, label, [role="dialog"]')) {
           return;
         }
-        preview.selectSection('header');
+        preview.openBlock({
+          sectionId: 'header',
+          instanceId: 'bus-header',
+          title: 'Header',
+        });
       }}
     >
       {preview?.enabled ? (

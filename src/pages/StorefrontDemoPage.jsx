@@ -54,9 +54,32 @@ import {
   PreviewBuilderControl,
   PreviewDesignModeProvider,
   PreviewEditableSection,
+  usePreviewDesignMode,
 } from '../components/storefront/preview/PreviewDesignMode.jsx';
 import '../styles/storefront-mobile.css';
 import '../styles/storefront-sections.css';
+
+function BusWhyUsBlock({ children }) {
+  const preview = usePreviewDesignMode();
+  if (!preview?.enabled || !preview.openBlock) return children;
+  return (
+    <div
+      className="pdw-click-block"
+      data-pdw-block="1"
+      onClick={(e) => {
+        if (e.target.closest?.('.sf-preview-builder, .sf-studio')) return;
+        e.preventDefault();
+        preview.openBlock({
+          sectionId: 'general',
+          instanceId: 'bus-why-us',
+          title: 'Γιατί εμάς',
+        });
+      }}
+    >
+      {children}
+    </div>
+  );
+}
 
 export default function StorefrontDemoPage() {
   const navigate = useNavigate();
@@ -265,7 +288,7 @@ export default function StorefrontDemoPage() {
       onSubmit={handleSearch}
       className="sf-hero-search mt-2 p-4 md:p-6 rounded-[28px] bg-white/10 border border-white/20 backdrop-blur-md space-y-4 max-w-2xl"
     >
-      <p className="text-xs font-bold uppercase tracking-wider text-white/70">
+      <p className="text-xs font-bold uppercase tracking-wider text-white/70" data-pdw-hero-copy="">
         {siteAppearance.hero_search_label || 'Πρόγραμμα εκδρομών'}
       </p>
       <div className="sf-hero-search__chips flex flex-wrap gap-2">
@@ -487,6 +510,7 @@ export default function StorefrontDemoPage() {
         />
 
         {siteAppearance.show_why_us_section !== false && (
+        <BusWhyUsBlock>
         <section className="sf-why-us" aria-labelledby="sf-why-us-title">
           <div className="sf-why-us__glow sf-why-us__glow--sun" aria-hidden />
           <div className="sf-why-us__glow sf-why-us__glow--sea" aria-hidden />
@@ -601,6 +625,7 @@ export default function StorefrontDemoPage() {
             </div>
           </div>
         </section>
+        </BusWhyUsBlock>
         )}
 
       </main>

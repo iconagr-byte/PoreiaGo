@@ -1,6 +1,6 @@
 import { amenityIcon } from '../services/fleetPublicApi.js';
 import { fleetCategoryLabel, fleetCategoryMeta } from '../lib/fleet/fleetVehicleCategories.js';
-import { PreviewBuilderControl } from './storefront/preview/PreviewDesignMode.jsx';
+import { PreviewBuilderControl, usePreviewDesignMode } from './storefront/preview/PreviewDesignMode.jsx';
 import '../styles/storefront-sections.css';
 
 /** Cap amenity chips so every card stays the same visual density. */
@@ -87,12 +87,29 @@ export default function FleetShowcaseSection({
   hidden = false,
   sectionClassName = '',
 }) {
+  const preview = usePreviewDesignMode();
+  const openFleet = (e, title) => {
+    if (!preview?.enabled || !preview.openBlock) return;
+    if (e.target.closest?.('.sf-preview-builder, button, a, input')) return;
+    e.preventDefault();
+    e.stopPropagation();
+    preview.openBlock({
+      sectionId: 'general',
+      instanceId: 'bus-fleet',
+      title: title || 'Στόλος',
+    });
+  };
+
   if (hidden) return null;
 
   return (
     <section
       id="our-fleet"
-      className={`sf-fleet-section py-24 px-margin-desktop max-w-container-max mx-auto border-y border-white/60 ${sectionClassName}`.trim()}
+      className={`sf-fleet-section py-24 px-margin-desktop max-w-container-max mx-auto border-y border-white/60 ${sectionClassName}${
+        preview?.enabled ? ' pdw-click-block' : ''
+      }`.trim()}
+      data-pdw-block={preview?.enabled ? '1' : undefined}
+      onClick={preview?.enabled ? (e) => openFleet(e, 'Στόλος') : undefined}
     >
       <div className="sf-fleet-section__intro text-center mb-14 max-w-2xl mx-auto">
         <div className="sf-preview-trips-section-head mb-3">
@@ -127,7 +144,16 @@ export default function FleetShowcaseSection({
           {vehicles.map((bus, index) => {
             const cardKey = String(bus.id ?? `${bus.name || 'bus'}-${index}`);
             return (
-              <div key={cardKey} className="sf-fleet-grid__cell">
+              <div
+                key={cardKey}
+                className={`sf-fleet-grid__cell${preview?.enabled ? ' pdw-click-block' : ''}`}
+                data-pdw-block={preview?.enabled ? '1' : undefined}
+                onClick={
+                  preview?.enabled
+                    ? (e) => openFleet(e, bus.name || 'Λεωφορείο')
+                    : undefined
+                }
+              >
                 <FleetVehicleCard bus={bus} />
               </div>
             );

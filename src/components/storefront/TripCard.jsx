@@ -4,6 +4,7 @@ import { computeDynamicPrice } from '../../lib/revenue/dynamicPricing.js';
 import { isInternationalTrip } from '../../lib/trips/tripMarket.js';
 import { tripCoverUrl } from '../../lib/trips/tripPhotos.js';
 import { useRentLang } from '../../hooks/useRentLang.js';
+import { usePreviewDesignMode } from './preview/PreviewDesignMode.jsx';
 
 /** Cover image, or neutral placeholder when the trip has no upload. */
 function TripCover({ src, alt = '', className = '' }) {
@@ -185,9 +186,32 @@ export default function TripCard({
 }) {
   const { t } = useRentLang();
   const navigate = useNavigate();
+  const preview = usePreviewDesignMode();
   const priceQuote = computeDynamicPrice(trip, pricingSettings);
-  const goInfo = () => navigate(`/trip/${trip.id}`);
-  const goBook = () => navigate(`/select-seat/${trip.id}`);
+  const editCard = (e) => {
+    e?.preventDefault?.();
+    e?.stopPropagation?.();
+    preview.openBlock({
+      sectionId: 'trips',
+      instanceId: `trip-card:${trip?.id || index}`,
+      title: String(trip?.title || 'Κάρτα εκδρομής'),
+      initialTab: 'card',
+    });
+  };
+  const goInfo = (e) => {
+    if (preview?.enabled && preview.openBlock) {
+      editCard(e);
+      return;
+    }
+    navigate(`/trip/${trip.id}`);
+  };
+  const goBook = (e) => {
+    if (preview?.enabled && preview.openBlock) {
+      editCard(e);
+      return;
+    }
+    navigate(`/select-seat/${trip.id}`);
+  };
   const go = goInfo;
   const img = tripCoverUrl(trip);
   const altLayout = layoutId === 'alternating_rows' && index % 2 === 1;

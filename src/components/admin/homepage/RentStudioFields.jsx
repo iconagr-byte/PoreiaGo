@@ -63,6 +63,44 @@ export function RentBrandStudioFields({ form, setForm }) {
   );
 }
 
+export function BusBrandStudioFields({ form, setForm }) {
+  const set = (key) => (e) => {
+    const value = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
+    setForm((p) => ({ ...p, [key]: value }));
+  };
+  return (
+    <div className="pdw-builder__stack">
+      <p className="pdw-builder__subhead">Λογότυπο λεωφορείων</p>
+      <Field label="Επωνυμία γραφείου">
+        <input
+          className={inputClass}
+          value={form.footer_brand_name || ''}
+          onChange={set('footer_brand_name')}
+          placeholder="π.χ. Achillio Travel"
+        />
+      </Field>
+      <label className="flex items-center gap-2 text-sm font-semibold text-slate-800">
+        <input
+          type="checkbox"
+          checked={form.logo_show_name !== false}
+          onChange={set('logo_show_name')}
+        />
+        Εμφάνιση ονόματος δίπλα στο λογότυπο
+      </label>
+      <ImageDropField
+        label="Λογότυπο"
+        hint="PNG, JPG ή WebP — φαίνεται στο header των λεωφορείων"
+        value={form.logo_url || ''}
+        onChange={(url) => setForm((p) => ({ ...p, logo_url: url || '' }))}
+        onUpload={async (file) => {
+          const result = await uploadSiteAsset('logo', file);
+          return result?.url || result;
+        }}
+      />
+    </div>
+  );
+}
+
 export function RentHeroStudioFields({ form, setForm, saving = false }) {
   const set = (key) => (e) => setForm((p) => ({ ...p, [key]: e.target.value }));
   return (

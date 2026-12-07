@@ -489,18 +489,30 @@ export function PreviewEditableSection({
   return (
     <Tag
       id={anchorId}
-      className={`sf-preview-section ${className}`.trim()}
+      className={`sf-preview-section pdw-click-block ${className}`.trim()}
       data-pdw-editable={sectionId}
+      data-pdw-block="1"
       data-pdw-focused={focused || open ? '1' : undefined}
       onMouseEnter={() => {
         /* outline via CSS :hover; keep focus sync soft */
       }}
       onClick={(e) => {
-        // Clicking empty section chrome focuses it in the left nav (Divi click-to-edit).
-        if (e.target.closest?.('a, button, input, select, textarea, label, [role="dialog"]')) {
-          return;
-        }
-        ctx.selectSection(sectionId);
+        if (!ctx.openBlock) return;
+        if (e.target.closest?.('.sf-preview-builder, .sf-studio')) return;
+        const nested = e.target.closest?.('[data-pdw-block]');
+        if (nested && nested !== e.currentTarget) return;
+        const interactive = e.target.closest?.(
+          'a, button, input, select, textarea, label, [role="dialog"]',
+        );
+        // Footer links are the block. Search and nav controls stay usable.
+        if (interactive && sectionId !== 'footer') return;
+        if (interactive) e.preventDefault();
+        e.stopPropagation();
+        ctx.openBlock({
+          sectionId,
+          instanceId: sectionId,
+          title,
+        });
       }}
     >
       {!hideFloatingBar ? (
