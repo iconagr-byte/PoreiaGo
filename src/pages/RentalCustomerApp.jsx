@@ -1,4 +1,4 @@
-import { useDeferredValue, useEffect, useMemo, useState } from 'react';
+import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { useRentLang } from '../hooks/useRentLang.js';
 import { useLocation, useNavigate, Navigate } from 'react-router-dom';
 import {
@@ -115,6 +115,20 @@ function rememberPreferredVehicle(vehicle) {
   } catch {
     /* ignore */
   }
+}
+
+/** Paint the chosen card/layout on the live page before Αποθήκευση. */
+function RentLiveThemeSync() {
+  const preview = usePreviewDesignMode();
+  useLayoutEffect(() => {
+    if (!preview?.enabled || !preview.form) return;
+    const root = document.querySelector('.rent-app--guest');
+    if (!root) return;
+    const theme = resolveRentTheme(preview.form);
+    root.dataset.rentCard = theme.fleetCard || 'rent_premium';
+    root.dataset.rentFleet = theme.fleetLayout || 'rent_grid_three';
+  }, [preview?.enabled, preview?.form]);
+  return null;
 }
 
 function RentStudioBrandButton({ branding }) {
@@ -412,7 +426,11 @@ function RentalGuestPreviewApp({ onRequireLogin, onPickVehicle } = {}) {
       ? t('cars_vans_demo', { cars: carCount, vans: vanCount })
       : t('cars_vans', { cars: carCount, vans: vanCount });
 
-  const rentTheme = useMemo(() => resolveRentTheme(siteAppearance || {}), [siteAppearance]);
+  const draftAppearance = isStorefrontPreviewMode() ? readHomepagePreviewDraft() : null;
+  const rentTheme = resolveRentTheme({
+    ...(siteAppearance || {}),
+    ...(draftAppearance || {}),
+  });
   const rentThemeVars = useMemo(
     () => rentThemeStyleVars(siteAppearance || {}),
     [siteAppearance],
@@ -420,6 +438,7 @@ function RentalGuestPreviewApp({ onRequireLogin, onPickVehicle } = {}) {
 
   return (
     <PreviewDesignModeProvider appearance={siteAppearance || {}}>
+    <RentLiveThemeSync />
     <div className={`rent-phone-stage${isMobile ? '' : ' rent-phone-stage--desktop'}`}>
       <div
         className="rent-app rent-app--guest"
@@ -830,6 +849,7 @@ function RentalAuthenticatedApp({ walletFocus = false } = {}) {
   const isMobile = useRentMobile();
   const location = useLocation();
   const [branding, setBranding] = useState(() => resolveRentAppBranding({}));
+  const [rentTheme, setRentTheme] = useState(() => resolveRentTheme({}));
   const [calKey, setCalKey] = useState(0);
   const [walletKey, setWalletKey] = useState(0);
   const highlightBookingId = String(location.state?.highlightRentalBooking || '').trim();
@@ -862,6 +882,7 @@ function RentalAuthenticatedApp({ walletFocus = false } = {}) {
       .then((data) => {
         if (cancelled) return;
         const brand = resolveOfficeBrand(data || {});
+        setRentTheme(resolveRentTheme(data || {}));
         setBranding(
           resolveRentAppBranding({
             ...(data || {}),
@@ -970,7 +991,11 @@ function RentalAuthenticatedApp({ walletFocus = false } = {}) {
         isMobile ? ' rent-phone-stage--mobile-wallet' : ' rent-phone-stage--desktop'
       }`}
     >
-      <div className="rent-app rent-app--inline">
+      <div
+        className="rent-app rent-app--inline"
+        data-rent-card={rentTheme.fleetCard}
+        data-rent-fleet={rentTheme.fleetLayout}
+      >
         <header
           className={`rent-topbar${branding.headerCompact ? ' rent-topbar--compact' : ''}`}
         >

@@ -151,8 +151,24 @@ export function RentHeroStudioFields({ form, setForm, saving = false }) {
   );
 }
 
+function revealRentFleetPreview() {
+  if (typeof document === 'undefined') return;
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      document.getElementById('rent-guest-fleet')?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'nearest',
+      });
+    });
+  });
+}
+
 export function RentFleetStudioFields({ form, setForm, initialTab = 'layout' }) {
   const tab = initialTab === 'card' ? 'card' : 'layout';
+  const pick = (key) => (id) => {
+    setForm((p) => ({ ...p, [key]: id }));
+    revealRentFleetPreview();
+  };
   return (
     <div className="pdw-builder__stack">
       {tab === 'card' ? (
@@ -162,7 +178,7 @@ export function RentFleetStudioFields({ form, setForm, initialTab = 'layout' }) 
             category="rent_fleet_card"
             templates={RENT_FLEET_CARD_TEMPLATES}
             value={form.rent_fleet_card_template || 'rent_premium'}
-            onChange={(id) => setForm((p) => ({ ...p, rent_fleet_card_template: id }))}
+            onChange={pick('rent_fleet_card_template')}
             columns={2}
             compact
             accent="teal"
@@ -175,7 +191,7 @@ export function RentFleetStudioFields({ form, setForm, initialTab = 'layout' }) 
             category="rent_fleet_layout"
             templates={RENT_FLEET_LAYOUT_TEMPLATES}
             value={form.rent_fleet_layout_template || 'rent_grid_three'}
-            onChange={(id) => setForm((p) => ({ ...p, rent_fleet_layout_template: id }))}
+            onChange={pick('rent_fleet_layout_template')}
             columns={2}
             compact
             accent="teal"
