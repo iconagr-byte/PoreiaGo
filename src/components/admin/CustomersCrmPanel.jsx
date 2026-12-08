@@ -47,14 +47,67 @@ function matchesQuery(customer, q) {
 
 function formatJoin(dateStr) {
   if (!dateStr) return '—';
-  const d = new Date(`${dateStr}T12:00:00`);
-  if (Number.isNaN(d.getTime())) return dateStr;
+  const day = String(dateStr).slice(0, 10);
+  const d = new Date(`${day}T12:00:00`);
+  if (Number.isNaN(d.getTime())) return String(dateStr);
   return d.toLocaleDateString('el-GR', { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
 function formatMoney(n) {
   return `€${Number(n || 0).toFixed(0)}`;
 }
+
+function daysSince(dateStr) {
+  if (!dateStr) return null;
+  const day = String(dateStr).slice(0, 10);
+  const date = new Date(`${day}T12:00:00`);
+  if (Number.isNaN(date.getTime())) return null;
+  return Math.round((Date.now() - date.getTime()) / 86_400_000);
+}
+
+function relativeWhen(dateStr) {
+  const days = daysSince(dateStr);
+  if (days == null) return null;
+  if (days === 0) return 'σήμερα';
+  if (days === 1) return 'χθες';
+  if (days > 1 && days < 60) return `πριν ${days} ημ.`;
+  return null;
+}
+
+function formatStamp(dateStr) {
+  const label = formatJoin(dateStr);
+  const raw = String(dateStr || '');
+  const time = raw.includes('T') ? raw.slice(11, 16) : '';
+  if (!time || label === '—' || label === raw) return label;
+  return `${label} · ${time}`;
+}
+
+const RENT_STATUS_LABEL = {
+  CONFIRMED: 'Επιβεβαιωμένη',
+  ACTIVE: 'Ενεργή',
+  COMPLETED: 'Ολοκληρωμένη',
+  CANCELLED: 'Ακυρωμένη',
+  PENDING: 'Εκκρεμεί',
+};
+
+function latestByDate(rows, keys) {
+  const fields = Array.isArray(keys) ? keys : [keys];
+  const dated = rows
+    .map((row) => ({
+      row,
+      stamp: fields.map((key) => String(row?.[key] || '')).find(Boolean) || '',
+    }))
+    .filter((item) => item.stamp);
+  dated.sort((a, b) => b.stamp.localeCompare(a.stamp));
+  return dated[0]?.row || null;
+}
+
+const AVATAR_STYLES = {
+  VIP: 'bg-violet-700 text-white',
+  Platinum: 'bg-zinc-800 text-white',
+  Gold: 'bg-amber-500 text-amber-950',
+  Silver: 'bg-zinc-200 text-zinc-800',
+};
 
 function sortCustomers(list, sortBy) {
   const next = [...list];
@@ -139,37 +192,6 @@ function exportCsv(rows) {
   a.click();
   URL.revokeObjectURL(url);
   toast.success(`Εξαγωγή ${rows.length} πελατών`);
-}
-
-function IconBtn({ icon, label, onClick, href, className = '' }) {
-  const cls = `w-8 h-8 rounded-xl border border-zinc-200/80 bg-white text-zinc-600 hover:bg-zinc-900 hover:text-white hover:border-zinc-900 flex items-center justify-center transition-colors ${className}`;
-  if (href) {
-    return (
-      <a
-        href={href}
-        title={label}
-        aria-label={label}
-        onClick={(e) => e.stopPropagation()}
-        className={cls}
-      >
-        <span className="material-symbols-outlined text-[16px]">{icon}</span>
-      </a>
-    );
-  }
-  return (
-    <button
-      type="button"
-      title={label}
-      aria-label={label}
-      onClick={(e) => {
-        e.stopPropagation();
-        onClick?.(e);
-      }}
-      className={cls}
-    >
-      <span className="material-symbols-outlined text-[16px]">{icon}</span>
-    </button>
-  );
 }
 
 function CustomerDetail({
@@ -469,6 +491,7 @@ export default function CustomersCrmPanel({
   const activityOptions = isRent ? ACTIVITY_RENT : ACTIVITY_BUSES;
   const [query, setQuery] = useState('');
   const [tierFilter, setTierFilter] = useState('all');
+  const [premiumOnly, setPremiumOnly] = useState(false);
   const [activityFilter, setActivityFilter] = useState('all');
   const [sortBy, setSortBy] = useState('activity');
   const [editCustomer, setEditCustomer] = useState(null);
@@ -500,11 +523,15 @@ export default function CustomersCrmPanel({
       const rentalSpend = rentals
         .filter((b) => b.rental_status !== 'CANCELLED')
         .reduce((s, b) => s + Number(b.total_cost || 0), 0);
+      const lastRental = latestByDate(rentals, ['start_time', 'created_at']);
+      const lastTrip = latestByDate(tripBookings, ['date', 'departureDate', 'start_time']);
       return {
         ...c,
         tripCount: tripBookings.length,
         rentalCount: rentals.length,
         totalSpend: tripSpend + rentalSpend,
+        lastRental,
+        lastTrip,
       };
     });
   }, [customers, scopedBookings, scopedRentals]);
@@ -521,6 +548,8 @@ export default function CustomersCrmPanel({
     let list = enriched.filter((c) => matchesQuery(c, q));
     if (tierFilter !== 'all') {
       list = list.filter((c) => (c.tier || 'Silver') === tierFilter);
+    } else if (premiumOnly) {
+      list = list.filter((c) => ['VIP', 'Gold', 'Platinum'].includes(c.tier));
     }
     if (activityFilter === 'trips') list = list.filter((c) => c.tripCount > 0);
     if (activityFilter === 'rentals') list = list.filter((c) => c.rentalCount > 0);
@@ -531,12 +560,35 @@ export default function CustomersCrmPanel({
       list = list.filter((c) => (isRent ? c.rentalCount === 0 : c.tripCount === 0));
     }
     return sortCustomers(list, sortBy);
-  }, [enriched, query, tierFilter, activityFilter, sortBy, isRent]);
+  }, [enriched, query, tierFilter, premiumOnly, activityFilter, sortBy, isRent]);
 
   const clearFilters = () => {
     setQuery('');
     setTierFilter('all');
+    setPremiumOnly(false);
     setActivityFilter('all');
+    setSortBy('activity');
+  };
+
+  const focusAll = () => {
+    setTierFilter('all');
+    setPremiumOnly(false);
+    setActivityFilter('all');
+  };
+
+  const focusPremium = () => {
+    setTierFilter('all');
+    setPremiumOnly(true);
+    setActivityFilter('all');
+  };
+
+  const focusBooked = () => {
+    setPremiumOnly(false);
+    setActivityFilter(isRent ? 'rentals' : 'trips');
+  };
+
+  const focusSpend = () => {
+    setSortBy('spend');
   };
 
   const handleSaved = (row) => {
@@ -567,6 +619,23 @@ export default function CustomersCrmPanel({
     onCustomersChange?.(null);
     toast.success('Ο πελάτης διαγράφηκε');
   };
+
+  const activityCounts = {
+    all: enriched.length,
+    rentals: enriched.filter((c) => c.rentalCount > 0).length,
+    trips: enriched.filter((c) => c.tripCount > 0).length,
+    active: enriched.filter((c) => (isRent ? c.rentalCount : c.tripCount) > 0).length,
+    idle: enriched.filter((c) => (isRent ? c.rentalCount : c.tripCount) === 0).length,
+  };
+  const tierCounts = Object.fromEntries(
+    TIERS.map((tier) => [
+      tier,
+      tier === 'all'
+        ? enriched.length
+        : enriched.filter((c) => (c.tier || 'Silver') === tier).length,
+    ]),
+  );
+  const filtersClear = !premiumOnly && tierFilter === 'all' && activityFilter === 'all' && !query.trim();
 
   if (selectedCustomer) {
     return (
@@ -643,310 +712,185 @@ export default function CustomersCrmPanel({
         </div>
       </header>
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+      <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
         {[
-          { label: 'Πελάτες', value: stats.total, icon: 'group' },
-          { label: 'Premium tiers', value: stats.vipGold, icon: 'workspace_premium' },
-          { label: 'Με κρατήσεις', value: stats.active, icon: 'local_activity' },
-          { label: 'Τζίρος', value: formatMoney(stats.spend), icon: 'payments' },
+          {
+            id: 'all',
+            label: 'Πελάτες',
+            value: stats.total,
+            icon: 'group',
+            active: filtersClear && sortBy !== 'spend',
+            onClick: focusAll,
+          },
+          {
+            id: 'premium',
+            label: 'Premium',
+            value: stats.vipGold,
+            icon: 'workspace_premium',
+            active: premiumOnly && tierFilter === 'all',
+            onClick: focusPremium,
+          },
+          {
+            id: 'booked',
+            label: 'Με κρατήσεις',
+            value: stats.active,
+            icon: isRent ? 'car_rental' : 'confirmation_number',
+            active: activityFilter === 'rentals' || activityFilter === 'trips' || activityFilter === 'active',
+            onClick: focusBooked,
+          },
+          {
+            id: 'spend',
+            label: 'Τζίρος',
+            value: formatMoney(stats.spend),
+            icon: 'payments',
+            active: sortBy === 'spend',
+            onClick: focusSpend,
+          },
         ].map((kpi) => (
-          <div
-            key={kpi.label}
-            className="rounded-2xl border border-zinc-200/80 bg-white px-4 py-3.5 flex items-center gap-3 shadow-[0_1px_0_rgba(0,0,0,0.02)]"
+          <button
+            key={kpi.id}
+            type="button"
+            aria-pressed={kpi.active}
+            onClick={kpi.onClick}
+            className={`flex items-center gap-3 rounded-2xl border px-4 py-3.5 text-left shadow-[0_1px_0_rgba(0,0,0,0.02)] transition-colors ${
+              kpi.active
+                ? 'border-zinc-900 bg-zinc-900 text-white'
+                : 'border-zinc-200/80 bg-white text-zinc-900 hover:border-zinc-300'
+            }`}
           >
-            <span className="w-10 h-10 rounded-xl bg-zinc-100 text-zinc-700 flex items-center justify-center shrink-0">
+            <span
+              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
+                kpi.active ? 'bg-white/15 text-white' : 'bg-zinc-100 text-zinc-700'
+              }`}
+            >
               <span className="material-symbols-outlined text-[20px]">{kpi.icon}</span>
             </span>
-            <div className="min-w-0">
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-zinc-400">{kpi.label}</p>
-              <p className="text-xl font-bold tracking-tight text-zinc-900 tabular-nums leading-tight">
-                {kpi.value}
-              </p>
-            </div>
-          </div>
+            <span className="min-w-0">
+              <span className={`block text-[11px] font-semibold uppercase tracking-wide ${kpi.active ? 'text-white/70' : 'text-zinc-400'}`}>
+                {kpi.label}
+              </span>
+              <span className="block text-xl font-bold tabular-nums leading-tight tracking-tight">{kpi.value}</span>
+            </span>
+          </button>
         ))}
       </div>
 
-      <div className="rounded-[24px] border border-zinc-200/80 bg-white p-3 sm:p-4 space-y-3 shadow-sm">
-        <div className="flex flex-col lg:flex-row gap-3 lg:items-center">
-          <label className="relative flex-1 min-w-0">
-            <span className="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-400 text-[20px]">
+      <div className="space-y-3 rounded-[24px] border border-zinc-200/80 bg-white p-3 shadow-sm sm:p-4">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
+          <label className="relative min-w-0 flex-1">
+            <span className="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-[20px] text-zinc-400">
               search
             </span>
             <input
-              type="search"
+              type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Όνομα, email, τηλέφωνο, εταιρεία, tag…"
-              className="w-full rounded-2xl border border-zinc-200 bg-zinc-50/80 pl-11 pr-4 py-2.5 text-sm text-zinc-900 placeholder:text-zinc-400 outline-none focus:border-zinc-400 focus:bg-white focus:ring-2 focus:ring-zinc-900/5 transition"
+              placeholder="Αναζήτηση πελάτη…"
+              className="w-full rounded-2xl border border-zinc-200 bg-zinc-50/80 py-2.5 pl-11 pr-10 text-sm text-zinc-900 outline-none transition placeholder:text-zinc-400 focus:border-zinc-400 focus:bg-white focus:ring-2 focus:ring-zinc-900/5"
             />
+            {query ? (
+              <button
+                type="button"
+                aria-label="Καθαρισμός αναζήτησης"
+                onClick={() => setQuery('')}
+                className="absolute right-2 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-zinc-400 hover:bg-zinc-100"
+              >
+                <span className="material-symbols-outlined text-[16px]">close</span>
+              </button>
+            ) : null}
           </label>
-          <label className="flex items-center gap-2 shrink-0">
-            <span className="text-xs font-semibold uppercase tracking-wide text-zinc-400">Ταξινόμηση</span>
-            <select
-              value={sortBy}
-              onChange={(e) => setSortBy(e.target.value)}
-              className="rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm font-medium text-zinc-700 outline-none focus:border-zinc-400 focus:ring-2 focus:ring-zinc-900/5"
-            >
-              <option value="activity">Δραστηριότητα</option>
-              <option value="spend">Τζίρος</option>
-              <option value="joined">Νεότεροι</option>
-              <option value="name">Όνομα</option>
-              <option value="tier">Tier</option>
-              {LOYALTY_UI_ENABLED ? <option value="points">AeroMiles</option> : null}
-            </select>
-          </label>
+          <div className="flex flex-wrap gap-1 rounded-full border border-zinc-200 bg-zinc-50 p-1">
+            {[
+              { id: 'activity', label: 'Δραστηριότητα' },
+              { id: 'spend', label: 'Τζίρος' },
+              { id: 'joined', label: 'Νεότεροι' },
+              { id: 'name', label: 'Όνομα' },
+            ].map((option) => (
+              <button
+                key={option.id}
+                type="button"
+                onClick={() => setSortBy(option.id)}
+                className={`rounded-full px-3 py-1.5 text-xs font-bold ${
+                  sortBy === option.id ? 'bg-white text-zinc-900 shadow-sm' : 'text-zinc-500 hover:text-zinc-800'
+                }`}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
         </div>
 
         <div className="flex flex-wrap gap-1.5">
-          {activityOptions.map((a) => (
+          {activityOptions.map((option) => (
             <button
-              key={a.id}
+              key={option.id}
               type="button"
-              onClick={() => setActivityFilter(a.id)}
-              className={`px-3 py-1.5 rounded-full text-xs font-bold border transition-all ${
-                activityFilter === a.id
-                  ? 'bg-zinc-900 text-white border-zinc-900'
-                  : 'bg-zinc-50 text-zinc-600 border-zinc-200 hover:border-zinc-300'
+              onClick={() => {
+                setActivityFilter(option.id);
+                if (option.id !== 'all') setPremiumOnly(false);
+              }}
+              className={`rounded-full border px-3 py-1.5 text-xs font-bold transition-all ${
+                activityFilter === option.id
+                  ? 'border-zinc-900 bg-zinc-900 text-white'
+                  : 'border-zinc-200 bg-zinc-50 text-zinc-600 hover:border-zinc-300'
               }`}
             >
-              {a.label}
+              {option.label} · {activityCounts[option.id] ?? 0}
             </button>
           ))}
         </div>
 
-        <div className="flex flex-wrap gap-1.5 items-center">
-          {TIERS.map((t) => {
-            const active = tierFilter === t;
-            const label = t === 'all' ? 'Όλα τα tiers' : t;
+        <div className="flex flex-wrap items-center gap-1.5">
+          {TIERS.map((tier) => {
+            const active = tier === 'all' ? tierFilter === 'all' && !premiumOnly : tierFilter === tier;
+            const label = tier === 'all' ? 'Όλα τα tiers' : tier;
             return (
               <button
-                key={t}
+                key={tier}
                 type="button"
-                onClick={() => setTierFilter(t)}
-                className={`px-3 py-1.5 rounded-full text-xs font-bold border transition-all ${
+                onClick={() => {
+                  setTierFilter(tier);
+                  setPremiumOnly(false);
+                }}
+                className={`rounded-full border px-3 py-1.5 text-xs font-bold transition-all ${
                   active
-                    ? 'bg-zinc-900 text-white border-zinc-900'
-                    : 'bg-white text-zinc-600 border-zinc-200 hover:border-zinc-300'
+                    ? 'border-zinc-900 bg-zinc-900 text-white'
+                    : 'border-zinc-200 bg-white text-zinc-600 hover:border-zinc-300'
                 }`}
               >
-                {label}
+                {label} · {tierCounts[tier] ?? 0}
               </button>
             );
           })}
-          <span className="ml-auto self-center text-xs font-semibold text-zinc-400 tabular-nums">
+          <span className="ml-auto self-center text-xs font-semibold tabular-nums text-zinc-400">
             {filtered.length} από {enriched.length}
           </span>
+          {!filtersClear || sortBy !== 'activity' ? (
+            <button type="button" onClick={clearFilters} className="text-xs font-bold text-zinc-700 hover:underline">
+              Καθαρισμός
+            </button>
+          ) : null}
         </div>
       </div>
 
-      {/* Mobile */}
-      <div className="md:hidden space-y-2.5">
-        {enriched.length === 0 ? (
-          <EmptyState onAdd={onAddCustomer} />
-        ) : filtered.length === 0 ? (
-          <NoResults onClear={clearFilters} />
-        ) : (
-          filtered.map((customer) => (
-            <div
+      {enriched.length === 0 ? (
+        <EmptyState onAdd={onAddCustomer} />
+      ) : filtered.length === 0 ? (
+        <NoResults onClear={clearFilters} />
+      ) : (
+        <div className="grid gap-3">
+          {filtered.map((customer) => (
+            <CustomerCard
               key={customer.id}
-              className="rounded-[22px] border border-zinc-200/80 bg-white p-3.5 shadow-sm"
-            >
-              <button
-                type="button"
-                onClick={() => setSelectedCustomer(customer)}
-                className="w-full text-left"
-              >
-                <div className="flex items-start gap-3">
-                  <div className="w-11 h-11 rounded-2xl bg-zinc-900 text-white flex items-center justify-center text-sm font-bold shrink-0">
-                    {initials(customer.name)}
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-start justify-between gap-2">
-                      <p className="font-bold text-zinc-900 truncate">{customer.name}</p>
-                      <span
-                        className={`shrink-0 px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${tierClass(customer.tier)}`}
-                      >
-                        {customer.tier || 'Silver'}
-                      </span>
-                    </div>
-                    <p className="text-sm text-zinc-500 truncate mt-0.5">{customer.email}</p>
-                    <div className="flex flex-wrap gap-x-3 gap-y-1 mt-2 text-[11px] font-semibold text-zinc-500">
-                      {isRent ? (
-                        <span>{customer.rentalCount} ενοικ.</span>
-                      ) : (
-                        <span>{customer.tripCount} εκδ.</span>
-                      )}
-                      {LOYALTY_UI_ENABLED ? (
-                        <span className="text-amber-600">{customer.points ?? 0} mi</span>
-                      ) : null}
-                      <span className="text-zinc-800">{formatMoney(customer.totalSpend)}</span>
-                    </div>
-                  </div>
-                </div>
-              </button>
-              <div className="flex items-center gap-1.5 mt-3 pt-3 border-t border-zinc-100">
-                {customer.phone ? (
-                  <IconBtn icon="call" label="Κλήση" href={`tel:${customer.phone}`} />
-                ) : null}
-                {customer.email ? (
-                  <IconBtn icon="mail" label="Email" href={`mailto:${customer.email}`} />
-                ) : null}
-                <IconBtn
-                  icon="content_copy"
-                  label="Αντιγραφή email"
-                  onClick={() => copyText(customer.email, 'Email')}
-                />
-                <IconBtn icon="edit" label="Επεξεργασία" onClick={() => setEditCustomer(customer)} />
-                <IconBtn
-                  icon="delete"
-                  label="Διαγραφή"
-                  onClick={() => handleDelete(customer)}
-                  className="hover:!bg-rose-600 hover:!border-rose-600"
-                />
-                <button
-                  type="button"
-                  onClick={() => setSelectedCustomer(customer)}
-                  className="ml-auto text-xs font-bold text-zinc-700 inline-flex items-center gap-0.5"
-                >
-                  Προφίλ
-                  <span className="material-symbols-outlined text-[16px]">chevron_right</span>
-                </button>
-              </div>
-            </div>
-          ))
-        )}
-      </div>
-
-      {/* Desktop */}
-      <div className="hidden md:block bg-white rounded-[28px] shadow-sm border border-zinc-200/80 overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="min-w-full">
-            <thead>
-              <tr className="border-b border-zinc-100 bg-zinc-50/80">
-                {(LOYALTY_UI_ENABLED
-                  ? ['Πελάτης', 'Επικοινωνία', 'Tier', 'Κρατήσεις', 'Τζίρος', 'Miles', 'Εγγραφή', '']
-                  : ['Πελάτης', 'Επικοινωνία', 'Tier', 'Κρατήσεις', 'Τζίρος', 'Εγγραφή', '']
-                ).map(
-                  (h) => (
-                    <th
-                      key={h || 'actions'}
-                      className={`px-4 py-3 text-[11px] font-bold text-zinc-500 uppercase tracking-wider whitespace-nowrap ${
-                        h === 'Tier' || h === 'Κρατήσεις' ? 'text-center' : h === '' ? '' : h === 'Πελάτης' || h === 'Επικοινωνία' ? 'text-left' : 'text-right'
-                      }`}
-                    >
-                      {h}
-                    </th>
-                  ),
-                )}
-              </tr>
-            </thead>
-            <tbody>
-              {enriched.length === 0 ? (
-                <tr>
-                  <td colSpan={LOYALTY_UI_ENABLED ? 8 : 7}>
-                    <EmptyState onAdd={onAddCustomer} />
-                  </td>
-                </tr>
-              ) : filtered.length === 0 ? (
-                <tr>
-                  <td colSpan={LOYALTY_UI_ENABLED ? 8 : 7}>
-                    <NoResults onClear={clearFilters} />
-                  </td>
-                </tr>
-              ) : (
-                filtered.map((customer) => (
-                  <tr
-                    key={customer.id}
-                    onClick={() => setSelectedCustomer(customer)}
-                    className="border-b border-zinc-50 last:border-0 hover:bg-zinc-50/80 transition-colors cursor-pointer group"
-                  >
-                    <td className="px-4 py-3.5">
-                      <div className="flex items-center gap-3 min-w-0">
-                        <div className="w-10 h-10 rounded-2xl bg-zinc-900 text-white flex items-center justify-center text-xs font-bold group-hover:scale-105 transition-transform shrink-0">
-                          {initials(customer.name)}
-                        </div>
-                        <div className="min-w-0">
-                          <p className="font-bold text-zinc-900 truncate">{customer.name}</p>
-                          {customer.company ? (
-                            <p className="text-xs text-zinc-400 truncate max-w-[200px]">{customer.company}</p>
-                          ) : null}
-                        </div>
-                      </div>
-                    </td>
-                    <td className="px-4 py-3.5">
-                      <p className="text-sm text-zinc-700 truncate max-w-[200px]">{customer.email || '—'}</p>
-                      <p className={`text-xs mt-0.5 tabular-nums ${customer.phone ? 'text-zinc-400' : 'text-zinc-300'}`}>
-                        {customer.phone || 'Χωρίς τηλέφωνο'}
-                      </p>
-                    </td>
-                    <td className="px-4 py-3.5 text-center">
-                      <span
-                        className={`inline-flex px-2.5 py-1 rounded-full text-[11px] font-bold border ${tierClass(customer.tier || 'Silver')}`}
-                      >
-                        {customer.tier || 'Silver'}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3.5">
-                      <div className="flex items-center justify-center gap-3 text-xs font-semibold text-zinc-600">
-                        {isRent ? (
-                          <span className="inline-flex items-center gap-1" title="Ενοικιάσεις">
-                            <span className="material-symbols-outlined text-[15px] text-teal-600">car_rental</span>
-                            {customer.rentalCount}
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1" title="Εκδρομές">
-                            <span className="material-symbols-outlined text-[15px] text-sky-500">confirmation_number</span>
-                            {customer.tripCount}
-                          </span>
-                        )}
-                      </div>
-                    </td>
-                    <td className="px-4 py-3.5 text-right font-bold text-zinc-900 tabular-nums text-sm">
-                      {formatMoney(customer.totalSpend)}
-                    </td>
-                    {LOYALTY_UI_ENABLED ? (
-                    <td className="px-4 py-3.5 text-right font-bold text-amber-600 tabular-nums text-sm">
-                      {customer.points ?? 0}
-                    </td>
-                    ) : null}
-                    <td className="px-4 py-3.5 text-right text-sm text-zinc-500 whitespace-nowrap">
-                      {formatJoin(customer.joinDate)}
-                    </td>
-                    <td className="px-3 py-3.5" onClick={(e) => e.stopPropagation()}>
-                      <div className="flex items-center justify-end gap-1 opacity-70 group-hover:opacity-100 transition-opacity">
-                        {customer.phone ? (
-                          <IconBtn icon="call" label="Κλήση" href={`tel:${customer.phone}`} />
-                        ) : null}
-                        {customer.email ? (
-                          <IconBtn icon="mail" label="Email" href={`mailto:${customer.email}`} />
-                        ) : null}
-                        <IconBtn
-                          icon="content_copy"
-                          label="Αντιγραφή email"
-                          onClick={() => copyText(customer.email, 'Email')}
-                        />
-                        <IconBtn icon="edit" label="Επεξεργασία" onClick={() => setEditCustomer(customer)} />
-                        <IconBtn
-                          icon="person"
-                          label="Προφίλ"
-                          onClick={() => setSelectedCustomer(customer)}
-                        />
-                        <IconBtn
-                          icon="delete"
-                          label="Διαγραφή"
-                          onClick={() => handleDelete(customer)}
-                          className="hover:!bg-rose-600 hover:!border-rose-600"
-                        />
-                      </div>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
+              customer={customer}
+              isRent={isRent}
+              onOpen={() => setSelectedCustomer(customer)}
+              onEdit={() => setEditCustomer(customer)}
+              onDelete={() => handleDelete(customer)}
+            />
+          ))}
         </div>
-      </div>
+      )}
 
       <AddCustomerModal
         open={Boolean(editCustomer)}
@@ -956,6 +900,118 @@ export default function CustomersCrmPanel({
         onCreated={handleSaved}
       />
     </div>
+  );
+}
+
+function StatBox({ label, value, hint }) {
+  return (
+    <div className="rounded-2xl bg-zinc-50 px-3 py-2.5">
+      <p className="text-[10px] font-bold uppercase tracking-wide text-zinc-400">{label}</p>
+      <p className="mt-0.5 text-sm font-bold leading-tight tracking-tight text-zinc-900">{value}</p>
+      {hint ? <p className="mt-0.5 text-[11px] font-medium text-zinc-500">{hint}</p> : null}
+    </div>
+  );
+}
+
+function ActionLink({ icon, label, href, onClick, tone = 'neutral', className = '' }) {
+  const tones = {
+    neutral: 'border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50',
+    primary: 'border-zinc-900 bg-zinc-900 text-white hover:bg-zinc-800',
+    danger: 'border-rose-200 bg-white text-rose-700 hover:bg-rose-50',
+  };
+  const cls = `inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold ${tones[tone]} ${className}`;
+  const glyph = <span className="material-symbols-outlined text-[16px]">{icon}</span>;
+  if (href) {
+    return (
+      <a href={href} className={cls} onClick={(e) => e.stopPropagation()}>
+        {glyph}
+        {label}
+      </a>
+    );
+  }
+  return (
+    <button
+      type="button"
+      className={cls}
+      onClick={(e) => {
+        e.stopPropagation();
+        onClick?.();
+      }}
+    >
+      {glyph}
+      {label}
+    </button>
+  );
+}
+
+function CustomerCard({ customer, isRent, onOpen, onEdit, onDelete }) {
+  const count = isRent ? customer.rentalCount : customer.tripCount;
+  const last = isRent ? customer.lastRental : customer.lastTrip;
+  const lastDate = last?.start_time || last?.date || last?.departureDate;
+  const lastStatus = isRent
+    ? RENT_STATUS_LABEL[last?.rental_status] || last?.rental_status
+    : last?.status;
+  const activityLine = !count
+    ? (isRent ? 'Καμία ενοικίαση ακόμα' : 'Καμία εκδρομή ακόμα')
+    : [lastStatus, lastDate ? formatStamp(lastDate) : null].filter(Boolean).join(' · ');
+  const tags = (customer.tags || []).filter(Boolean).slice(0, 3);
+  return (
+    <article className="rounded-[24px] border border-zinc-200/80 bg-white p-4 shadow-sm transition-colors hover:border-zinc-300 sm:p-5">
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-center">
+        <button type="button" onClick={onOpen} className="flex min-w-0 flex-1 items-start gap-3 text-left">
+          <span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-sm font-bold ${AVATAR_STYLES[customer.tier] || AVATAR_STYLES.Silver}`}>
+            {initials(customer.name)}
+          </span>
+          <span className="min-w-0">
+            <span className="flex flex-wrap items-center gap-2">
+              <span className="truncate text-base font-bold text-zinc-900">{customer.name}</span>
+              <span className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${tierClass(customer.tier || 'Silver')}`}>
+                {customer.tier || 'Silver'}
+              </span>
+            </span>
+            {customer.company ? (
+              <span className="mt-0.5 block truncate text-xs font-semibold text-zinc-500">{customer.company}</span>
+            ) : null}
+            <span className="mt-1 block truncate text-sm text-zinc-600">{customer.email || 'Χωρίς email'}</span>
+            <span className="block text-sm tabular-nums text-zinc-500">{customer.phone || 'Χωρίς τηλέφωνο'}</span>
+            <span className="mt-1.5 block text-xs font-semibold text-zinc-500">{activityLine}</span>
+            {tags.length ? (
+              <span className="mt-2 flex flex-wrap gap-1">
+                {tags.map((tag) => (
+                  <span key={tag} className="rounded-full bg-zinc-100 px-2 py-0.5 text-[10px] font-bold text-zinc-600">
+                    {tag}
+                  </span>
+                ))}
+              </span>
+            ) : null}
+          </span>
+        </button>
+        <div className="grid grid-cols-3 gap-2 lg:w-[320px] lg:shrink-0">
+          <StatBox
+            label={isRent ? 'Ενοικιάσεις' : 'Εκδρομές'}
+            value={count}
+            hint={count ? null : 'καμία ακόμα'}
+          />
+          <StatBox label="Τζίρος" value={formatMoney(customer.totalSpend)} />
+          <StatBox label="Εγγραφή" value={formatJoin(customer.joinDate)} hint={relativeWhen(customer.joinDate)} />
+        </div>
+      </div>
+      <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-zinc-100 pt-3">
+        {customer.phone ? <ActionLink icon="call" label="Κλήση" href={`tel:${customer.phone}`} /> : null}
+        {customer.email ? <ActionLink icon="mail" label="Email" href={`mailto:${customer.email}`} /> : null}
+        <ActionLink
+          icon="content_copy"
+          label="Αντιγραφή"
+          onClick={() => copyText([customer.email, customer.phone].filter(Boolean).join('\n'), 'Στοιχεία')}
+        />
+        <ActionLink icon="edit" label="Επεξεργασία" onClick={onEdit} />
+        <ActionLink icon="arrow_forward" label="Άνοιγμα" tone="primary" onClick={onOpen} />
+        <ActionLink icon="delete" label="Διαγραφή" tone="danger" className="ml-auto" onClick={onDelete} />
+        {LOYALTY_UI_ENABLED ? (
+          <span className="ml-auto text-xs font-bold text-amber-700">{customer.points ?? 0} miles</span>
+        ) : null}
+      </div>
+    </article>
   );
 }
 
