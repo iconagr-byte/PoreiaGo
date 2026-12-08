@@ -23,6 +23,7 @@ export default function AdminMobileNavDrawer({
   onNavigate,
   officeMode = 'trips_only',
   rentEnabled = true,
+  menuReady = true,
   brandRefreshKey = 0,
   onEditLogo,
 }) {
@@ -102,6 +103,7 @@ export default function AdminMobileNavDrawer({
           onNavigate={go(onNavigate)}
           officeMode={officeMode}
           rentEnabled={rentEnabled}
+          menuReady={menuReady}
         />
       </aside>
     </div>

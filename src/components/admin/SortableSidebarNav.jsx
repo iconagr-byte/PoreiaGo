@@ -99,6 +99,7 @@ export default function SortableSidebarNav({
   onNavigate,
   officeMode = 'trips_only',
   rentEnabled = true,
+  menuReady = true,
 }) {
   const { t } = useUiLang();
   const superAdmin = isSaasSuperAdmin();
@@ -490,6 +491,10 @@ export default function SortableSidebarNav({
       </ul>
     );
   };
+
+  if (!menuReady) {
+    return <nav className="admin-sidebar-nav flex-1 min-h-0" aria-busy="true" />;
+  }
 
   return (
     <nav

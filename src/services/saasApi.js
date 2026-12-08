@@ -12,6 +12,7 @@ function apiBase() {
   }
 }
 import { clearSaasRoles, decodeJwtPayload, getSaasRoles, storeSaasRoles, storeSaasRolesFromToken } from '../lib/saasJwt.js';
+import { forgetCachedAdminOfficeModules } from '../lib/admin/officeModulesCache.js';
 import { handleAuthFailure, isAuthFailureStatus } from '../lib/authSession.js';
 import { localIdFromReference } from '../lib/ticketing/bookingIds.js';
 
@@ -101,6 +102,7 @@ export function clearSaasSession() {
   localStorage.removeItem(TOKEN_KEY);
   localStorage.removeItem(TENANT_KEY);
   localStorage.removeItem(EMAIL_KEY);
+  forgetCachedAdminOfficeModules();
   localStorage.removeItem(IMPERSONATION_ORIGINAL_TOKEN_KEY);
   localStorage.removeItem(IMPERSONATION_ORIGINAL_TENANT_KEY);
   localStorage.removeItem(IMPERSONATION_ORIGINAL_ROLES_KEY);
