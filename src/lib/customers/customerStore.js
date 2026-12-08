@@ -281,7 +281,7 @@ export function upsertCustomer(input, { revive = true } = {}) {
     tags,
     points: existing?.points ?? 0,
     tier,
-    joinDate: existing?.joinDate ?? todayIsoDate(),
+    joinDate: pick('joinDate') || existing?.joinDate || todayIsoDate(),
     picture: input.picture || existing?.picture || '',
     authProvider: input.authProvider || existing?.authProvider || 'email',
   };
