@@ -10,6 +10,10 @@ import { isNativeApp } from '../lib/capacitor/isNativeApp.js';
 import { isAchillioTravelHost, isPlatformMarketingHost } from '../lib/platform/tenantHost.js';
 import { isNativeRentDemo } from '../lib/rental/nativeRentDemo.js';
 import { canAccessPlatformOperatorUi, isImpersonating } from '../lib/saasJwt.js';
+import {
+  readCachedAdminOfficeModules,
+  writeCachedAdminOfficeModules,
+} from '../lib/admin/officeModulesCache.js';
 
 export {
   contractDesignLabel,
@@ -89,9 +93,11 @@ export async function fetchAdminOfficeModules() {
   try {
     const { saasFetch } = await import('./saasApi.js');
     const data = await saasFetch('/api/v1/billing/modules');
-    return normalizeModules(data);
+    const modules = normalizeModules(data);
+    writeCachedAdminOfficeModules(modules);
+    return modules;
   } catch {
-    return { ...DEFAULT_OFFICE_MODULES };
+    return readCachedAdminOfficeModules() || { ...DEFAULT_OFFICE_MODULES };
   }
 }
 

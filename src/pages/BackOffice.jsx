@@ -114,6 +114,11 @@ import {
   officeModeFromModules,
   shouldShowRentMenu,
 } from '../services/officeModulesApi.js';
+import { readCachedAdminOfficeModules } from '../lib/admin/officeModulesCache.js';
+
+function bootOfficeModules() {
+  return readCachedAdminOfficeModules();
+}
 
 function bookingStatusBadgeClass(status) {
   const s = String(status || '').toLowerCase();
@@ -215,16 +220,27 @@ export default function BackOffice() {
     return fromQuery || location.state?.driverId || null;
   });
   const [selectedCustomer, setSelectedCustomer] = useState(null);
-  const [customerServiceScope, setCustomerServiceScope] = useState(CUSTOMER_SERVICE_BUSES);
+  const [customerServiceScope, setCustomerServiceScope] = useState(() =>
+    officeModeFromModules(bootOfficeModules() || DEFAULT_OFFICE_MODULES) === 'rent_only'
+      ? CUSTOMER_SERVICE_RENT
+      : CUSTOMER_SERVICE_BUSES,
+  );
   const [customers, setCustomers] = useState(() =>
-    loadCustomersByService(CUSTOMER_SERVICE_BUSES),
+    loadCustomersByService(
+      officeModeFromModules(bootOfficeModules() || DEFAULT_OFFICE_MODULES) === 'rent_only'
+        ? CUSTOMER_SERVICE_RENT
+        : CUSTOMER_SERVICE_BUSES,
+    ),
   );
   const [rentalBookings, setRentalBookings] = useState([]);
   const [addCustomerOpen, setAddCustomerOpen] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [logoModalOpen, setLogoModalOpen] = useState(false);
   const [brandRefreshKey, setBrandRefreshKey] = useState(0);
-  const [officeModules, setOfficeModules] = useState(DEFAULT_OFFICE_MODULES);
+  const [officeModules, setOfficeModules] = useState(
+    () => bootOfficeModules() || DEFAULT_OFFICE_MODULES,
+  );
+  const [officeModulesReady, setOfficeModulesReady] = useState(() => bootOfficeModules() != null);
   const [rentSummary, setRentSummary] = useState(null);
   const [showOfficeSetup, setShowOfficeSetup] = useState(() => {
     try {
@@ -262,8 +278,18 @@ export default function BackOffice() {
   useEffect(() => {
     let cancelled = false;
     const refresh = () => {
+      const cached = readCachedAdminOfficeModules();
+      if (cached) {
+        setOfficeModules(cached);
+        setOfficeModulesReady(true);
+      } else {
+        setOfficeModulesReady(false);
+      }
       fetchAdminOfficeModules().then((mods) => {
-        if (!cancelled) setOfficeModules(mods);
+        if (!cancelled) {
+          setOfficeModules(mods);
+          setOfficeModulesReady(true);
+        }
       });
     };
     refresh();
@@ -874,6 +900,9 @@ export default function BackOffice() {
   );
 
   const renderDashboard = () => {
+    if (!officeModulesReady) {
+      return <div className="min-h-[40vh]" aria-busy="true" />;
+    }
     if (rentOnly) {
       return (
         <div className="dash-apple-shell pb-2">
@@ -2620,6 +2649,7 @@ export default function BackOffice() {
           onNavigate={(path) => navigate(path)}
           officeMode={officeMode}
           rentEnabled={rentMenuVisible}
+          menuReady={officeModulesReady}
         />
       </aside>
 
@@ -2641,6 +2671,7 @@ export default function BackOffice() {
         onNavigate={(path) => navigate(path)}
         officeMode={officeMode}
         rentEnabled={rentMenuVisible}
+        menuReady={officeModulesReady}
         brandRefreshKey={brandRefreshKey}
         onEditLogo={() => {
           setMobileNavOpen(false);
