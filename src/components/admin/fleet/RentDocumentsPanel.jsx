@@ -1,7 +1,7 @@
 /**
  * Rent-scoped vehicle documents (registration / insurance / ΚΤΕΟ).
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import { API_BASE } from '../../../config/api.js';
 import { getSaasToken } from '../../../services/saasApi.js';
@@ -13,11 +13,38 @@ import {
 } from '../../../services/fleetRentalApi.js';
 
 const DOC_KINDS = [
-  { id: 'registration', label: 'Άδεια κυκλοφορίας' },
-  { id: 'insurance', label: 'Ασφάλεια' },
-  { id: 'kteo', label: 'ΚΤΕΟ' },
-  { id: 'other', label: 'Άλλο' },
+  { id: 'registration', label: 'Άδεια κυκλοφορίας', icon: 'badge' },
+  { id: 'insurance', label: 'Ασφάλεια', icon: 'shield' },
+  { id: 'kteo', label: 'ΚΤΕΟ', icon: 'fact_check' },
+  { id: 'other', label: 'Άλλο', icon: 'draft' },
 ];
+
+function formatBytes(size) {
+  const n = Number(size || 0);
+  if (!n) return '';
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 * 1024) return `${Math.round(n / 1024)} KB`;
+  return `${(n / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function expiryParts(iso) {
+  if (!iso) return { state: 'none', label: 'Χωρίς λήξη' };
+  const day = String(iso).slice(0, 10);
+  const date = new Date(`${day}T12:00:00`);
+  if (Number.isNaN(date.getTime())) return { state: 'none', label: iso };
+  const days = Math.ceil((date.getTime() - Date.now()) / 86_400_000);
+  const label = date.toLocaleDateString('el-GR', { day: 'numeric', month: 'short', year: 'numeric' });
+  if (days < 0) return { state: 'expired', label: `Έληξε ${label}` };
+  if (days <= 30) return { state: 'soon', label: `Λήγει ${label}` };
+  return { state: 'ok', label: `Έως ${label}` };
+}
+
+const EXPIRY_CHIP = {
+  expired: 'bg-rose-50 text-rose-800',
+  soon: 'bg-amber-50 text-amber-900',
+  ok: 'bg-emerald-50 text-emerald-800',
+  none: 'bg-slate-100 text-slate-600',
+};
 
 function kindLabel(id) {
   return DOC_KINDS.find((k) => k.id === id)?.label || id;
@@ -53,7 +80,10 @@ export default function RentDocumentsPanel() {
   const [kind, setKind] = useState('registration');
   const [expiresAt, setExpiresAt] = useState('');
   const [file, setFile] = useState(null);
+  const [dragging, setDragging] = useState(false);
+  const [kindFilter, setKindFilter] = useState('all');
   const [saving, setSaving] = useState(false);
+  const fileRef = useRef(null);
 
   const reload = async () => {
     setLoading(true);
@@ -88,6 +118,7 @@ export default function RentDocumentsPanel() {
       toast.success('Το έγγραφο αποθηκεύτηκε');
       setFile(null);
       setExpiresAt('');
+      if (fileRef.current) fileRef.current.value = '';
       await reload();
     } catch (err) {
       toast.error(err.message);
@@ -95,6 +126,32 @@ export default function RentDocumentsPanel() {
       setSaving(false);
     }
   };
+
+  const pickFile = (next) => {
+    if (!next) return;
+    const ok = next.type.startsWith('image/') || next.type === 'application/pdf' || /\.pdf$/i.test(next.name);
+    if (!ok) {
+      toast.error('Επίλεξε PDF ή εικόνα');
+      return;
+    }
+    setFile(next);
+  };
+
+  const clearFile = () => {
+    setFile(null);
+    if (fileRef.current) fileRef.current.value = '';
+  };
+
+  const visibleDocs = useMemo(() => {
+    const rows = kindFilter === 'all' ? docs : docs.filter((doc) => doc.kind === kindFilter);
+    return [...rows].sort((a, b) => {
+      const rank = { expired: 0, soon: 1, ok: 2, none: 3 };
+      const left = rank[expiryParts(a.expires_at).state];
+      const right = rank[expiryParts(b.expires_at).state];
+      if (left !== right) return left - right;
+      return String(a.expires_at || '9999').localeCompare(String(b.expires_at || '9999'));
+    });
+  }, [docs, kindFilter]);
 
   const onDelete = async (doc) => {
     if (!window.confirm(`Διαγραφή «${doc.file_name}»;`)) return;
@@ -126,61 +183,139 @@ export default function RentDocumentsPanel() {
 
       <form
         onSubmit={onUpload}
-        className="bg-white rounded-[28px] border border-slate-200/90 shadow-[0_8px_24px_rgba(15,23,42,0.04)] p-5 grid sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end"
+        className="bg-white rounded-[28px] border border-slate-200/90 shadow-[0_8px_24px_rgba(15,23,42,0.04)] p-5 space-y-4"
       >
-        <label className="text-sm font-bold text-slate-700">
-          Όχημα
-          <select
-            className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm"
-            value={vehicleId}
-            onChange={(e) => setVehicleId(e.target.value)}
-          >
-            {vehicles.map((v) => (
-              <option key={v.id} value={v.id}>
-                {v.plate_number} · {v.model}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="text-sm font-bold text-slate-700">
-          Τύπος
-          <select
-            className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm"
-            value={kind}
-            onChange={(e) => setKind(e.target.value)}
-          >
-            {DOC_KINDS.map((k) => (
-              <option key={k.id} value={k.id}>
-                {k.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="text-sm font-bold text-slate-700">
-          Λήξη
+        <div className="grid gap-4 md:grid-cols-2">
+          <label className="text-sm font-bold text-slate-700">
+            Όχημα
+            <select
+              className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-semibold text-slate-900"
+              value={vehicleId}
+              onChange={(e) => setVehicleId(e.target.value)}
+            >
+              {vehicles.length === 0 ? <option value="">Κανένα όχημα</option> : null}
+              {vehicles.map((v) => (
+                <option key={v.id} value={v.id}>
+                  {v.plate_number} · {v.model}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="text-sm font-bold text-slate-700">
+            Λήξη
+            <input
+              type="date"
+              className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-semibold text-slate-900"
+              value={expiresAt}
+              onChange={(e) => setExpiresAt(e.target.value)}
+            />
+            <span className="mt-1 block text-xs font-medium text-slate-500">
+              {kind === 'kteo' || kind === 'insurance'
+                ? 'Προαιρετική. Αν τη βάλεις, ενημερώνει την ημερομηνία στο όχημα.'
+                : 'Προαιρετική.'}
+            </span>
+          </label>
+        </div>
+
+        <fieldset>
+          <legend className="text-sm font-bold text-slate-700">Τύπος</legend>
+          <div className="mt-1.5 grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {DOC_KINDS.map((item) => {
+              const active = kind === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setKind(item.id)}
+                  className={`inline-flex items-center justify-center gap-1.5 rounded-2xl border px-3 py-2.5 text-sm font-bold transition-colors ${
+                    active
+                      ? 'border-teal-600 bg-teal-50 text-teal-900'
+                      : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                  }`}
+                >
+                  <span className="material-symbols-outlined text-[18px]">{item.icon}</span>
+                  {item.label}
+                </button>
+              );
+            })}
+          </div>
+        </fieldset>
+
+        <div
+          onDragEnter={(e) => {
+            e.preventDefault();
+            setDragging(true);
+          }}
+          onDragOver={(e) => {
+            e.preventDefault();
+            setDragging(true);
+          }}
+          onDragLeave={() => setDragging(false)}
+          onDrop={(e) => {
+            e.preventDefault();
+            setDragging(false);
+            pickFile(e.dataTransfer?.files?.[0]);
+          }}
+          className={`rounded-2xl border border-dashed px-4 py-4 transition-colors ${
+            dragging ? 'border-teal-500 bg-teal-50' : 'border-slate-300 bg-slate-50/70'
+          }`}
+        >
           <input
-            type="date"
-            className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm"
-            value={expiresAt}
-            onChange={(e) => setExpiresAt(e.target.value)}
-          />
-        </label>
-        <label className="text-sm font-bold text-slate-700">
-          Αρχείο
-          <input
+            ref={fileRef}
             type="file"
             accept=".pdf,image/*"
-            className="mt-1 w-full text-sm"
-            onChange={(e) => setFile(e.target.files?.[0] || null)}
+            className="sr-only"
+            onChange={(e) => pickFile(e.target.files?.[0])}
           />
-        </label>
-        <button
-          type="submit"
-          disabled={saving || !vehicles.length}
-          className="rounded-full bg-teal-700 text-white px-4 py-2.5 text-sm font-bold hover:bg-teal-800 disabled:opacity-50"
-        >
-          {saving ? 'Ανέβασμα…' : 'Αποθήκευση'}
-        </button>
+          {file ? (
+            <div className="flex items-center gap-3">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white text-teal-800 shadow-sm">
+                <span className="material-symbols-outlined text-[22px]">
+                  {file.type === 'application/pdf' || /\.pdf$/i.test(file.name) ? 'picture_as_pdf' : 'image'}
+                </span>
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-bold text-slate-900" title={file.name}>
+                  {file.name}
+                </p>
+                <p className="text-xs text-slate-500">{formatBytes(file.size) || 'Έτοιμο για αποθήκευση'}</p>
+              </div>
+              <button
+                type="button"
+                onClick={clearFile}
+                className="shrink-0 rounded-full px-3 py-1.5 text-xs font-bold text-slate-600 hover:bg-white"
+              >
+                Αφαίρεση
+              </button>
+            </div>
+          ) : (
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-sm font-bold text-slate-800">Σύρε PDF ή φωτογραφία εδώ</p>
+                <p className="text-xs text-slate-500">Άδεια, ασφάλεια ή ΚΤΕΟ — το όνομα φαίνεται ολόκληρο.</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => fileRef.current?.click()}
+                className="rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-bold text-slate-800 hover:bg-slate-50"
+              >
+                Επιλογή αρχείου
+              </button>
+            </div>
+          )}
+        </div>
+
+        <div className="flex flex-wrap items-center justify-end gap-3">
+          {!file ? <p className="text-xs font-medium text-slate-500">Επίλεξε αρχείο για να αποθηκεύσεις.</p> : null}
+          <button
+            type="submit"
+            disabled={saving || !vehicles.length || !file}
+            className="rounded-full bg-teal-700 px-5 py-2.5 text-sm font-bold text-white hover:bg-teal-800 disabled:opacity-50"
+          >
+            {saving ? 'Ανέβασμα…' : 'Αποθήκευση'}
+          </button>
+        </div>
       </form>
 
       {loading ? (
@@ -190,22 +325,58 @@ export default function RentDocumentsPanel() {
           Δεν υπάρχουν ακόμα έγγραφα — ανέβασε άδεια, ασφάλεια ή ΚΤΕΟ.
         </div>
       ) : (
+        <div className="space-y-3">
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => setKindFilter('all')}
+              className={`rounded-full px-3 py-1.5 text-xs font-bold ${
+                kindFilter === 'all' ? 'bg-slate-900 text-white' : 'bg-white text-slate-600 border border-slate-200'
+              }`}
+            >
+              Όλα · {docs.length}
+            </button>
+            {DOC_KINDS.map((item) => {
+              const count = docs.filter((doc) => doc.kind === item.id).length;
+              if (!count) return null;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setKindFilter(item.id)}
+                  className={`rounded-full px-3 py-1.5 text-xs font-bold ${
+                    kindFilter === item.id
+                      ? 'bg-teal-700 text-white'
+                      : 'bg-white text-slate-600 border border-slate-200'
+                  }`}
+                >
+                  {item.label} · {count}
+                </button>
+              );
+            })}
+          </div>
         <ul className="grid gap-3">
-          {docs.map((doc) => (
+          {visibleDocs.map((doc) => {
+            const expiry = expiryParts(doc.expires_at);
+            return (
             <li
               key={doc.id}
               className="flex flex-wrap items-center justify-between gap-3 rounded-[22px] border border-slate-200/90 bg-white px-4 py-3.5 shadow-sm"
             >
               <div className="min-w-0 flex items-start gap-3">
                 <span className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-600">
-                  <span className="material-symbols-outlined text-[20px]">description</span>
+                  <span className="material-symbols-outlined text-[20px]">
+                    {DOC_KINDS.find((item) => item.id === doc.kind)?.icon || 'description'}
+                  </span>
                 </span>
                 <div className="min-w-0">
                   <p className="font-bold text-slate-900 truncate">{doc.file_name}</p>
                   <p className="text-xs text-slate-500 mt-0.5">
                     {doc.plate_number} · {doc.model} · {kindLabel(doc.kind)}
-                    {doc.expires_at ? ` · λήξη ${doc.expires_at}` : ''}
                   </p>
+                  <span className={`mt-1.5 inline-flex rounded-full px-2 py-0.5 text-[11px] font-bold ${EXPIRY_CHIP[expiry.state]}`}>
+                    {expiry.label}
+                  </span>
                 </div>
               </div>
               <div className="flex gap-2">
@@ -225,8 +396,13 @@ export default function RentDocumentsPanel() {
                 </button>
               </div>
             </li>
-          ))}
+            );
+          })}
         </ul>
+        {visibleDocs.length === 0 ? (
+          <p className="px-1 text-sm text-slate-500">Κανένα έγγραφο σε αυτό το φίλτρο.</p>
+        ) : null}
+        </div>
       )}
     </div>
   );
