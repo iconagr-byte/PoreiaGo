@@ -1058,7 +1058,9 @@ export default function FleetRentalPanel({
                   Κρατήσεις ενοικίασης
                 </h3>
                 <p className="mt-0.5 text-[0.8125rem] tracking-tight text-[#6e6e73]">
-                  {filteredBookings.length} εμφανίζονται · {bookings.length} σύνολο · {officeName}
+                  {loading && bookings.length === 0
+                    ? 'Φόρτωση κρατήσεων…'
+                    : `${filteredBookings.length} εμφανίζονται · ${bookings.length} σύνολο · ${officeName}`}
                 </p>
               </div>
               <div className="flex flex-wrap gap-1 rounded-full bg-[#f5f5f7] p-1">
@@ -1100,7 +1102,12 @@ export default function FleetRentalPanel({
             </div>
           </div>
 
-          {filteredBookings.length === 0 ? (
+          {loading && bookings.length === 0 ? (
+            <div
+              className="min-h-[8rem] rounded-[22px] border border-black/[0.06] bg-white"
+              aria-busy="true"
+            />
+          ) : filteredBookings.length === 0 ? (
             <div className="rounded-[22px] border border-black/[0.06] bg-white p-8 text-center">
               <span className="material-symbols-outlined text-[32px] text-[#c7c7cc]">
                 event_note

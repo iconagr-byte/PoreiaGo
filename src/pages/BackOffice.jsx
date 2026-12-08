@@ -115,6 +115,7 @@ import {
   shouldShowRentMenu,
 } from '../services/officeModulesApi.js';
 import { readCachedAdminOfficeModules } from '../lib/admin/officeModulesCache.js';
+import { resolveInitialAdminView, writeAdminView } from '../lib/admin/adminBootView.js';
 
 function bootOfficeModules() {
   return readCachedAdminOfficeModules();
@@ -141,10 +142,8 @@ export default function BackOffice() {
   const navigate = useNavigate();
   const location = useLocation();
   const { t: uiT } = useUiLang();
-  const [activeTab, setActiveTab] = useState(() => {
-    const fromQuery = new URLSearchParams(window.location.search).get('tab');
-    return fromQuery || location.state?.activeTab || 'dashboard';
-  });
+  const [bootView] = useState(() => resolveInitialAdminView(location.state));
+  const [activeTab, setActiveTab] = useState(bootView.tab);
   const [settingsSubTab, setSettingsSubTab] = useState(() => {
     const params = new URLSearchParams(window.location.search);
     const fromQuery = params.get('sub') || params.get('settingsSubTab');
@@ -178,12 +177,7 @@ export default function BackOffice() {
   const focusBusesHub = useCallback(() => {
     scrollMainHubTop('buses-hub-top');
   }, [scrollMainHubTop]);
-  const [fleetRentalTab, setFleetRentalTab] = useState(() => {
-    const params = new URLSearchParams(window.location.search);
-    const fromQuery = params.get('rentTab') || params.get('fleetRentalTab');
-    const fromState = location.state?.fleetRentalTab;
-    return sanitizeRentDeskTab(fromQuery || fromState || DEFAULT_RENT_DESK_TAB);
-  });
+  const [fleetRentalTab, setFleetRentalTab] = useState(bootView.rentTab);
   const [fleetOpsSubTab, setFleetOpsSubTab] = useState(() => {
     const params = new URLSearchParams(window.location.search);
     const fromQuery = params.get('fleetOpsTab') || params.get('opsTab');
@@ -318,18 +312,45 @@ export default function BackOffice() {
 
   useEffect(() => {
     if (!rentOnly) return;
+    // Bus ticket desk and rent bookings share the id «bookings».
+    if (activeTab === 'bookings') {
+      setFleetRentalTab('bookings');
+      setActiveTab('fleet_rental');
+      return;
+    }
     if (!isAdminTabAllowedForOfficeMode(activeTab, officeMode)) {
       setActiveTab(defaultAdminTabForOfficeMode(officeMode));
     }
   }, [rentOnly, officeMode, activeTab]);
 
   useEffect(() => {
-    if (rentMenuVisible) return;
+    if (!officeModulesReady) return;
+    writeAdminView(activeTab, fleetRentalTab);
+    try {
+      const url = new URL(window.location.href);
+      if (activeTab === 'fleet_rental') {
+        url.searchParams.set('tab', 'fleet_rental');
+        url.searchParams.set('rentTab', fleetRentalTab || DEFAULT_RENT_DESK_TAB);
+      } else if (activeTab) {
+        url.searchParams.set('tab', activeTab);
+        url.searchParams.delete('rentTab');
+        url.searchParams.delete('fleetRentalTab');
+      }
+      const next = `${url.pathname}${url.search}${url.hash}`;
+      const current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+      if (next !== current) window.history.replaceState(window.history.state, '', next);
+    } catch {
+      /* ignore */
+    }
+  }, [officeModulesReady, activeTab, fleetRentalTab]);
+
+  useEffect(() => {
+    if (!officeModulesReady || rentMenuVisible) return;
     if (activeTab === 'fleet_rental') {
       toast.error('Το Rent δεν είναι ενεργό για αυτό το γραφείο');
       setActiveTab('dashboard');
     }
-  }, [rentMenuVisible, activeTab]);
+  }, [officeModulesReady, rentMenuVisible, activeTab]);
 
   useEffect(() => {
     if (LOYALTY_UI_ENABLED) return;
@@ -355,7 +376,10 @@ export default function BackOffice() {
     const params = new URLSearchParams(location.search);
     const tab = params.get('tab');
     if (tab) {
-      if (isFleetOpsSubTab(tab)) {
+      if (rentOnly && tab === 'bookings') {
+        setFleetRentalTab('bookings');
+        setActiveTab('fleet_rental');
+      } else if (isFleetOpsSubTab(tab)) {
         setFleetOpsSubTab(sanitizeFleetOpsSubTab(tab));
         setActiveTab('fleet_ops');
       } else {
@@ -379,7 +403,7 @@ export default function BackOffice() {
       setFleetOpsSubTab(sanitizeFleetOpsSubTab(opsTab));
       setActiveTab('fleet_ops');
     }
-  }, [location.search]);
+  }, [location.search, rentOnly]);
 
   // Legacy deep links (?tab=fleet_kpis etc.) → fleet_ops hub + sub-tab.
   useEffect(() => {
@@ -2562,10 +2586,12 @@ export default function BackOffice() {
 
   const isRentCustomersView =
     activeTab === 'customers' && (rentOnly || customerServiceScope === CUSTOMER_SERVICE_RENT);
-  const showBusesHub = shouldRenderBusesHub(activeTab, {
+  const busesHubRequested = shouldRenderBusesHub(activeTab, {
     rentOnly,
     customerServiceScope,
   });
+  // Hold the bus hub until the contract is known, and never paint it on a rent office.
+  const showBusesHub = officeModulesReady && !rentOnly && busesHubRequested;
 
   return (
     <FleetTelemetryProvider>
@@ -2807,6 +2833,9 @@ export default function BackOffice() {
                 <FleetLiveMapWebSocket />
               </AdminMenuFade>
             )}
+            {!officeModulesReady && (busesHubRequested || activeTab === 'fleet_rental') ? (
+              <div className="min-h-[40vh]" aria-busy="true" />
+            ) : null}
             {showBusesHub && (
               <AdminMenuFade panelKey="buses-hub" className="pb-stack-lg w-full">
                 <BusesHub
@@ -2861,7 +2890,7 @@ export default function BackOffice() {
                 </BusesHub>
               </AdminMenuFade>
             )}
-            {activeTab === 'fleet_rental' && (
+            {officeModulesReady && activeTab === 'fleet_rental' && (
               <AdminMenuFade panelKey="rent-desk" className="pb-stack-lg w-full">
                 <RentDeskHub
                   activeTab={fleetRentalTab}
