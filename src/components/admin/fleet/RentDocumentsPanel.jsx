@@ -1,7 +1,7 @@
 /**
  * Rent-scoped vehicle documents (registration / insurance / ΚΤΕΟ).
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import { API_BASE } from '../../../config/api.js';
 import { getSaasToken } from '../../../services/saasApi.js';
@@ -50,26 +50,12 @@ function kindLabel(id) {
   return DOC_KINDS.find((k) => k.id === id)?.label || id;
 }
 
-function openDoc(url) {
-  if (!url) return;
-  const abs = url.startsWith('http') ? url : `${API_BASE}${url}`;
-  const token = getSaasToken();
-  // Admin file endpoint needs auth — open via fetch blob when same-origin API.
-  if (!token) {
-    window.open(abs, '_blank', 'noopener,noreferrer');
-    return;
-  }
-  fetch(abs, { headers: { Authorization: `Bearer ${token}` } })
-    .then((res) => {
-      if (!res.ok) throw new Error('Αποτυχία ανοίγματος');
-      return res.blob();
-    })
-    .then((blob) => {
-      const href = URL.createObjectURL(blob);
-      window.open(href, '_blank', 'noopener,noreferrer');
-      setTimeout(() => URL.revokeObjectURL(href), 60_000);
-    })
-    .catch((err) => toast.error(err.message || 'Αποτυχία ανοίγματος'));
+function previewModeFor(blob, doc) {
+  const type = String(blob?.type || doc?.mime_type || '').toLowerCase();
+  const name = String(doc?.file_name || '');
+  if (type.startsWith('image/') || /\.(jpe?g|png|webp|gif|bmp)$/i.test(name)) return 'image';
+  if (type.includes('pdf') || /\.pdf$/i.test(name)) return 'pdf';
+  return 'file';
 }
 
 export default function RentDocumentsPanel() {
@@ -83,7 +69,13 @@ export default function RentDocumentsPanel() {
   const [dragging, setDragging] = useState(false);
   const [kindFilter, setKindFilter] = useState('all');
   const [saving, setSaving] = useState(false);
+  const [preview, setPreview] = useState(null);
+  const [previewSrc, setPreviewSrc] = useState('');
+  const [previewMode, setPreviewMode] = useState('');
+  const [previewBusy, setPreviewBusy] = useState(false);
+  const [previewError, setPreviewError] = useState('');
   const fileRef = useRef(null);
+  const previewUrlRef = useRef('');
 
   const reload = async () => {
     setLoading(true);
@@ -101,6 +93,66 @@ export default function RentDocumentsPanel() {
 
   useEffect(() => {
     reload();
+  }, []);
+
+  const closePreview = useCallback(() => {
+    if (previewUrlRef.current) {
+      URL.revokeObjectURL(previewUrlRef.current);
+      previewUrlRef.current = '';
+    }
+    setPreview(null);
+    setPreviewSrc('');
+    setPreviewMode('');
+    setPreviewError('');
+    setPreviewBusy(false);
+  }, []);
+
+  const openPreview = useCallback(async (doc) => {
+    if (!doc?.url) return;
+    if (previewUrlRef.current) {
+      URL.revokeObjectURL(previewUrlRef.current);
+      previewUrlRef.current = '';
+    }
+    setPreview(doc);
+    setPreviewSrc('');
+    setPreviewMode('');
+    setPreviewError('');
+    setPreviewBusy(true);
+    try {
+      const abs = doc.url.startsWith('http') ? doc.url : `${API_BASE}${doc.url}`;
+      const token = getSaasToken();
+      const res = await fetch(abs, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      if (!res.ok) throw new Error('Αποτυχία ανοίγματος');
+      const blob = await res.blob();
+      const href = URL.createObjectURL(blob);
+      previewUrlRef.current = href;
+      setPreviewSrc(href);
+      setPreviewMode(previewModeFor(blob, doc));
+    } catch (err) {
+      setPreviewError(err?.message || 'Αποτυχία ανοίγματος');
+    } finally {
+      setPreviewBusy(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!preview) return undefined;
+    const onKey = (event) => {
+      if (event.key === 'Escape') closePreview();
+    };
+    document.addEventListener('keydown', onKey);
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.body.style.overflow = previous;
+    };
+  }, [preview, closePreview]);
+
+  useEffect(() => () => {
+    if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
   }, []);
 
   const onUpload = async (e) => {
@@ -361,9 +413,13 @@ export default function RentDocumentsPanel() {
             return (
             <li
               key={doc.id}
-              className="flex flex-wrap items-center justify-between gap-3 rounded-[22px] border border-slate-200/90 bg-white px-4 py-3.5 shadow-sm"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-[22px] border border-slate-200/90 bg-white px-4 py-3.5 shadow-sm transition-colors hover:border-teal-200"
             >
-              <div className="min-w-0 flex items-start gap-3">
+              <button
+                type="button"
+                onClick={() => openPreview(doc)}
+                className="min-w-0 flex flex-1 items-start gap-3 rounded-2xl text-left"
+              >
                 <span className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-600">
                   <span className="material-symbols-outlined text-[20px]">
                     {DOC_KINDS.find((item) => item.id === doc.kind)?.icon || 'description'}
@@ -378,18 +434,25 @@ export default function RentDocumentsPanel() {
                     {expiry.label}
                   </span>
                 </div>
-              </div>
+              </button>
               <div className="flex gap-2">
                 <button
                   type="button"
-                  onClick={() => openDoc(doc.url)}
-                  className="rounded-full border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50"
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    openPreview(doc);
+                  }}
+                  className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50"
                 >
-                  Άνοιγμα
+                  <span className="material-symbols-outlined text-[16px]">visibility</span>
+                  Προεπισκόπηση
                 </button>
                 <button
                   type="button"
-                  onClick={() => onDelete(doc)}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    onDelete(doc);
+                  }}
                   className="rounded-full border border-rose-200 px-3 py-1.5 text-xs font-bold text-rose-700 hover:bg-rose-50"
                 >
                   Διαγραφή
@@ -404,6 +467,89 @@ export default function RentDocumentsPanel() {
         ) : null}
         </div>
       )}
+      {preview ? (
+        <DocumentPreviewDialog
+          doc={preview}
+          src={previewSrc}
+          mode={previewMode}
+          busy={previewBusy}
+          error={previewError}
+          onClose={closePreview}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+function DocumentPreviewDialog({ doc, src, mode, busy, error, onClose }) {
+  const expiry = expiryParts(doc.expires_at);
+  return (
+    <div
+      className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-900/55 p-4 backdrop-blur-sm"
+      onClick={onClose}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="rent-doc-preview-title"
+        className="flex max-h-[min(880px,calc(100vh-2rem))] w-full max-w-4xl flex-col overflow-hidden rounded-[28px] bg-white shadow-[0_24px_80px_rgba(15,23,42,0.28)]"
+        onClick={(event) => event.stopPropagation()}
+      >
+        <header className="flex items-start justify-between gap-4 border-b border-slate-100 px-5 py-4">
+          <div className="min-w-0">
+            <p id="rent-doc-preview-title" className="truncate text-base font-bold text-slate-900" title={doc.file_name}>
+              {doc.file_name}
+            </p>
+            <p className="mt-0.5 text-xs text-slate-500">
+              {doc.plate_number} · {doc.model} · {kindLabel(doc.kind)}
+            </p>
+            <span className={`mt-2 inline-flex rounded-full px-2 py-0.5 text-[11px] font-bold ${EXPIRY_CHIP[expiry.state]}`}>
+              {expiry.label}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Κλείσιμο"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100"
+          >
+            <span className="material-symbols-outlined text-[20px]">close</span>
+          </button>
+        </header>
+        <div className="flex min-h-[420px] flex-1 items-center justify-center bg-slate-100 p-4">
+          {busy ? (
+            <p className="inline-flex items-center gap-2 text-sm font-semibold text-slate-500">
+              <span className="material-symbols-outlined animate-spin text-[20px]">progress_activity</span>
+              Φόρτωση…
+            </p>
+          ) : null}
+          {!busy && error ? (
+            <p className="max-w-sm text-center text-sm font-semibold text-rose-700">{error}</p>
+          ) : null}
+          {!busy && !error && mode === 'image' && src ? (
+            <img
+              src={src}
+              alt={doc.file_name}
+              className="max-h-[68vh] max-w-full rounded-2xl bg-white object-contain shadow-sm"
+            />
+          ) : null}
+          {!busy && !error && mode === 'pdf' && src ? (
+            <iframe title={doc.file_name} src={src} className="h-[68vh] w-full rounded-2xl bg-white" />
+          ) : null}
+          {!busy && !error && mode === 'file' && src ? (
+            <div className="max-w-sm text-center">
+              <p className="text-sm font-semibold text-slate-700">Αυτός ο τύπος δεν προβάλλεται μέσα στο παράθυρο.</p>
+              <a
+                href={src}
+                download={doc.file_name}
+                className="mt-3 inline-flex rounded-full bg-teal-700 px-4 py-2 text-sm font-bold text-white"
+              >
+                Λήψη αρχείου
+              </a>
+            </div>
+          ) : null}
+        </div>
+      </div>
     </div>
   );
 }
