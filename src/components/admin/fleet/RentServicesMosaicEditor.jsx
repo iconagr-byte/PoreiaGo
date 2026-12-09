@@ -80,15 +80,17 @@ export default function RentServicesMosaicEditor({ embedded = false, onSaved } =
       className={
         embedded
           ? 'space-y-4'
-          : 'space-y-4 rounded-2xl border border-teal-100 bg-white p-4 sm:p-5'
+          : 'space-y-4 rounded-[22px] border border-black/[0.06] bg-white p-4 sm:p-5'
       }
     >
       {!embedded ? (
         <div>
-          <h3 className="text-base font-bold text-slate-900">Υπηρεσίες κάτω από τον στόλο</h3>
-          <p className="mt-1 text-sm text-slate-500">
-            Εμφανίζονται στο /rent κάτω από τα αυτοκίνητα. Αλλάξτε τίτλους, κείμενα, φωτό και πού
-            οδηγεί το «Μάθετε περισσότερα» — αποθηκεύστε και φαίνονται αμέσως.
+          <h3 className="text-[17px] font-semibold tracking-tight text-[#1d1d1f]">
+            Υπηρεσίες κάτω από τον στόλο
+          </h3>
+          <p className="mt-1 text-[13px] leading-relaxed text-[#6e6e73]">
+            Φαίνονται στο /rent κάτω από τα αυτοκίνητα. Άνοιξε μία κάρτα, άλλαξε κείμενο, φωτό και
+            προορισμό, και αποθήκευσε.
           </p>
         </div>
       ) : null}
@@ -99,12 +101,12 @@ export default function RentServicesMosaicEditor({ embedded = false, onSaved } =
         <button
           type="submit"
           disabled={!dirty || saving}
-          className="rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-teal-800 disabled:opacity-50"
+          className="inline-flex h-11 items-center rounded-[12px] bg-[#0a7a6c] px-4 text-[14px] font-semibold text-white hover:bg-[#08685c] disabled:opacity-40"
         >
           {saving ? 'Αποθήκευση…' : 'Αποθήκευση υπηρεσιών'}
         </button>
         {dirty ? (
-          <span className="text-xs font-semibold text-amber-700">Μη αποθηκευμένες αλλαγές</span>
+          <span className="text-[12px] font-medium text-amber-700">Μη αποθηκευμένες αλλαγές</span>
         ) : null}
       </div>
     </form>
