@@ -1,7 +1,11 @@
 import { useNavigate } from 'react-router-dom';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import OfficeBrandMark from './storefront/OfficeBrandMark.jsx';
-import { RENT_DESK_TABS, sanitizeRentDeskTab } from '../lib/admin/rentDeskNav.js';
+import {
+  RENT_DESK_GROUPS,
+  RENT_DESK_TABS,
+  sanitizeRentDeskTab,
+} from '../lib/admin/rentDeskNav.js';
 
 /** Bus / office ops — never shown as active during rent desk flows. */
 const BUS_NAV_ITEMS = [
@@ -13,106 +17,143 @@ const BUS_NAV_ITEMS = [
   { id: 'bookings', label: 'Κρατήσεις λεωφορείων', icon: 'book_online', path: '/admin', state: { activeTab: 'bookings' }, fill: false },
 ];
 
-const RENT_NAV_ITEMS = RENT_DESK_TABS.map((t) => ({
-  id: `fleet_rental_${t.id}`,
-  rentTab: t.id,
-  label: t.label,
-  icon: t.icon,
+const RENT_NAV_ITEMS = RENT_DESK_TABS.map((tab) => ({
+  id: `fleet_rental_${tab.id}`,
+  rentTab: tab.id,
+  group: tab.group,
+  label: tab.label,
+  icon: tab.icon,
   path: '/admin',
-  state: { activeTab: 'fleet_rental', fleetRentalTab: t.id },
+  state: { activeTab: 'fleet_rental', fleetRentalTab: tab.id },
   fill: true,
-  accent: 'teal',
+  zone: 'rent',
 }));
 
-function NavButton({ item, active, onNavigate, onItemClick }) {
-  const activeClass =
-    item.id === 'lost_found'
-      ? 'bg-rose-50 text-rose-600 font-bold'
-      : item.accent === 'teal'
-        ? 'bg-teal-50 text-teal-800 font-bold'
-        : 'bg-surface-container-low text-primary';
+function fold(value) {
+  return String(value || '').toLocaleLowerCase('el');
+}
 
+function NavButton({ item, active, onNavigate, onItemClick }) {
   return (
     <button
       type="button"
+      title={item.label}
+      aria-current={active ? 'page' : undefined}
       onClick={() => {
         onNavigate(item.path, { state: item.state });
         onItemClick?.();
       }}
-      className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg font-label-md text-label-md transition-colors ${
+      className={`flex w-full items-center gap-2.5 rounded-xl px-2 py-1.5 text-left text-[13px] font-semibold leading-none transition ${
         active
-          ? activeClass
-          : 'text-on-surface-variant hover:bg-surface-container-low hover:text-primary'
+          ? item.zone === 'rent'
+            ? 'bg-[#0a7a6c] text-white'
+            : 'bg-[#1d1d1f] text-white'
+          : 'text-[#1d1d1f] hover:bg-[#f5f5f7]'
       }`}
     >
       <span
-        className="material-symbols-outlined"
-        style={item.fill === false ? undefined : { fontVariationSettings: "'FILL' 1" }}
+        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${
+          active ? 'bg-white/15 text-white' : 'bg-[#f5f5f7] text-[#1d1d1f]'
+        }`}
       >
-        {item.icon}
+        <span
+          className="material-symbols-outlined text-[18px]"
+          style={item.fill === false ? undefined : { fontVariationSettings: "'FILL' 1" }}
+        >
+          {item.icon}
+        </span>
       </span>
-      {item.label}
+      <span className="min-w-0 flex-1 truncate">{item.label}</span>
     </button>
   );
 }
 
 function NavList({ activeTab, fleetRentalTab, onNavigate, onItemClick }) {
+  const navRef = useRef(null);
+  const [query, setQuery] = useState('');
   const inRentFlow = activeTab === 'fleet_rental';
   const rentTab = sanitizeRentDeskTab(fleetRentalTab);
+  const needle = fold(query.trim());
 
   const sections = useMemo(() => {
-    if (inRentFlow) {
-      return [
-        {
-          id: 'rent',
-          label: 'Ενοικιάσεις',
-          items: RENT_NAV_ITEMS,
-        },
-        {
-          id: 'bus',
-          label: 'Εκδρομές',
-          items: BUS_NAV_ITEMS.filter((i) =>
-            ['dashboard', 'fleet', 'bookings'].includes(i.id),
-          ),
-        },
-      ];
+    if (!inRentFlow) {
+      return [{ id: 'main', label: 'Λειτουργίες', items: BUS_NAV_ITEMS }];
     }
+    const rentSections = RENT_DESK_GROUPS.map((group) => ({
+      id: group.id,
+      label: group.label,
+      items: RENT_NAV_ITEMS.filter((item) => item.group === group.id),
+    })).filter((section) => section.items.length);
     return [
+      ...rentSections,
       {
-        id: 'main',
-        label: 'Λειτουργίες',
-        items: BUS_NAV_ITEMS,
+        id: 'bus',
+        label: 'Εκδρομές',
+        items: BUS_NAV_ITEMS.filter((item) => ['dashboard', 'fleet', 'bookings'].includes(item.id)),
       },
     ];
   }, [inRentFlow]);
 
+  const visible = sections
+    .map((section) => ({
+      ...section,
+      items: needle ? section.items.filter((item) => fold(item.label).includes(needle)) : section.items,
+    }))
+    .filter((section) => section.items.length);
+
+  useEffect(() => {
+    if (needle) return undefined;
+    const node = navRef.current?.querySelector('[aria-current="page"]');
+    node?.scrollIntoView({ block: 'nearest' });
+    return undefined;
+  }, [activeTab, fleetRentalTab, needle]);
+
   return (
-    <nav className="flex-1 px-4 py-2 space-y-4 overflow-y-auto">
-      {sections.map((section) => (
-        <div key={section.id}>
-          <p className="px-4 mb-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">
-            {section.label}
-          </p>
-          <div className="space-y-1">
-            {section.items.map((item) => {
-              const active = inRentFlow
-                ? item.rentTab
-                  ? item.rentTab === rentTab
-                  : false
-                : activeTab === item.id;
-              return (
-                <NavButton
-                  key={item.id}
-                  item={item}
-                  active={active}
-                  onNavigate={onNavigate}
-                  onItemClick={onItemClick}
-                />
-              );
-            })}
-          </div>
+    <nav ref={navRef} className="admin-layout-nav flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-3 py-3">
+      <div className="sticky top-0 z-10 -mx-1 mb-3 bg-surface-container-lowest px-1 pb-2">
+        <label className="relative block">
+          <span className="material-symbols-outlined pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[16px] text-[#86868b]">
+            search
+          </span>
+          <input
+            type="search"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Εύρεση στο μενού"
+            className="w-full rounded-full border border-transparent bg-[#f5f5f7] py-2 pl-9 pr-3 text-xs font-semibold text-[#1d1d1f] outline-none focus:border-black/[0.08] focus:bg-white"
+          />
+        </label>
+      </div>
+
+      {visible.length === 0 ? (
+        <p className="px-2 py-6 text-center text-xs font-semibold text-[#86868b]">Δεν βρέθηκε στο μενού</p>
+      ) : (
+        <div className="space-y-5">
+          {visible.map((section) => (
+            <div key={section.id}>
+              <p className="px-2 pb-1.5 text-[11px] font-bold text-[#86868b]">
+                {section.label}
+              </p>
+              <div className="space-y-0.5">
+                {section.items.map((item) => {
+                  const active = inRentFlow
+                    ? Boolean(item.rentTab) && item.rentTab === rentTab
+                    : activeTab === item.id;
+                  return (
+                    <NavButton
+                      key={item.id}
+                      item={item}
+                      active={active}
+                      onNavigate={onNavigate}
+                      onItemClick={onItemClick}
+                    />
+                  );
+                })}
+              </div>
+            </div>
+          ))}
         </div>
-      ))}
+      )}
     </nav>
   );
 }
@@ -128,26 +169,34 @@ export default function AdminLayout({
   const navigate = useNavigate();
   const [mobileOpen, setMobileOpen] = useState(false);
 
+  const sidebar = (
+    <>
+      <div className="shrink-0 border-b border-black/[0.05] px-4 py-4">
+        <button
+          type="button"
+          onClick={() => navigate('/')}
+          className="flex w-full min-w-0 items-center rounded-2xl px-2 py-1.5 text-left hover:bg-[#f5f5f7]"
+          aria-label="Αρχική"
+        >
+          <OfficeBrandMark
+            className="min-w-0 max-w-full"
+            variant="light"
+            asLink={false}
+            fallbackLabel="Γραφείο"
+            minHeightPx={36}
+          />
+        </button>
+      </div>
+      <NavList activeTab={activeTab} fleetRentalTab={fleetRentalTab} onNavigate={navigate} />
+    </>
+  );
+
   return (
-    <div className="bg-surface text-on-surface h-dvh max-h-dvh flex overflow-hidden">
+    <div className="bg-surface text-on-surface flex h-dvh max-h-dvh overflow-hidden">
       {!hideSidebar ? (
-      <aside className="w-64 bg-surface-container-lowest border-r border-black/[0.05] hidden md:flex flex-col flex-shrink-0">
-        <div className="p-6">
-          <button
-            type="button"
-            onClick={() => navigate('/')}
-            className="text-left"
-            aria-label="Αρχική"
-          >
-            <OfficeBrandMark className="h-9" variant="light" asLink={false} fallbackLabel="Admin" />
-          </button>
-        </div>
-        <NavList
-          activeTab={activeTab}
-          fleetRentalTab={fleetRentalTab}
-          onNavigate={navigate}
-        />
-      </aside>
+        <aside className="hidden w-[22rem] shrink-0 flex-col border-r border-black/[0.05] bg-surface-container-lowest md:flex">
+          {sidebar}
+        </aside>
       ) : null}
 
       {!hideSidebar && mobileOpen ? (
@@ -158,12 +207,18 @@ export default function AdminLayout({
             aria-label="Κλείσιμο"
             onClick={() => setMobileOpen(false)}
           />
-          <aside className="absolute inset-y-0 left-0 w-[min(100%,20rem)] bg-surface-container-lowest shadow-2xl flex flex-col">
-            <div className="flex items-center justify-between p-4 border-b border-black/[0.05]">
-              <OfficeBrandMark className="h-8" variant="light" asLink={false} fallbackLabel="Admin" />
+          <aside className="absolute inset-y-0 left-0 flex w-[min(100%,22rem)] flex-col bg-surface-container-lowest shadow-2xl">
+            <div className="flex items-center gap-2 border-b border-black/[0.05] px-4 py-3">
+              <OfficeBrandMark
+                className="min-w-0 max-w-full flex-1"
+                variant="light"
+                asLink={false}
+                fallbackLabel="Γραφείο"
+                minHeightPx={32}
+              />
               <button
                 type="button"
-                className="w-10 h-10 rounded-full bg-gray-100 flex items-center justify-center"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#f5f5f7]"
                 onClick={() => setMobileOpen(false)}
               >
                 <span className="material-symbols-outlined">close</span>
@@ -179,13 +234,13 @@ export default function AdminLayout({
         </div>
       ) : null}
 
-      <main className="flex-1 flex flex-col min-h-0 min-w-0 overflow-hidden">
+      <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
         {title && (
-          <header className="min-h-16 sm:h-20 glass-overlay border-b border-black/[0.05] flex items-center gap-3 px-4 sm:px-margin-desktop shrink-0 py-3">
+          <header className="glass-overlay flex min-h-16 shrink-0 items-center gap-3 border-b border-black/[0.05] px-4 py-3 sm:h-20 sm:px-margin-desktop">
             {!hideSidebar ? (
               <button
                 type="button"
-                className="md:hidden w-11 h-11 rounded-full bg-white border border-black/[0.08] shadow-sm flex items-center justify-center shrink-0"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-black/[0.08] bg-white shadow-sm md:hidden"
                 aria-label="Άνοιγμα μενού"
                 onClick={() => setMobileOpen(true)}
               >
@@ -195,15 +250,15 @@ export default function AdminLayout({
             <div className="min-w-0 flex-1">{title}</div>
           </header>
         )}
-        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 sm:p-margin-desktop">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-margin-desktop">
           {children}
         </div>
         {footer ? (
           <div
-            className="shrink-0 border-t border-black/[0.06] bg-white/95 backdrop-blur-md px-4 sm:px-margin-desktop py-3"
+            className="shrink-0 border-t border-black/[0.06] bg-white/95 px-4 py-3 backdrop-blur-md sm:px-margin-desktop"
             style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom, 0px))' }}
           >
-            <div className="max-w-3xl mx-auto">{footer}</div>
+            <div className="mx-auto max-w-3xl">{footer}</div>
           </div>
         ) : null}
       </main>
