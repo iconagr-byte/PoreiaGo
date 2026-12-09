@@ -2,12 +2,20 @@ import { useCallback, useEffect, useState } from 'react';
 import { QRCode } from 'react-qr-code';
 import toast from 'react-hot-toast';
 import { loadTrips, getTripById } from '../../lib/trips/tripStore.js';
+import { rewriteDriverAuthUrl } from '../../lib/driver/driverAuthUrl.js';
 import { issueMasterQr, getMasterQrPngUrl, fetchFleetDrivers, notifyDriverShiftPush } from '../../services/platformApi.js';
 import { syncTripsToPostgres, hydrateTripsFromServer } from '../../services/tripsSyncApi.js';
 import BusPwaInstallGuide from './BusPwaInstallGuide.jsx';
 
 const fieldClass =
   'mt-1.5 w-full rounded-[12px] border border-zinc-200/80 bg-zinc-50 px-3.5 py-2.5 text-[14px] font-medium text-zinc-900 transition-colors focus:bg-white focus:border-zinc-300 focus:outline-none focus:ring-2 focus:ring-zinc-900/5';
+
+function withOfficeAuthUrl(result) {
+  const pageHost = typeof window !== 'undefined' ? window.location.hostname : '';
+  const auth = rewriteDriverAuthUrl(result?.auth_url || result?.qr_content, pageHost);
+  if (!auth) return result;
+  return { ...result, auth_url: auth, qr_content: auth };
+}
 
 export default function MasterQrPanel({ compact = false }) {
   const [trips, setTrips] = useState([]);
@@ -60,6 +68,13 @@ export default function MasterQrPanel({ compact = false }) {
     };
   }, []);
 
+  useEffect(() => {
+    if (drivers.length !== 1) return;
+    const onlyId = String(drivers[0]?.id || '');
+    if (!onlyId) return;
+    setDriverId((prev) => prev || onlyId);
+  }, [drivers]);
+
   const onIssue = useCallback(
     async (e) => {
       e.preventDefault();
@@ -80,7 +95,12 @@ export default function MasterQrPanel({ compact = false }) {
           driverId: driverId.trim() || undefined,
           preferAdmin: true,
         });
-        setIssued(result);
+        setIssued(
+          withOfficeAuthUrl({
+            ...result,
+            driver_id: driverId.trim() || result.driver_id || undefined,
+          }),
+        );
         toast.success('Το Master QR εκδόθηκε');
       } catch (err) {
         toast.error(err.message || 'Αποτυχία έκδοσης');
@@ -110,12 +130,14 @@ export default function MasterQrPanel({ compact = false }) {
         toast.error('Ο οδηγός δεν έχει ενεργοποιήσει push στο /driver', { duration: 7000 });
       } else if (result.ok) {
         toast.success(`Push στάλθηκε · ${result.push?.sent || 0}`);
-        setIssued({
-          trip_id: result.trip_id,
-          auth_url: result.auth_url,
-          expires_at: result.expires_at,
-          driver_id: driverId.trim() || undefined,
-        });
+        setIssued(
+          withOfficeAuthUrl({
+            trip_id: result.trip_id,
+            auth_url: result.auth_url,
+            expires_at: result.expires_at,
+            driver_id: driverId.trim() || undefined,
+          }),
+        );
       } else if (result.push?.reason === 'vapid_not_configured') {
         toast.error('Ρυθμίστε WEB_PUSH_VAPID_* στο server');
       } else {
@@ -174,6 +196,16 @@ export default function MasterQrPanel({ compact = false }) {
               </option>
             ))}
           </select>
+          {!driversLoading && drivers.length === 0 ? (
+            <p className="mt-1.5 text-[12px] leading-snug text-amber-700">
+              Δεν βρέθηκε ενεργός οδηγός σε αυτό το γραφείο. Το QR ανοίγει την εκδρομή χωρίς λογαριασμό οδηγού.
+            </p>
+          ) : null}
+          {!driversLoading && drivers.length > 0 && !driverId ? (
+            <p className="mt-1.5 text-[12px] leading-snug text-zinc-500">
+              Επιλέξτε οδηγό, αλλιώς η σάρωση δεν συνδέει το όνομά του.
+            </p>
+          ) : null}
         </label>
         <div className="flex flex-wrap gap-2 pt-1">
           <button
@@ -205,7 +237,7 @@ export default function MasterQrPanel({ compact = false }) {
       {issued ? (
         <div className="pt-4 border-t border-zinc-100 flex flex-col sm:flex-row gap-5 items-center sm:items-start">
           <div className="rounded-[18px] bg-zinc-50 p-4 border border-zinc-100 shrink-0">
-            <QRCode value={issued.auth_url || issued.qr_content} size={148} bgColor="transparent" />
+            <QRCode value={issued.auth_url || issued.qr_content} size={188} level="M" bgColor="#ffffff" />
           </div>
           <div className="flex-1 w-full min-w-0 space-y-3 text-[13px]">
             <div className="flex flex-wrap gap-2">
@@ -225,6 +257,11 @@ export default function MasterQrPanel({ compact = false }) {
               <div className="rounded-[12px] bg-zinc-50 px-3 py-2.5 border border-zinc-100">
                 <div className="text-[11px] text-zinc-400">Trip</div>
                 <div className="font-semibold text-zinc-900 mt-0.5">#{issued.trip_id}</div>
+                {issued.driver_id ? (
+                  <div className="text-[12px] text-zinc-600 mt-0.5 truncate">
+                    {drivers.find((d) => String(d.id) === String(issued.driver_id))?.name || 'Οδηγός δεμένος'}
+                  </div>
+                ) : null}
               </div>
               <div className="rounded-[12px] bg-zinc-50 px-3 py-2.5 border border-zinc-100">
                 <div className="text-[11px] text-zinc-400">Λήξη</div>

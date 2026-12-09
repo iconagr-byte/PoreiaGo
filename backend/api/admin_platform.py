@@ -236,6 +236,30 @@ def _host_looks_like_achillio(request: Request | None) -> bool:
     return False
 
 
+async def _office_driver_auth_origin(
+    request: Request | None,
+    tenant_id: str,
+    *,
+    frontend_base: str | None = None,
+) -> str:
+    """
+    Driver PWA origin for a freshly issued Master QR.
+
+    Push already sends Achillio drivers to achilliotravel.com. The on-screen
+    QR and the PNG download must use the same origin — a poreiago.com magic
+    link opens the wrong office and the scan never signs the driver in.
+    """
+    from travel_platform.operations.master_qr_normalize import resolve_driver_app_origin
+
+    achillio = _host_looks_like_achillio(request)
+    if not achillio:
+        try:
+            achillio = await _tenant_is_achillio_office(str(tenant_id or ""))
+        except Exception:
+            achillio = False
+    return resolve_driver_app_origin(achillio_office=achillio, frontend_base=frontend_base)
+
+
 async def _tenant_is_achillio_office(tenant_id: str) -> bool:
     """DB lookup — Achillio Travel offices may recover DEMO orphans."""
     tid = str(tenant_id or "").strip()
@@ -1994,6 +2018,12 @@ async def issue_master_qr(body: MasterQrIssueRequest, request: Request):
         tenant_id=tenant_id,
     )
     _spawn_passenger_sync(body.trip_id, str(result.get("tenant_id") or tenant_id))
+    from travel_platform.operations.master_qr_normalize import stamp_driver_auth_url
+
+    origin = await _office_driver_auth_origin(
+        request, str(result.get("tenant_id") or tenant_id)
+    )
+    stamp_driver_auth_url(result, base_url=origin)
     return MasterQrIssueResponse(
         qr_content=result["qr_content"],
         qr_token=result.get("qr_token"),
@@ -2014,7 +2044,7 @@ async def notify_driver_shift_push(body: DriverShiftPushRequest, request: Reques
         issue_master_qr_hybrid,
         resolve_platform_tenant_id,
     )
-    from travel_platform.operations.master_qr_normalize import build_driver_auth_url, driver_app_public_base
+    from travel_platform.operations.master_qr_normalize import build_driver_auth_url
 
     tenant_id, include_legacy, _claim = await _drivers_list_tenant_id(request)
     if tenant_id == DEMO_TENANT_ID:
@@ -2032,18 +2062,10 @@ async def notify_driver_shift_push(body: DriverShiftPushRequest, request: Reques
     auth_url = result.get("auth_url") or result.get("qr_content")
     qr_token = result.get("qr_token")
     # Achillio drivers live on achilliotravel.com — never rewrite their magic link to poreiago.
-    driver_base = driver_app_public_base()
-    brand_label = "PoreiaGo"
-    try:
-        if await _tenant_is_achillio_office(str(result.get("tenant_id") or tenant_id)) or _host_looks_like_achillio(
-            request
-        ):
-            driver_base = "https://www.achilliotravel.com"
-            brand_label = "Achillio Travel"
-    except Exception:
-        if _host_looks_like_achillio(request):
-            driver_base = "https://www.achilliotravel.com"
-            brand_label = "Achillio Travel"
+    driver_base = await _office_driver_auth_origin(
+        request, str(result.get("tenant_id") or tenant_id)
+    )
+    brand_label = "Achillio Travel" if "achilliotravel.com" in driver_base else "PoreiaGo"
     if qr_token:
         auth_url = build_driver_auth_url(qr_token, base_url=driver_base)
 
@@ -2080,19 +2102,23 @@ async def master_qr_png(
         resolve_platform_tenant_id,
     )
     from travel_platform.operations.master_qr_image import render_qr_png
-    from travel_platform.operations.master_qr_normalize import build_driver_auth_url
 
     if trip_id <= 0:
         raise HTTPException(status_code=400, detail="Invalid trip_id")
 
-    tenant_id = _request_tenant_id(request)
+    tenant_id, _include_legacy, _claim = await _drivers_list_tenant_id(request)
     if tenant_id == DEMO_TENANT_ID:
         tenant_id = await resolve_platform_tenant_id()
     result = await issue_master_qr_hybrid(trip_id, driver_id=driver_id, tenant_id=tenant_id)
-    qr_token = result.get("qr_token")
+    from travel_platform.operations.master_qr_normalize import stamp_driver_auth_url
+
+    origin = await _office_driver_auth_origin(
+        request,
+        str(result.get("tenant_id") or tenant_id),
+        frontend_base=frontend_base,
+    )
+    stamp_driver_auth_url(result, base_url=origin)
     auth_url = result.get("auth_url") or result.get("qr_content")
-    if frontend_base and qr_token:
-        auth_url = build_driver_auth_url(qr_token, base_url=frontend_base)
 
     try:
         png = render_qr_png(auth_url)

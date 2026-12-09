@@ -14,6 +14,7 @@ from typing import Any
 logger = logging.getLogger(__name__)
 
 _ACHILLIO_HOST_RE = re.compile(r"(^|\.)achilliotravel\.com$", re.I)
+ACHILLIO_DRIVER_HOME = "https://www.achilliotravel.com"
 
 
 def _roles_include_superadmin(roles: list[str] | None) -> bool:
@@ -54,6 +55,40 @@ def host_is_platform_marketing(host: str, *, is_platform_host: bool) -> bool:
     if host_is_shared_api(host) or host_looks_like_achillio_travel(host):
         return False
     return bool(is_platform_host)
+
+
+async def driver_pwa_home_for_tenant(tenant_id: str) -> str | None:
+    """
+    Canonical driver PWA origin for this office.
+
+    Achillio Travel QR scans that land on www.poreiago.com must bounce to
+    achilliotravel.com. Other offices stay on the host that opened the link.
+    """
+    tid = str(tenant_id or "").strip()
+    if not tid:
+        return None
+    try:
+        from uuid import UUID
+
+        from sqlalchemy import select
+
+        from app.core.database import AsyncSessionLocal
+        from app.models.tenant import Tenant
+        from app.services.tenant_modules import is_achillio_travel_office
+    except Exception:
+        logger.debug("driver pwa home imports failed", exc_info=True)
+        return None
+
+    try:
+        async with AsyncSessionLocal() as db:
+            result = await db.execute(select(Tenant).where(Tenant.id == UUID(tid)).limit(1))
+            tenant = result.scalar_one_or_none()
+            if tenant and is_achillio_travel_office(tenant):
+                return ACHILLIO_DRIVER_HOME
+    except Exception:
+        logger.debug("driver pwa home lookup failed", exc_info=True)
+        return None
+    return None
 
 
 async def office_host_mismatch_detail(

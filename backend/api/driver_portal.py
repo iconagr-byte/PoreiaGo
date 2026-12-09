@@ -70,6 +70,8 @@ class DriverSessionResponse(BaseModel):
     trip_title: str | None = None
     destination: str | None = None
     meeting_point: str | None = None
+    # Set when the scanned QR belongs to another office host (Achillio Travel).
+    home_url: str | None = None
 
 
 class DriverMeResponse(BaseModel):
@@ -711,6 +713,12 @@ async def exchange_master_qr(request: Request, body: MasterQrExchangeBody):
             trip_source="master_qr",
             expires_at=int(hybrid["expires_at"]) if hybrid.get("expires_at") else None,
         )
+        try:
+            from travel_platform.settings.office_host_guard import driver_pwa_home_for_tenant
+
+            resp.home_url = await driver_pwa_home_for_tenant(str(tenant_id))
+        except Exception:
+            resp.home_url = None
         try:
             import asyncio
 
