@@ -600,6 +600,23 @@
   color: #94a3b8;
 }
 
+.admin-layout-nav {
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(15, 23, 42, 0.28) transparent;
+}
+
+.admin-layout-nav::-webkit-scrollbar {
+  width: 10px;
+}
+
+.admin-layout-nav::-webkit-scrollbar-thumb {
+  background: rgba(15, 23, 42, 0.22);
+  border: 3px solid transparent;
+  border-radius: 999px;
+  background-clip: padding-box;
+}
+
 .admin-nav-scroll {
   scrollbar-gutter: stable;
 }
