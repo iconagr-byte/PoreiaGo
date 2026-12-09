@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { applyDriverShiftInvite } from '../../lib/driver/applyDriverShiftInvite.js';
+import { driverAuthHandoffUrl } from '../../lib/driver/driverAuthUrl.js';
 import '../../styles/driver-app.css';
 
 /**
@@ -27,7 +28,16 @@ export default function DriverAuthPage() {
     let cancelled = false;
     const timer = window.setTimeout(async () => {
       try {
-        await applyDriverShiftInvite({ token });
+        const session = await applyDriverShiftInvite({ token });
+        const handoff = driverAuthHandoffUrl(
+          session?.homeUrl,
+          window.location.hostname,
+          token,
+        );
+        if (handoff) {
+          window.location.replace(handoff);
+          return;
+        }
         // Do not auto-start GPS/tachograph — driver must tap «Έναρξη βάρδιας».
         if (!cancelled) {
           navigate('/driver', { replace: true });

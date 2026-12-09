@@ -63,6 +63,7 @@ function mapSessionPayload(data) {
     tripTitle: data.trip_title || null,
     destination: data.destination || null,
     meetingPoint: data.meeting_point || null,
+    homeUrl: data.home_url || null,
   };
 }
 

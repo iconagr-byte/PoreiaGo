@@ -7,8 +7,11 @@ import unittest
 
 from travel_platform.operations.master_qr_image import render_qr_png
 from travel_platform.operations.master_qr_normalize import (
+    ACHILLIO_DRIVER_APP_ORIGIN,
     build_driver_auth_url,
     normalize_master_qr_input,
+    resolve_driver_app_origin,
+    stamp_driver_auth_url,
 )
 
 
@@ -24,6 +27,35 @@ class MasterQrNormalizeTests(unittest.TestCase):
 
     def test_normalize_passthrough_mq1(self) -> None:
         self.assertEqual(normalize_master_qr_input("mq1.jwt.here"), "mq1.jwt.here")
+
+    def test_achillio_office_ignores_poreiago_base(self) -> None:
+        os.environ["FRONTEND_PUBLIC_URL"] = "https://www.poreiago.com"
+        origin = resolve_driver_app_origin(
+            achillio_office=True,
+            frontend_base="https://www.poreiago.com",
+        )
+        self.assertEqual(origin, ACHILLIO_DRIVER_APP_ORIGIN)
+        url = build_driver_auth_url("mq1.tok", base_url=origin)
+        self.assertTrue(url.startswith("https://www.achilliotravel.com/driver/auth?token="))
+        self.assertNotIn("poreiago.com", url)
+
+    def test_stamp_rewrites_both_qr_fields(self) -> None:
+        result = {
+            "qr_token": "mq1.tok",
+            "auth_url": "https://www.poreiago.com/driver/auth?token=old",
+            "qr_content": "https://www.poreiago.com/driver/auth?token=old",
+        }
+        stamp_driver_auth_url(result, base_url=ACHILLIO_DRIVER_APP_ORIGIN)
+        self.assertEqual(result["auth_url"], result["qr_content"])
+        self.assertTrue(result["auth_url"].startswith("https://www.achilliotravel.com/driver/auth?token="))
+        self.assertNotIn("poreiago.com", result["auth_url"])
+
+    def test_other_office_keeps_frontend_base(self) -> None:
+        origin = resolve_driver_app_origin(
+            achillio_office=False,
+            frontend_base="https://iconarent.poreiago.com/",
+        )
+        self.assertEqual(origin, "https://iconarent.poreiago.com")
 
 
 class MasterQrImageTests(unittest.TestCase):
