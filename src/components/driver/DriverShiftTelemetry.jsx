@@ -75,6 +75,14 @@ export default function DriverShiftTelemetry({ shift }) {
         </span>
       </div>
 
+      {!online ? (
+        <p className="text-xs leading-relaxed text-[var(--driver-muted)]">
+          Η έναρξη βάρδιας χρησιμοποιεί την τοποθεσία της συσκευής όσο η βάρδια είναι ανοιχτή
+          και τη στέλνει στο γραφείο για τον χάρτη.{' '}
+          <a href="/privacy" className="underline">Πολιτική απορρήτου</a>
+        </p>
+      ) : null}
+
       <button
         type="button"
         onClick={onPrimary}

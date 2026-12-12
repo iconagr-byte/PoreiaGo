@@ -516,6 +516,12 @@ export default function DriverCommandCenter() {
                 </div>
 
                 {!telemetryOnline ? (
+                  <>
+                  <p className="driver-home-hello-sub" style={{ marginBottom: 12 }}>
+                    Η έναρξη βάρδιας χρησιμοποιεί την τοποθεσία της συσκευής όσο η βάρδια είναι ανοιχτή
+                    και τη στέλνει στο γραφείο για τον χάρτη.{' '}
+                    <a href="/privacy" className="underline">Πολιτική απορρήτου</a>
+                  </p>
                   <button
                     type="button"
                     onClick={startShiftNow}
@@ -535,6 +541,7 @@ export default function DriverCommandCenter() {
                       chevron_right
                     </span>
                   </button>
+                  </>
                 ) : (
                   <button
                     type="button"

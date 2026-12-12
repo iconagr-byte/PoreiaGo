@@ -30,6 +30,7 @@ export default function BusQrScanner({
   quietCamera = false,
 }) {
   const [cameraError, setCameraError] = useState(null);
+  const [cameraArmed, setCameraArmed] = useState(false);
   const [manualCode, setManualCode] = useState('');
   const isLight = variant === 'light';
   const viewMinH = compact ? 'min-h-[min(52dvh,360px)]' : 'min-h-[300px]';
@@ -71,7 +72,20 @@ export default function BusQrScanner({
           isLight ? 'border-black/[0.06] bg-surface-container-low' : 'bg-slate-900 border-transparent'
         }`}
       >
-        {!cameraError ? (
+        {!cameraArmed ? (
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-6 text-center">
+            <p className={`text-sm font-semibold leading-relaxed max-w-[280px] ${isLight ? 'text-[#1d1d1f]' : 'text-white'}`}>
+              Η κάμερα χρησιμοποιείται μόνο για να διαβάσει το QR του εισιτηρίου. Δεν αποθηκεύεται βίντεο.
+            </p>
+            <button
+              type="button"
+              className="inline-flex h-11 items-center rounded-full bg-[#0a7a6c] px-4 text-sm font-semibold text-white"
+              onClick={() => setCameraArmed(true)}
+            >
+              Άνοιγμα κάμερας
+            </button>
+          </div>
+        ) : !cameraError ? (
           <>
             <Scanner
               onScan={handleDetected}
