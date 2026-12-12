@@ -149,6 +149,7 @@ export function isUnifiedNativeAppPath(pathname) {
   if (p === '/wallet' || p.startsWith('/wallet/')) return true;
   if (p === '/rent' || p.startsWith('/rent/')) return true;
   if (p === '/login' || p === '/register') return true;
+  if (p === '/privacy' || p === '/contact') return true;
   if (p.startsWith('/forgot-password') || p.startsWith('/reset-password')) return true;
   if (p === '/my-booking' || p.startsWith('/my-booking/')) return true;
   if (p.startsWith('/ticket/')) return true;

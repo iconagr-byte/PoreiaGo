@@ -56,7 +56,8 @@ export function resolveRentNewsletterStrip(appearance = {}) {
     cleanText(a.rent_newsletter_email_placeholder) ||
     DEFAULT_RENT_NEWSLETTER.email_placeholder;
 
-  const privacy_url = cleanText(a.footer_privacy_url) || '#';
+  const privacyRaw = cleanText(a.footer_privacy_url);
+  const privacy_url = !privacyRaw || privacyRaw === '#' ? '/privacy' : privacyRaw;
   const privacy_label =
     cleanText(a.footer_privacy_label) || 'Πολιτική Απορρήτου';
 
