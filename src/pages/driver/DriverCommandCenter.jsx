@@ -387,10 +387,10 @@ export default function DriverCommandCenter() {
   }, [setParams]);
 
   useEffect(() => {
-    if (tachograph.limitReached && authenticated && safetyOk) {
-      toast('Required Rest Stop in 15 minutes', { icon: '⏱️', duration: 8000 });
+    if (tachograph.limitReached && authenticated) {
+      toast('Υποχρεωτική στάση ξεκούρασης σε 15 λεπτά', { icon: '⏱️', duration: 8000 });
     }
-  }, [tachograph.limitReached, authenticated, safetyOk]);
+  }, [tachograph.limitReached, authenticated]);
 
   const setTab = (id) => {
     setParams({ tab: id });
