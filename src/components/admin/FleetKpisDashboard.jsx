@@ -132,13 +132,7 @@ export default function FleetKpisDashboard() {
             />
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-            <DashboardKpiCard
-              label="GPS σημεία"
-              value={summary.gps_points.toLocaleString('el-GR')}
-              icon="pin_drop"
-              tone="sky"
-            />
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
             <DashboardKpiCard
               label="Οδηγοί με GPS"
               value={summary.drivers_with_gps}
