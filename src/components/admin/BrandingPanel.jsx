@@ -70,7 +70,6 @@ export default function BrandingPanel() {
   });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [storageSource, setStorageSource] = useState('file');
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [logoBroken, setLogoBroken] = useState(false);
@@ -91,16 +90,9 @@ export default function BrandingPanel() {
     setLoading(true);
     try {
       const data = await fetchTenantBrandingSettings();
-      setStorageSource(data.storage_source || 'file');
       setForm((p) => ({ ...p, ...data, dns_instructions: data.dns_instructions || EMPTY_DNS }));
       setDirty(false);
       if (data.css_injection_inline || data.css_injection_url) setShowAdvanced(true);
-      if (getSaasToken() && data.storage_source === 'file') {
-        toast(
-          'Demo branding (αρχείο). Για Postgres domain: seed + επανασύνδεση στο /admin/login',
-          { icon: 'ℹ️', duration: 5000 },
-        );
-      }
     } catch (err) {
       toast.error(err.message || 'Αποτυχία φόρτωσης branding');
     } finally {
@@ -145,7 +137,6 @@ export default function BrandingPanel() {
         checkout_base_url: form.checkout_base_url || '',
       });
       setForm((p) => ({ ...p, ...data, dns_instructions: data.dns_instructions || EMPTY_DNS }));
-      setStorageSource(data.storage_source || 'file');
       setDirty(false);
       cacheBranding({
         ...cachePayload,
@@ -153,11 +144,7 @@ export default function BrandingPanel() {
         primary_color: data.primary_color,
         custom_domain: data.custom_domain,
       });
-      toast.success(
-        data.storage_source === 'postgres'
-          ? 'Domain & branding αποθηκεύτηκαν'
-          : 'Branding αποθηκεύτηκε (demo — ενεργοποιήστε Postgres για production domain)',
-      );
+      toast.success('Domain & branding αποθηκεύτηκαν');
     } catch (err) {
       toast.error(err.message || 'Αποτυχία');
     } finally {
@@ -192,18 +179,6 @@ export default function BrandingPanel() {
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <span
-                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold ${
-                  storageSource === 'postgres'
-                    ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-                    : 'border-amber-200 bg-amber-50 text-amber-900'
-                }`}
-              >
-                <span className="material-symbols-outlined text-[15px]">
-                  {storageSource === 'postgres' ? 'cloud_done' : 'science'}
-                </span>
-                {storageSource === 'postgres' ? 'Postgres' : 'Demo αρχείο'}
-              </span>
               {dirty ? (
                 <span className="inline-flex items-center gap-1 rounded-full border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-bold text-sky-900">
                   Μη αποθηκευμένες αλλαγές
