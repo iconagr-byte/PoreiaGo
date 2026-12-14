@@ -55,8 +55,7 @@ export default function SettingsHub({
   const [tab, setTab] = useState(() =>
     sanitizeSettingsSubTab(initialTab, superAdmin, officeMode),
   );
-  const chipRowRef = useRef(null);
-  const [chipEdges, setChipEdges] = useState({ start: false, end: true });
+  const listRef = useRef(null);
   /** When designing the page, collapse the settings card rail for more canvas. */
   const [railOpen, setRailOpen] = useState(() => {
     const initial = sanitizeSettingsSubTab(initialTab, superAdmin, officeMode);
@@ -80,32 +79,18 @@ export default function SettingsHub({
   const activeTab = tabs.find((t) => t.id === tab);
   const designMode = tab === 'homepage';
 
-  const syncChipEdges = () => {
-    const row = chipRowRef.current;
-    if (!row) return;
-    const start = row.scrollLeft > 6;
-    const end = row.scrollLeft + row.clientWidth < row.scrollWidth - 6;
-    setChipEdges((prev) => (prev.start === start && prev.end === end ? prev : { start, end }));
-  };
-
-  const centerActiveChip = () => {
-    const row = chipRowRef.current;
-    if (!row) return;
-    const active = row.querySelector('[data-active="true"]');
-    if (!active) return;
-    const left = active.offsetLeft - (row.clientWidth - active.offsetWidth) / 2;
-    row.scrollTo({ left: Math.max(0, left) });
-    syncChipEdges();
-  };
-
   useEffect(() => {
-    centerActiveChip();
-    const row = chipRowRef.current;
-    if (!row || typeof ResizeObserver === 'undefined') return undefined;
-    const observer = new ResizeObserver(() => syncChipEdges());
-    observer.observe(row);
-    return () => observer.disconnect();
-  }, [tab, tabs.length]);
+    const list = listRef.current;
+    if (!list || window.innerWidth >= 1024) return;
+    const active = list.querySelector('[data-active="true"]');
+    if (!active) return;
+    const top =
+      active.getBoundingClientRect().top -
+      list.getBoundingClientRect().top +
+      list.scrollTop -
+      (list.clientHeight - active.offsetHeight) / 2;
+    list.scrollTo({ top: Math.max(0, top) });
+  }, [tab]);
 
   const selectTab = (id) => {
     const next = sanitizeSettingsSubTab(id, superAdmin, officeMode);
@@ -161,41 +146,8 @@ export default function SettingsHub({
               </p>
             </div>
 
-            {/* Phone: one swipeable row, like an iOS chip scroller. */}
-            <div
-              className={`ios-menu-scroller-wrap lg:hidden ${chipEdges.start ? 'has-more-start' : ''} ${chipEdges.end ? 'has-more-end' : ''}`}
-            >
-            <div
-              ref={chipRowRef}
-              className="ios-menu-scroller"
-              onScroll={syncChipEdges}
-            >
-              {tabs.map((tabItem) => {
-                const active = tabItem.id === tab;
-                return (
-                  <button
-                    key={tabItem.id}
-                    type="button"
-                    data-active={active ? 'true' : undefined}
-                    onClick={() => selectTab(tabItem.id)}
-                    className={`shrink-0 inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-xs font-bold border transition ${
-                      active
-                        ? tabItem.section === 'platform'
-                          ? 'bg-indigo-600 text-white border-indigo-600'
-                          : 'bg-violet-700 text-white border-violet-700'
-                        : 'bg-white text-on-surface-variant border-black/[0.08]'
-                    }`}
-                  >
-                    <span className="material-symbols-outlined text-[16px]">{tabItem.icon}</span>
-                    {labelFor(tabItem)}
-                  </button>
-                );
-              })}
-            </div>
-            </div>
-
-            {/* Desktop: platform micro-icons + office mini list */}
-            <div className="hidden lg:block space-y-3.5">
+            {/* Same list on every width. On a phone it scrolls inside the card. */}
+            <div ref={listRef} className="settings-ios-list space-y-3.5">
               {grouped.map((section) => {
                 const isPlatform = section.id === 'platform';
                 const officeBelowPlatform = !isPlatform && superAdmin;
@@ -226,6 +178,7 @@ export default function SettingsHub({
                             <li key={tabItem.id}>
                               <button
                                 type="button"
+                                data-active={active ? 'true' : undefined}
                                 onClick={() => selectTab(tabItem.id)}
                                 title={hintFor(tabItem.id, tabItem.label)}
                                 className={`settings-hub-micro w-full flex flex-col items-center gap-1.5 rounded-xl border px-2 py-2.5 transition ${
@@ -268,6 +221,7 @@ export default function SettingsHub({
                             <li key={tabItem.id}>
                               <button
                                 type="button"
+                                data-active={active ? 'true' : undefined}
                                 onClick={() => selectTab(tabItem.id)}
                                 title={
                                   tabItem.id === 'homepage'
