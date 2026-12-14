@@ -1,7 +1,8 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import SettingsTabPanels from './SettingsTabPanels.jsx';
 import AdminMenuFade from './AdminMenuFade.jsx';
 import AdminResizableRail from './AdminResizableRail.jsx';
+import IosMenuWheel from './IosMenuWheel.jsx';
 import {
   DEFAULT_PLATFORM_TAB,
   DEFAULT_TENANT_SETTINGS_TAB,
@@ -12,7 +13,6 @@ import {
 import { isSaasSuperAdmin } from '../../lib/saasJwt.js';
 import { useUiLang } from '../../hooks/useUiLang.js';
 import { tAdmin } from '../../lib/i18n/t.js';
-import '../../styles/ios-menu-scroller.css';
 
 /** Preferred office card order (Σχεδιασμός first). */
 const OFFICE_CARD_ORDER = [
@@ -26,8 +26,6 @@ const OFFICE_CARD_ORDER = [
   'users',
   'logins',
 ];
-
-const WHEEL_ROW = 40;
 
 function sortOfficeTabs(tabs) {
   const rank = new Map(OFFICE_CARD_ORDER.map((id, i) => [id, i]));
@@ -57,10 +55,6 @@ export default function SettingsHub({
   const [tab, setTab] = useState(() =>
     sanitizeSettingsSubTab(initialTab, superAdmin, officeMode),
   );
-  const wheelRef = useRef(null);
-  const tabRef = useRef(tab);
-  const fromWheel = useRef(false);
-  const selectTabRef = useRef(null);
   /** When designing the page, collapse the settings card rail for more canvas. */
   const [railOpen, setRailOpen] = useState(() => {
     const initial = sanitizeSettingsSubTab(initialTab, superAdmin, officeMode);
@@ -83,7 +77,6 @@ export default function SettingsHub({
 
   const activeTab = tabs.find((t) => t.id === tab);
   const designMode = tab === 'homepage';
-  tabRef.current = tab;
 
   const selectTab = (id) => {
     const next = sanitizeSettingsSubTab(id, superAdmin, officeMode);
@@ -92,7 +85,6 @@ export default function SettingsHub({
     // Entering design → fade rail out for space; leaving → bring it back.
     setRailOpen(next !== 'homepage');
   };
-  selectTabRef.current = selectTab;
 
   const grouped = useMemo(() => {
     const office = sortOfficeTabs(tabs.filter((tabItem) => tabItem.section === 'office'));
@@ -107,70 +99,17 @@ export default function SettingsHub({
     })).filter((s) => s.items.length > 0);
   }, [tabs, superAdmin, lang, t]);
 
-  const wheelItems = useMemo(() => grouped.flatMap((section) => section.items), [grouped]);
-  const wheelItemsRef = useRef(wheelItems);
-  wheelItemsRef.current = wheelItems;
-
-  const paintWheel = () => {
-    const col = wheelRef.current;
-    if (!col) return;
-    const mid = col.scrollTop + col.clientHeight / 2;
-    col.querySelectorAll('[data-wheel-item]').forEach((btn) => {
-      const btnMid = btn.offsetTop + btn.offsetHeight / 2;
-      const dist = (btnMid - mid) / WHEEL_ROW;
-      const abs = Math.min(Math.abs(dist), 3);
-      const rot = Math.max(-50, Math.min(50, dist * -18));
-      btn.style.transform = `perspective(900px) rotateX(${rot}deg)`;
-      btn.style.opacity = String(Math.max(0.22, 1 - abs * 0.3));
-      btn.classList.toggle('is-selected', abs < 0.45);
-    });
-  };
-
-  const commitWheel = () => {
-    const col = wheelRef.current;
-    const items = wheelItemsRef.current;
-    if (!col || !items.length) return;
-    const index = Math.max(0, Math.min(items.length - 1, Math.round(col.scrollTop / WHEEL_ROW)));
-    const next = items[index];
-    if (!next || next.id === tabRef.current) return;
-    fromWheel.current = true;
-    selectTabRef.current?.(next.id);
-  };
-
-  useLayoutEffect(() => {
-    const col = wheelRef.current;
-    if (!col || window.innerWidth >= 1024) return;
-    if (fromWheel.current) {
-      fromWheel.current = false;
-      paintWheel();
-      return;
-    }
-    const index = Math.max(0, wheelItems.findIndex((item) => item.id === tab));
-    col.scrollTop = index * WHEEL_ROW;
-    paintWheel();
-  }, [tab, wheelItems]);
-
-  useEffect(() => {
-    const col = wheelRef.current;
-    if (!col) return undefined;
-    let timer = 0;
-    const onScroll = () => {
-      paintWheel();
-      window.clearTimeout(timer);
-      timer = window.setTimeout(commitWheel, 80);
-    };
-    const onEnd = () => {
-      window.clearTimeout(timer);
-      commitWheel();
-    };
-    col.addEventListener('scroll', onScroll, { passive: true });
-    col.addEventListener('scrollend', onEnd);
-    return () => {
-      col.removeEventListener('scroll', onScroll);
-      col.removeEventListener('scrollend', onEnd);
-      window.clearTimeout(timer);
-    };
-  }, [wheelItems.length]);
+  const wheelItems = useMemo(
+    () =>
+      grouped.flatMap((section) =>
+        section.items.map((item) => ({
+          id: item.id,
+          icon: item.icon,
+          label: labelFor(item),
+        })),
+      ),
+    [grouped, lang],
+  );
 
   const homepageHint = hintFor('homepage');
 
@@ -205,30 +144,12 @@ export default function SettingsHub({
               </p>
             </div>
 
-            <div className="ios-wheel lg:hidden" aria-label={t('settings')}>
-              <div className="ios-wheel-bar" aria-hidden />
-              <div ref={wheelRef} className="ios-wheel-col">
-                <div className="ios-wheel-pad" />
-                {wheelItems.map((tabItem) => (
-                  <button
-                    key={tabItem.id}
-                    type="button"
-                    data-wheel-item
-                    className="ios-wheel-item"
-                    onClick={() => {
-                      const col = wheelRef.current;
-                      const index = wheelItems.findIndex((item) => item.id === tabItem.id);
-                      if (!col || index < 0) return;
-                      col.scrollTo({ top: index * WHEEL_ROW, behavior: 'smooth' });
-                    }}
-                  >
-                    <span className="material-symbols-outlined">{tabItem.icon}</span>
-                    <span>{labelFor(tabItem)}</span>
-                  </button>
-                ))}
-                <div className="ios-wheel-pad" />
-              </div>
-            </div>
+            <IosMenuWheel
+              label={t('settings')}
+              items={wheelItems}
+              activeId={tab}
+              onSelect={selectTab}
+            />
 
             <div className="hidden lg:block space-y-3.5">
               {grouped.map((section) => {
