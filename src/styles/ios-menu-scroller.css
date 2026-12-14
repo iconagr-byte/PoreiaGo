@@ -1,63 +1,18 @@
-/* Phone and tablet settings chips. From 1024px the hub uses the desktop list. */
+/* Phone and tablet: the settings menu is its own vertical scroller.
+   From 1024px the same list sits in the rail with no inner scroll. */
 
 @media (max-width: 1023px) {
-  .ios-menu-scroller-wrap {
-    position: relative;
-    min-width: 0;
-    max-width: 100%;
-  }
-
-  .ios-menu-scroller-wrap::before,
-  .ios-menu-scroller-wrap::after {
-    content: '';
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    width: 1.75rem;
-    z-index: 1;
-    pointer-events: none;
-    opacity: 0;
-    transition: opacity 0.15s ease;
-  }
-
-  .ios-menu-scroller-wrap::before {
-    left: 0;
-    background: linear-gradient(to right, #fff, rgba(255, 255, 255, 0));
-  }
-
-  .ios-menu-scroller-wrap::after {
-    right: 0;
-    background: linear-gradient(to left, #fff, rgba(255, 255, 255, 0));
-  }
-
-  .ios-menu-scroller-wrap.has-more-start::before,
-  .ios-menu-scroller-wrap.has-more-end::after {
-    opacity: 1;
-  }
-
-  .ios-menu-scroller {
-    display: flex;
-    flex-wrap: nowrap;
-    align-items: center;
-    gap: 0.5rem;
-    min-width: 0;
-    max-width: 100%;
-    overflow-x: scroll;
-    overflow-y: hidden;
+  .settings-ios-list {
+    max-height: min(52vh, 420px);
+    overflow-x: hidden;
+    overflow-y: auto;
     -webkit-overflow-scrolling: touch;
-    overscroll-behavior-x: contain;
-    scroll-snap-type: x proximity;
-    scroll-padding-inline: 0.25rem;
+    overscroll-behavior: contain;
     scrollbar-width: none;
-    padding: 0.15rem 0.2rem 0.35rem;
+    padding-bottom: 0.25rem;
   }
 
-  .ios-menu-scroller::-webkit-scrollbar {
+  .settings-ios-list::-webkit-scrollbar {
     display: none;
-  }
-
-  .ios-menu-scroller > button {
-    scroll-snap-align: start;
-    flex: 0 0 auto;
   }
 }
