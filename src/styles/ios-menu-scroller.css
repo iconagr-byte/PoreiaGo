@@ -3,8 +3,8 @@
 @media (max-width: 1023px) {
   .ios-wheel {
     position: relative;
-    height: 220px;
-    margin: 0.15rem -0.15rem 0;
+    height: 120px;
+    margin: 0;
     user-select: none;
     -webkit-user-select: none;
   }
@@ -12,12 +12,12 @@
   .ios-wheel-bar {
     position: absolute;
     z-index: 0;
-    left: 0.2rem;
-    right: 0.2rem;
+    left: 0.35rem;
+    right: 0.35rem;
     top: 50%;
-    height: 44px;
-    margin-top: -22px;
-    border-radius: 12px;
+    height: 40px;
+    margin-top: -20px;
+    border-radius: 10px;
     background: rgba(118, 118, 128, 0.16);
     pointer-events: none;
   }
@@ -32,8 +32,8 @@
     -webkit-overflow-scrolling: touch;
     overscroll-behavior: contain;
     scrollbar-width: none;
-    mask-image: linear-gradient(180deg, transparent 0%, #000 18%, #000 82%, transparent 100%);
-    -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 18%, #000 82%, transparent 100%);
+    mask-image: linear-gradient(180deg, transparent 0%, #000 14%, #000 86%, transparent 100%);
+    -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 14%, #000 86%, transparent 100%);
   }
 
   .ios-wheel-col::-webkit-scrollbar {
@@ -41,22 +41,22 @@
   }
 
   .ios-wheel-pad {
-    height: 88px;
+    height: 40px;
   }
 
   .ios-wheel-item {
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 0.45rem;
+    gap: 0.4rem;
     width: 100%;
-    height: 44px;
+    height: 40px;
     margin: 0;
-    padding: 0 0.85rem;
+    padding: 0 0.75rem;
     border: 0;
     background: transparent;
     scroll-snap-align: center;
-    font-size: 1.02rem;
+    font-size: 0.95rem;
     font-weight: 560;
     letter-spacing: -0.022em;
     color: #8e8e93;

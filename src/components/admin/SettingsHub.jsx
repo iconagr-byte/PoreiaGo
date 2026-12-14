@@ -27,7 +27,7 @@ const OFFICE_CARD_ORDER = [
   'logins',
 ];
 
-const WHEEL_ROW = 44;
+const WHEEL_ROW = 40;
 
 function sortOfficeTabs(tabs) {
   const rank = new Map(OFFICE_CARD_ORDER.map((id, i) => [id, i]));
