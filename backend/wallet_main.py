@@ -112,7 +112,8 @@ async def lifespan(app: FastAPI):
         await seed_customer_bookings_if_empty()
     else:
         await purge_seed_demo_catalog()
-    await seed_lost_items_if_empty()
+    if allow_demo_seeds():
+        await seed_lost_items_if_empty()
     await init_email_marketing_tables()
     await init_email_client_tables()
     start_imap_sync_worker()

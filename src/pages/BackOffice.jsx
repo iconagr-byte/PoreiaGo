@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { fetchAllLostItems, updateLostItemStatus } from '../services/lostItemsApi.js';
+import { deleteLostItem, fetchAllLostItems, updateLostItemStatus } from '../services/lostItemsApi.js';
 import {
   loadCustomersByService,
   getCustomerByEmail,
@@ -1824,6 +1824,19 @@ export default function BackOffice() {
     }
   };
 
+  const removeLostItem = async (itemId) => {
+    const item = lostItems.find((row) => row.id === itemId);
+    const label = item?.itemCategory ? `${itemId} · ${item.itemCategory}` : itemId;
+    if (!window.confirm(`Αφαίρεση της δήλωσης ${label}; Θα φύγει από τη λίστα.`)) return;
+    try {
+      await deleteLostItem(itemId);
+      setLostItems((prev) => prev.filter((row) => row.id !== itemId));
+      toast.success('Η δήλωση αφαιρέθηκε');
+    } catch (err) {
+      toast.error(err.message);
+    }
+  };
+
   const renderLostFound = () => {
     return (
       <div className="space-y-stack-lg pb-stack-lg relative animate-in fade-in zoom-in-95 duration-300">
@@ -1856,7 +1869,7 @@ export default function BackOffice() {
           <p className="text-on-surface-variant text-sm">Δεν υπάρχουν δηλώσεις απώλειας ακόμα.</p>
         )}
 
-        <div className="bg-white rounded-[32px] shadow-sm border border-black/[0.05] overflow-hidden">
+        <div className="bg-white rounded-[32px] shadow-sm border border-black/[0.05] overflow-x-auto">
           <table className="min-w-full divide-y divide-gray-100">
             <thead>
               <tr>
@@ -1893,8 +1906,8 @@ export default function BackOffice() {
                     {item.status === 'FOUND' && <span className="inline-flex items-center gap-1 bg-green-100 text-green-700 px-3 py-1 rounded-full text-xs font-bold">FOUND</span>}
                     {item.status === 'CLOSED' && <span className="inline-flex items-center gap-1 bg-gray-200 text-gray-600 px-3 py-1 rounded-full text-xs font-bold">CLOSED</span>}
                   </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-right">
-                    <div className="flex items-center justify-end gap-2">
+                  <td className="px-6 py-4 text-right">
+                    <div className="flex items-center justify-end gap-2 flex-wrap">
                       {item.status === 'OPEN' && (
                         <button 
                           type="button"
@@ -1913,6 +1926,13 @@ export default function BackOffice() {
                           <span className="material-symbols-outlined text-[14px]">inventory_2</span> Επεστράφη
                         </button>
                       )}
+                      <button
+                        type="button"
+                        onClick={() => removeLostItem(item.id)}
+                        className="bg-rose-50 text-rose-700 hover:bg-rose-100 font-bold px-3 py-1.5 rounded-lg text-xs transition-colors flex items-center gap-1"
+                      >
+                        <span className="material-symbols-outlined text-[14px]">delete</span> Αφαίρεση
+                      </button>
                     </div>
                   </td>
                 </tr>

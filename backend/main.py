@@ -218,12 +218,13 @@ async def lifespan(app: FastAPI):
             __import__("logging").getLogger("poreiago.startup").info(
                 "Purged seed demo bookings: %s", purged
             )
-    try:
-        await seed_lost_items_if_empty()
-    except Exception as exc:
-        __import__("logging").getLogger("poreiago.startup").warning(
-            "Lost-items seed skipped: %s", exc
-        )
+    if allow_demo_seeds():
+        try:
+            await seed_lost_items_if_empty()
+        except Exception as exc:
+            __import__("logging").getLogger("poreiago.startup").warning(
+                "Lost-items seed skipped: %s", exc
+            )
     try:
         from email_client.store import init_email_client_tables
         from email_marketing.store import init_email_marketing_tables

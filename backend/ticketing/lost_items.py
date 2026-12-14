@@ -137,6 +137,17 @@ async def update_lost_item_status(item_id: str, status: str) -> dict:
     return item
 
 
+async def delete_lost_item(item_id: str) -> None:
+    key = (item_id or "").strip()
+    if not key:
+        raise ValueError("Item not found")
+    db = get_db()
+    cursor = await db.execute("DELETE FROM lost_items WHERE id = ?", (key,))
+    await db.commit()
+    if cursor.rowcount == 0:
+        raise ValueError("Item not found")
+
+
 async def seed_lost_items_if_empty() -> None:
     db = get_db()
     cursor = await db.execute("SELECT COUNT(*) AS c FROM lost_items")

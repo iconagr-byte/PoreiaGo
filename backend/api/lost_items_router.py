@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 from api.customer_auth import get_current_customer
 from ticketing.lost_items import (
     create_lost_item,
+    delete_lost_item,
     list_all_lost_items,
     list_lost_items_for_email,
     update_lost_item_status,
@@ -81,6 +82,16 @@ async def patch_lost_item_admin(item_id: str, body: LostItemStatusBody, request:
             raise HTTPException(status_code=404, detail=msg) from exc
         raise HTTPException(status_code=400, detail=msg) from exc
     return _to_admin_row(updated)
+
+
+@router.delete("/api/lost-items/{item_id}")
+async def delete_lost_item_admin(item_id: str, request: Request):
+    _require_admin_jwt(request)
+    try:
+        await delete_lost_item(item_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    return {"ok": True, "id": item_id}
 
 
 @router.get("/api/customer/lost-items")
