@@ -41,6 +41,38 @@ class LostItemsMountTests(unittest.TestCase):
         self.assertEqual(created["itemCategory"], "Άλλο")
         self.assertTrue(any(i["id"] == created["id"] for i in items))
 
+    def test_delete_lost_item_removes_row(self) -> None:
+        from ticketing.db import close_ticketing_db, init_ticketing_db
+        from ticketing.lost_items import create_lost_item, delete_lost_item, get_lost_item
+
+        async def _run():
+            await init_ticketing_db()
+            created = await create_lost_item(
+                customer_email="iconagr@gmail.com",
+                customer_name="Karapataki Maria",
+                customer_id="c1",
+                item_category="Άλλο",
+                description="ψωψωψωψω",
+                last_seen_location="ζδσσδ",
+            )
+            await delete_lost_item(created["id"])
+            gone = await get_lost_item(created["id"])
+            await close_ticketing_db()
+            return gone
+
+        self.assertIsNone(asyncio.run(_run()))
+
+    def test_main_app_exposes_lost_item_delete(self) -> None:
+        from main import app
+
+        delete_routes = [
+            r
+            for r in app.routes
+            if getattr(r, "path", None) == "/api/lost-items/{item_id}"
+            and "DELETE" in (getattr(r, "methods", None) or set())
+        ]
+        self.assertTrue(delete_routes)
+
 
 class LostItemPushTests(unittest.IsolatedAsyncioTestCase):
     async def test_notify_lost_item_push_uses_admin_subs(self) -> None:

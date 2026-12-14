@@ -58,6 +58,16 @@ export async function reportLostItem(body) {
   return data;
 }
 
+export async function deleteLostItem(itemId) {
+  const res = await fetch(`${API_BASE}/api/lost-items/${encodeURIComponent(itemId)}`, {
+    method: 'DELETE',
+    headers: saasAuthHeaders(),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(parseError(data, res.status));
+  return data;
+}
+
 export async function updateLostItemStatus(itemId, status) {
   const res = await fetch(`${API_BASE}/api/lost-items/${encodeURIComponent(itemId)}`, {
     method: 'PATCH',
