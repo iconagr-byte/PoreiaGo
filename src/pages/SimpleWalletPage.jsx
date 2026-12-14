@@ -1275,6 +1275,9 @@ function WalletAuthenticatedApp() {
                   </div>
                 ))}
               </dl>
+              <a href="/privacy" className="wallet-btn wallet-btn-ghost wallet-btn-block" style={{ marginTop: 12 }}>
+                Πολιτική απορρήτου
+              </a>
             </section>
             <section className="wallet-panel">
               <div className="wallet-panel-head">
