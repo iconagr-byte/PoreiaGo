@@ -146,6 +146,94 @@ export function segmentGpsSessions(
   });
 }
 
+function routeInstant(iso) {
+  if (!iso) return null;
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
+/** Local calendar day of a GPS timestamp, YYYY-MM-DD. */
+export function routeDayKey(iso) {
+  const d = routeInstant(iso);
+  if (!d) return '';
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function capitalizeEl(value) {
+  const text = String(value || '').trim();
+  if (!text) return '';
+  return text.charAt(0).toLocaleUpperCase('el-GR') + text.slice(1);
+}
+
+/** «Κυριακή 13 Δεκεμβρίου» — the heading of one route day. */
+export function formatRouteDayTitle(iso) {
+  const d = routeInstant(iso);
+  if (!d) return 'Χωρίς ημερομηνία';
+  return capitalizeEl(
+    d.toLocaleDateString('el-GR', { weekday: 'long', day: 'numeric', month: 'long' }),
+  );
+}
+
+/** «13 Δεκ» */
+export function formatRouteDayShort(iso) {
+  const d = routeInstant(iso);
+  if (!d) return '—';
+  return d.toLocaleDateString('el-GR', { day: 'numeric', month: 'short' }).replace('.', '');
+}
+
+/** «04:25 π.μ.» */
+export function formatRouteClock(iso) {
+  const d = routeInstant(iso);
+  if (!d) return '—';
+  return d.toLocaleTimeString('el-GR', { hour: '2-digit', minute: '2-digit' });
+}
+
+/**
+ * Sessions grouped as route days. Newest day first, each day in departure order.
+ */
+export function groupSessionsByRouteDay(sessions = []) {
+  const buckets = new Map();
+  for (const session of Array.isArray(sessions) ? sessions : []) {
+    const key = routeDayKey(session?.enteredAt) || 'unknown';
+    if (!buckets.has(key)) buckets.set(key, []);
+    buckets.get(key).push(session);
+  }
+  return [...buckets.entries()]
+    .map(([dayKey, list]) => {
+      const chronological = list.slice().sort((a, b) => {
+        const ta = routeInstant(a?.enteredAt)?.getTime();
+        const tb = routeInstant(b?.enteredAt)?.getTime();
+        if (!Number.isFinite(ta) && !Number.isFinite(tb)) return 0;
+        if (!Number.isFinite(ta)) return 1;
+        if (!Number.isFinite(tb)) return -1;
+        return ta - tb;
+      });
+      return {
+        dayKey,
+        title: dayKey === 'unknown' ? 'Χωρίς ημερομηνία' : formatRouteDayTitle(chronological[0]?.enteredAt),
+        sessions: chronological,
+      };
+    })
+    .sort((a, b) => {
+      if (a.dayKey === 'unknown') return 1;
+      if (b.dayKey === 'unknown') return -1;
+      return b.dayKey.localeCompare(a.dayKey);
+    });
+}
+
+/** «13 Δεκ – 19 Δεκ» across the loaded days, or the single day title. */
+export function formatRouteDaySpan(days = []) {
+  const known = (Array.isArray(days) ? days : []).filter((d) => d?.dayKey && d.dayKey !== 'unknown');
+  if (!known.length) return days[0]?.title || '';
+  if (known.length === 1) return known[0].title;
+  const oldest = known[known.length - 1];
+  const newest = known[0];
+  return `${formatRouteDayShort(oldest.sessions[0]?.enteredAt)} – ${formatRouteDayShort(newest.sessions[0]?.enteredAt)}`;
+}
+
 export function summarizeRoutePoints(points = []) {
   const list = Array.isArray(points) ? points : [];
   const speeds = list.map((p) => Number(p.speed_kmh || 0)).filter((n) => Number.isFinite(n) && n >= 0);
