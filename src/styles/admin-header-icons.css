@@ -672,3 +672,31 @@
 .admin-acct-item.is-warn .admin-acct-item-label {
   color: #9a6700;
 }
+
+/* Phone only. From 768px the bar stays one row: search on the left, tools on the right. */
+@media (max-width: 767px) {
+  .admin-topbar {
+    height: auto;
+    flex-wrap: wrap;
+    align-items: center;
+    row-gap: 0.55rem;
+    padding-top: 0.65rem;
+    padding-bottom: 0.65rem;
+  }
+
+  .admin-topbar-menu {
+    order: 1;
+  }
+
+  .admin-topbar-tools {
+    order: 2;
+    margin-left: auto;
+  }
+
+  .admin-topbar-search {
+    order: 3;
+    flex: 1 1 100%;
+    width: 100%;
+    max-width: none;
+  }
+}

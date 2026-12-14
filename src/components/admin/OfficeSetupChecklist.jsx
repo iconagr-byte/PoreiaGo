@@ -213,7 +213,7 @@ export default function OfficeSetupChecklist({
               <button
                 type="button"
                 onClick={step.onAction}
-                className="rounded-full bg-sky-700 px-3.5 py-2 text-xs font-bold text-white hover:bg-sky-800"
+                className="shrink-0 max-sm:basis-full rounded-full bg-sky-700 px-3.5 py-2 text-xs font-bold text-white hover:bg-sky-800 max-sm:text-center"
               >
                 {step.actionLabel}
               </button>

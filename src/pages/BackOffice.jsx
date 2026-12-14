@@ -1124,7 +1124,37 @@ export default function BackOffice() {
             </button>
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <>
+          <ul className="md:hidden">
+            {fleetVehicles.slice(0, 8).map((v) => {
+              const status =
+                v.service_status === 'Urgent'
+                  ? { label: 'Σε service', tone: 'urgent' }
+                  : v.service_status === 'Warning'
+                    ? { label: 'Προειδοποίηση', tone: 'warn' }
+                    : { label: 'Ενεργό', tone: 'ok' };
+              const name = `${v.make || ''} ${v.model || ''}`.trim() || '—';
+              return (
+                <li key={v.id} className="border-b border-black/[0.04] last:border-b-0">
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('fleet')}
+                    className="w-full px-4 py-3.5 text-left"
+                  >
+                    <p className="font-semibold tracking-tight text-[#1d1d1f] leading-snug">{name}</p>
+                    <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                      <span className="font-mono text-[0.84rem] text-[#6e6e73]">{v.plate_number || '—'}</span>
+                      <span className={`dash-apple-status dash-apple-status--${status.tone}`}>{status.label}</span>
+                      <span className="ml-auto tabular-nums text-sm font-medium tracking-tight text-[#1d1d1f]">
+                        {Number(v.current_odometer || 0).toLocaleString('el-GR')} χλμ
+                      </span>
+                    </div>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          <div className="hidden md:block overflow-x-auto">
             <table className="dash-apple-table">
               <thead>
                 <tr>
@@ -1164,6 +1194,7 @@ export default function BackOffice() {
               </tbody>
             </table>
           </div>
+          </>
         )}
       </section>
 
@@ -1188,7 +1219,60 @@ export default function BackOffice() {
             <p className="dash-apple-empty__meta">Οι νέες κρατήσεις θα εμφανιστούν εδώ.</p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <>
+          <ul className="md:hidden">
+            {bookings.slice(0, 8).map((booking) => {
+              const crm = getCustomerByEmail(booking.email, CUSTOMER_SERVICE_BUSES);
+              const customer =
+                preferDisplayName(crm?.name, booking.customerName || booking.user) || '—';
+              const route = booking.tripTitle || booking.trip || '—';
+              const amount = booking.amount || (booking.seats ? booking.seats.length * 45 : 45);
+              const balanceDue =
+                Number(booking.balanceDue) ||
+                Math.max(0, Number(booking.price || amount) - Number(booking.amountPaid || 0));
+              const showCash = canRecordCashPayment(booking);
+              return (
+                <li key={booking.id} className="border-b border-black/[0.04] px-4 py-3.5 last:border-b-0">
+                  <button
+                    type="button"
+                    onClick={() => openBookingTicket(booking)}
+                    className="w-full text-left"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="font-semibold tracking-tight text-[#1d1d1f] truncate">{customer}</p>
+                        <p className="mt-0.5 text-sm text-[#6e6e73] truncate">{route}</p>
+                      </div>
+                      <span className="shrink-0 font-semibold tabular-nums tracking-tight text-[#1d1d1f]">
+                        €{Number(amount).toFixed(2)}
+                      </span>
+                    </div>
+                    <div className="mt-2 flex flex-wrap items-center gap-2">
+                      <span className="font-mono text-xs font-semibold text-[#0071e3]">{booking.id}</span>
+                      <span className="text-xs text-[#6e6e73]">{booking.date}</span>
+                      <span
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold rounded-full tracking-tight ${bookingStatusBadgeClass(booking.status)}`}
+                      >
+                        {booking.status}
+                      </span>
+                    </div>
+                  </button>
+                  {showCash ? (
+                    <button
+                      type="button"
+                      onClick={() => setCashPaymentBooking(booking)}
+                      className="dash-apple-btn dash-apple-btn--ghost mt-2 !py-1.5 !px-2.5 !text-[11px]"
+                      title={`Καταχώρηση μετρητών · υπόλοιπο €${balanceDue.toFixed(2)}`}
+                    >
+                      <span className="material-symbols-outlined">payments</span>
+                      Μετρητά
+                    </button>
+                  ) : null}
+                </li>
+              );
+            })}
+          </ul>
+          <div className="hidden md:block overflow-x-auto">
             <table className="dash-apple-table" style={{ minWidth: 880 }}>
               <thead>
                 <tr>
@@ -1282,6 +1366,7 @@ export default function BackOffice() {
               </tbody>
             </table>
           </div>
+          </>
         )}
       </section>
     </div>
@@ -2739,21 +2824,19 @@ export default function BackOffice() {
       />
 
       <main className="flex-1 flex flex-col relative h-full overflow-hidden">
-        <header className="h-20 glass-overlay border-b border-black/[0.05] flex items-center justify-between px-4 sm:px-margin-desktop shrink-0 z-10 sticky top-0 gap-3">
-          <div className="flex items-center gap-2 sm:gap-4 min-w-0 flex-1">
-            <button
-              type="button"
-              className="md:hidden w-11 h-11 rounded-full bg-white border border-black/[0.08] shadow-sm flex items-center justify-center shrink-0"
-              aria-label={uiT('open_menu')}
-              onClick={() => setMobileNavOpen(true)}
-            >
-              <span className="material-symbols-outlined">menu</span>
-            </button>
-            <div className="flex items-center gap-4 w-full max-w-sm min-w-0">
-              <TemplateSearch onUseTemplate={useEmailTemplate} />
-            </div>
+        <header className="admin-topbar h-20 glass-overlay border-b border-black/[0.05] flex items-center justify-between px-4 sm:px-margin-desktop shrink-0 z-10 sticky top-0 gap-3">
+          <button
+            type="button"
+            className="admin-topbar-menu md:hidden w-11 h-11 rounded-full bg-white border border-black/[0.08] shadow-sm flex items-center justify-center shrink-0"
+            aria-label={uiT('open_menu')}
+            onClick={() => setMobileNavOpen(true)}
+          >
+            <span className="material-symbols-outlined">menu</span>
+          </button>
+          <div className="admin-topbar-search flex items-center gap-4 w-full max-w-sm min-w-0 flex-1">
+            <TemplateSearch onUseTemplate={useEmailTemplate} />
           </div>
-          <div className="admin-hdr-cluster shrink-0">
+          <div className="admin-hdr-cluster admin-topbar-tools shrink-0">
             <AdminLanguageSwitcher />
             <AdminMailHeaderButton
               active={activeTab === 'email'}
