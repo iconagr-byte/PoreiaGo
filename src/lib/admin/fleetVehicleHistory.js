@@ -24,6 +24,27 @@ function haversineM(lat1, lng1, lat2, lng2) {
   return 2 * EARTH_RADIUS_M * Math.asin(Math.min(1, Math.sqrt(a)));
 }
 
+/** Keep the shape of a long route without handing the map tens of thousands of vertices. */
+export function decimateRoutePoints(points = [], maxPoints = 800) {
+  const list = (Array.isArray(points) ? points : []).filter(
+    (p) => Number.isFinite(Number(p?.lat)) && Number.isFinite(Number(p?.lng)),
+  );
+  const cap = Math.max(2, Number(maxPoints) || 800);
+  if (list.length <= cap) return list;
+  const out = [];
+  const step = (list.length - 1) / (cap - 1);
+  let last = -1;
+  for (let i = 0; i < cap; i += 1) {
+    const idx = Math.min(list.length - 1, Math.round(i * step));
+    if (idx === last) continue;
+    last = idx;
+    out.push(list[idx]);
+  }
+  const tail = list[list.length - 1];
+  if (out[out.length - 1] !== tail) out.push(tail);
+  return out;
+}
+
 export function pathLengthKm(points = []) {
   if (!Array.isArray(points) || points.length < 2) return 0;
   let total = 0;
