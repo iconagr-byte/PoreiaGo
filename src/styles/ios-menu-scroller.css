@@ -1,0 +1,63 @@
+/* Phone and tablet settings chips. From 1024px the hub uses the desktop list. */
+
+@media (max-width: 1023px) {
+  .ios-menu-scroller-wrap {
+    position: relative;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .ios-menu-scroller-wrap::before,
+  .ios-menu-scroller-wrap::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 1.75rem;
+    z-index: 1;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.15s ease;
+  }
+
+  .ios-menu-scroller-wrap::before {
+    left: 0;
+    background: linear-gradient(to right, #fff, rgba(255, 255, 255, 0));
+  }
+
+  .ios-menu-scroller-wrap::after {
+    right: 0;
+    background: linear-gradient(to left, #fff, rgba(255, 255, 255, 0));
+  }
+
+  .ios-menu-scroller-wrap.has-more-start::before,
+  .ios-menu-scroller-wrap.has-more-end::after {
+    opacity: 1;
+  }
+
+  .ios-menu-scroller {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+    max-width: 100%;
+    overflow-x: scroll;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+    scroll-padding-inline: 0.25rem;
+    scrollbar-width: none;
+    padding: 0.15rem 0.2rem 0.35rem;
+  }
+
+  .ios-menu-scroller::-webkit-scrollbar {
+    display: none;
+  }
+
+  .ios-menu-scroller > button {
+    scroll-snap-align: start;
+    flex: 0 0 auto;
+  }
+}

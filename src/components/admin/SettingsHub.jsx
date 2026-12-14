@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import SettingsTabPanels from './SettingsTabPanels.jsx';
 import AdminMenuFade from './AdminMenuFade.jsx';
 import AdminResizableRail from './AdminResizableRail.jsx';
@@ -12,6 +12,7 @@ import {
 import { isSaasSuperAdmin } from '../../lib/saasJwt.js';
 import { useUiLang } from '../../hooks/useUiLang.js';
 import { tAdmin } from '../../lib/i18n/t.js';
+import '../../styles/ios-menu-scroller.css';
 
 /** Preferred office card order (Σχεδιασμός first). */
 const OFFICE_CARD_ORDER = [
@@ -54,6 +55,8 @@ export default function SettingsHub({
   const [tab, setTab] = useState(() =>
     sanitizeSettingsSubTab(initialTab, superAdmin, officeMode),
   );
+  const chipRowRef = useRef(null);
+  const [chipEdges, setChipEdges] = useState({ start: false, end: true });
   /** When designing the page, collapse the settings card rail for more canvas. */
   const [railOpen, setRailOpen] = useState(() => {
     const initial = sanitizeSettingsSubTab(initialTab, superAdmin, officeMode);
@@ -76,6 +79,33 @@ export default function SettingsHub({
 
   const activeTab = tabs.find((t) => t.id === tab);
   const designMode = tab === 'homepage';
+
+  const syncChipEdges = () => {
+    const row = chipRowRef.current;
+    if (!row) return;
+    const start = row.scrollLeft > 6;
+    const end = row.scrollLeft + row.clientWidth < row.scrollWidth - 6;
+    setChipEdges((prev) => (prev.start === start && prev.end === end ? prev : { start, end }));
+  };
+
+  const centerActiveChip = () => {
+    const row = chipRowRef.current;
+    if (!row) return;
+    const active = row.querySelector('[data-active="true"]');
+    if (!active) return;
+    const left = active.offsetLeft - (row.clientWidth - active.offsetWidth) / 2;
+    row.scrollTo({ left: Math.max(0, left) });
+    syncChipEdges();
+  };
+
+  useEffect(() => {
+    centerActiveChip();
+    const row = chipRowRef.current;
+    if (!row || typeof ResizeObserver === 'undefined') return undefined;
+    const observer = new ResizeObserver(() => syncChipEdges());
+    observer.observe(row);
+    return () => observer.disconnect();
+  }, [tab, tabs.length]);
 
   const selectTab = (id) => {
     const next = sanitizeSettingsSubTab(id, superAdmin, officeMode);
@@ -117,7 +147,7 @@ export default function SettingsHub({
           onExpand={() => setRailOpen(true)}
           onCollapse={() => setRailOpen(false)}
         >
-          <div className="rounded-[24px] lg:rounded-l-none border border-black/[0.06] lg:border-l-0 bg-white/95 backdrop-blur-md shadow-[0_10px_30px_rgba(15,23,42,0.05)] p-3.5 sm:p-4 space-y-3.5">
+          <div className="rounded-[24px] lg:rounded-l-none border border-black/[0.06] lg:border-l-0 bg-white lg:bg-white/95 lg:backdrop-blur-md shadow-[0_10px_30px_rgba(15,23,42,0.05)] p-3.5 sm:p-4 space-y-3.5">
             <div className="px-1.5 pt-0.5">
               <p className="text-xs font-bold uppercase tracking-wide text-violet-700/80">
                 {t('settings')}
@@ -131,14 +161,22 @@ export default function SettingsHub({
               </p>
             </div>
 
-            {/* Mobile: horizontal chips */}
-            <div className="flex lg:hidden gap-2 overflow-x-auto pb-1 -mx-0.5 px-0.5">
+            {/* Phone: one swipeable row, like an iOS chip scroller. */}
+            <div
+              className={`ios-menu-scroller-wrap lg:hidden ${chipEdges.start ? 'has-more-start' : ''} ${chipEdges.end ? 'has-more-end' : ''}`}
+            >
+            <div
+              ref={chipRowRef}
+              className="ios-menu-scroller"
+              onScroll={syncChipEdges}
+            >
               {tabs.map((tabItem) => {
                 const active = tabItem.id === tab;
                 return (
                   <button
                     key={tabItem.id}
                     type="button"
+                    data-active={active ? 'true' : undefined}
                     onClick={() => selectTab(tabItem.id)}
                     className={`shrink-0 inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-xs font-bold border transition ${
                       active
@@ -153,6 +191,7 @@ export default function SettingsHub({
                   </button>
                 );
               })}
+            </div>
             </div>
 
             {/* Desktop: platform micro-icons + office mini list */}
