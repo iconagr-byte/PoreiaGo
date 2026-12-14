@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any
 from uuid import UUID
 
@@ -168,6 +168,40 @@ def _in_time_window(
     except TypeError:
         return True
     return True
+
+
+def route_query_slices(
+    from_time: datetime | None,
+    to_time: datetime | None,
+    *,
+    max_hours: int = 26,
+    max_slices: int = 31,
+) -> list[tuple[datetime | None, datetime | None]]:
+    """Split a multi-day window into day-sized queries.
+
+    One window over a week of forever-kept GPS times out (or aborts the
+    transaction) and the ιστορικό comes back empty. A day at a time still
+    uses the (tenant, time) index and keeps every day that has points.
+    """
+    if from_time is None or to_time is None:
+        return [(from_time, to_time)]
+    if to_time <= from_time:
+        return [(from_time, to_time)]
+    step = timedelta(hours=max(1, max_hours))
+    if (to_time - from_time) <= step:
+        return [(from_time, to_time)]
+    slices: list[tuple[datetime | None, datetime | None]] = []
+    cursor = from_time
+    while cursor < to_time and len(slices) < max_slices:
+        nxt = min(cursor + step, to_time)
+        slices.append((cursor, nxt))
+        if nxt <= cursor:
+            break
+        cursor = nxt
+    if slices and slices[-1][1] is not None and slices[-1][1] < to_time:
+        start, _end = slices[-1]
+        slices[-1] = (start, to_time)
+    return slices or [(from_time, to_time)]
 
 
 def _resolve_plate_imei(tenant_id: UUID, vehicle_code: str | None) -> str | None:
@@ -587,6 +621,8 @@ async def fetch_vehicle_route(
             FROM trip_coordinates
             WHERE tenant_id = CAST(:tenant_id AS uuid)
               AND vehicle_id IS NOT NULL
+              AND (:from_time IS NULL OR recorded_at >= :from_time)
+              AND (:to_time IS NULL OR recorded_at <= :to_time)
               AND (
                 ({plate_match_sql})
                 OR ({imei_match_sql})
@@ -602,6 +638,13 @@ async def fetch_vehicle_route(
                 hist_vids.append(cand)
     except Exception:
         logger.debug("historical vehicle_id expand skipped", exc_info=True)
+        hist_vids = []
+        # A failed statement aborts the Postgres transaction. Without a
+        # rollback the day queries below also fail and the week looks empty.
+        try:
+            await session.rollback()
+        except Exception:
+            logger.debug("vehicle route expand rollback skipped", exc_info=True)
 
     hist_clauses: list[str] = []
     for idx, hist_vid in enumerate(hist_vids):
@@ -664,22 +707,53 @@ async def fetch_vehicle_route(
     points: list[dict[str, Any]] = []
     db_error = None
     total_matched = 0
-    try:
-        count_sql = f"""
-            SELECT COUNT(*)::int AS n
-            FROM trip_coordinates
-            WHERE tenant_id = CAST(:tenant_id AS uuid)
-              AND (:from_time IS NULL OR recorded_at >= :from_time)
-              AND (:to_time IS NULL OR recorded_at <= :to_time)
-              AND {match_sql}
-        """
-        count_result = await session.execute(text(count_sql), params)
-        total_matched = int(count_result.scalar() or 0)
-        result = await session.execute(text(sql), params)
-        points = [_row_to_point(row) for row in result.mappings().all()]
-    except Exception as exc:
-        logger.warning("vehicle route query failed: %s", exc)
+    count_sql = f"""
+        SELECT COUNT(*)::int AS n
+        FROM trip_coordinates
+        WHERE tenant_id = CAST(:tenant_id AS uuid)
+          AND (:from_time IS NULL OR recorded_at >= :from_time)
+          AND (:to_time IS NULL OR recorded_at <= :to_time)
+          AND {match_sql}
+    """
+    slices = route_query_slices(from_bound, to_bound)
+    slice_cap = max(400, cap // max(1, len(slices)))
+    failed_slices = 0
+    for slice_from, slice_to in slices:
+        slice_params = dict(params)
+        slice_params["from_time"] = slice_from
+        slice_params["to_time"] = slice_to
+        slice_params["limit"] = slice_cap
+        try:
+            count_result = await session.execute(text(count_sql), slice_params)
+            total_matched += int(count_result.scalar() or 0)
+            result = await session.execute(text(sql), slice_params)
+            points.extend(_row_to_point(row) for row in result.mappings().all())
+        except Exception as exc:
+            failed_slices += 1
+            logger.warning("vehicle route slice failed: %s", exc)
+            try:
+                await session.rollback()
+            except Exception:
+                logger.debug("vehicle route slice rollback skipped", exc_info=True)
+    if slices and failed_slices == len(slices):
         db_error = "database_unavailable"
+    deduped: list[dict[str, Any]] = []
+    seen_ids: set[tuple[Any, ...]] = set()
+    for point in points:
+        stamp = (
+            point.get("id"),
+            point.get("recorded_at"),
+            point.get("lat"),
+            point.get("lng"),
+        )
+        if stamp in seen_ids:
+            continue
+        seen_ids.add(stamp)
+        deduped.append(point)
+    points = deduped
+    points.sort(key=_point_sort_key)
+    if len(points) > cap:
+        points = _downsample_span(points, cap)
 
     # Merge not-yet-flushed buffer points for this plate / vehicle.
     try:

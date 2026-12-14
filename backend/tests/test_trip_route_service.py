@@ -15,6 +15,7 @@ from travel_platform.telemetry.trip_route_service import (
     _row_to_point,
     fetch_trip_route,
     fetch_vehicle_route,
+    route_query_slices,
 )
 
 DEMO_TENANT = "00000000-0000-0000-0000-000000000001"
@@ -257,6 +258,96 @@ class FetchVehicleRouteTests(unittest.IsolatedAsyncioTestCase):
             datetime(2026, 11, 27, 22, 0, tzinfo=timezone.utc),
         )
         self.assertEqual(count_params["imei"], "861076085468260")
+
+    async def test_week_window_queries_each_day(self):
+        start = datetime(2026, 12, 7, 22, 0, tzinfo=timezone.utc)
+        end = start + timedelta(days=7, hours=16)
+        row = {
+            "id": 3,
+            "trip_id": None,
+            "driver_id": None,
+            "vehicle_id": "11111111-1111-1111-1111-111111111111",
+            "recorded_at": start + timedelta(days=3),
+            "speed_kmh": 10,
+            "heading_deg": None,
+            "lat": 37.9,
+            "lng": 23.7,
+            "raw_payload": {"bus_plate": "EET3667"},
+        }
+        mapping = MagicMock()
+        mapping.all.return_value = [row]
+        result_mock = MagicMock()
+        result_mock.mappings.return_value = mapping
+        result_mock.scalar.return_value = 4
+
+        expand_mapping = MagicMock()
+        expand_mapping.all.return_value = []
+        expand_mock = MagicMock()
+        expand_mock.mappings.return_value = expand_mapping
+
+        session = AsyncMock()
+        slices = route_query_slices(start, end)
+        # expand once, then count+select per day
+        session.execute = AsyncMock(
+            side_effect=[expand_mock, *([result_mock, result_mock] * len(slices))],
+        )
+
+        live = MagicMock()
+        live.find_vehicle_id.return_value = None
+        live.vehicle_meta_async = AsyncMock(return_value={})
+
+        with (
+            patch("travel_platform.telemetry.processor.get_live_fleet", return_value=live),
+            patch(
+                "travel_platform.telemetry.trip_route_service._resolve_plate_imei",
+                return_value=None,
+            ),
+            patch("travel_platform.telemetry.coordinate_buffer.peek_matching", return_value=[]),
+            patch(
+                "travel_platform.telemetry.live_fleet_trail_redis.load_trail",
+                new_callable=AsyncMock,
+                return_value=[],
+            ),
+        ):
+            payload = await fetch_vehicle_route(
+                session,
+                tenant_id=UUID(DEMO_TENANT),
+                vehicle_id="by-plate",
+                vehicle_code="EET3667",
+                from_time=start,
+                to_time=end,
+                limit=4000,
+            )
+
+        self.assertGreaterEqual(len(slices), 7)
+        # Same row is returned for every day; the boundary stamp must not be duplicated.
+        self.assertEqual(payload["point_count"], 1)
+        self.assertGreaterEqual(session.execute.await_count, 1 + 2 * len(slices))
+        bounds = [
+            call.args[1]["from_time"]
+            for call in session.execute.await_args_list
+            if call.args[1].get("limit")
+        ]
+        self.assertEqual(bounds[0], start)
+        self.assertGreater(bounds[-1], start + timedelta(days=6))
+
+
+class RouteQuerySliceTests(unittest.TestCase):
+    def test_week_is_split_into_days(self):
+        start = datetime(2026, 12, 7, 22, 0, tzinfo=timezone.utc)
+        end = start + timedelta(days=7, hours=16)
+        slices = route_query_slices(start, end)
+        self.assertGreaterEqual(len(slices), 7)
+        self.assertLessEqual(len(slices), 9)
+        self.assertEqual(slices[0][0], start)
+        self.assertEqual(slices[-1][1], end)
+        for idx in range(1, len(slices)):
+            self.assertEqual(slices[idx][0], slices[idx - 1][1])
+
+    def test_single_day_stays_one_query(self):
+        start = datetime(2026, 12, 13, 22, 0, tzinfo=timezone.utc)
+        end = start + timedelta(hours=24)
+        self.assertEqual(route_query_slices(start, end), [(start, end)])
 
 
 if __name__ == "__main__":

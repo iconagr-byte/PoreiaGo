@@ -30,6 +30,7 @@ import {
   resolveDriverSelectValue,
 } from '../../lib/admin/fleetPlaybackFilters.js';
 import {
+  decimateRoutePoints,
   pathLengthKm,
   segmentGpsSessions,
   summarizeRoutePoints,
@@ -184,33 +185,30 @@ function RouteHoverProbe({ points }) {
   );
 }
 
-function SpeedColoredTrail({ points, interactiveHover = true }) {
+function SpeedColoredTrail({ points, interactiveHover = true, maxPoints = 900 }) {
   const segments = useMemo(() => {
-    const list = Array.isArray(points) ? points : [];
+    const list = decimateRoutePoints(points, maxPoints);
     const out = [];
     for (let i = 1; i < list.length; i += 1) {
       const a = list[i - 1];
       const b = list[i];
-      if (
-        !Number.isFinite(Number(a?.lat)) ||
-        !Number.isFinite(Number(a?.lng)) ||
-        !Number.isFinite(Number(b?.lat)) ||
-        !Number.isFinite(Number(b?.lng))
-      ) {
+      const speed = Math.max(Number(a.speed_kmh) || 0, Number(b.speed_kmh) || 0);
+      const color = speedColor(speed);
+      const start = [Number(a.lat), Number(a.lng)];
+      const end = [Number(b.lat), Number(b.lng)];
+      const prev = out[out.length - 1];
+      if (prev && prev.color === color) {
+        prev.positions.push(end);
         continue;
       }
-      const speed = Math.max(Number(a.speed_kmh) || 0, Number(b.speed_kmh) || 0);
       out.push({
         key: `${i}-${a.recorded_at || i}`,
-        positions: [
-          [Number(a.lat), Number(a.lng)],
-          [Number(b.lat), Number(b.lng)],
-        ],
-        color: speedColor(speed),
+        positions: [start, end],
+        color,
       });
     }
     return out;
-  }, [points]);
+  }, [points, maxPoints]);
 
   return (
     <>
@@ -281,15 +279,6 @@ function resolveDateRange(dateKey, customDate) {
 
 function liveVehicleKey(v) {
   return String(v?.vehicle_id || v?.id || v?.driver_id || v?.bus_plate || '');
-}
-
-function formatClock(iso) {
-  if (!iso) return '—';
-  try {
-    return new Date(iso).toLocaleTimeString('el-GR', { hour: '2-digit', minute: '2-digit' });
-  } catch {
-    return '—';
-  }
 }
 
 function formatDayClock(iso) {
@@ -1389,14 +1378,14 @@ export default function FleetRoutePlayback() {
                       <div className="mt-2 grid grid-cols-2 gap-2 text-xs">
                         <div>
                           <p className={selected ? 'text-white/60' : 'text-slate-400'}>Μπήκε</p>
-                          <p className="font-bold tabular-nums">{formatClock(session.enteredAt)}</p>
+                          <p className="font-bold tabular-nums">{formatDayClock(session.enteredAt)}</p>
                         </div>
                         <div>
                           <p className={selected ? 'text-white/60' : 'text-slate-400'}>
                             {session.active ? 'Τώρα' : 'Βγήκε'}
                           </p>
                           <p className="font-bold tabular-nums">
-                            {session.active ? 'στον χάρτη' : formatClock(session.exitedAt)}
+                            {session.active ? 'στον χάρτη' : formatDayClock(session.exitedAt)}
                           </p>
                         </div>
                       </div>
@@ -1552,6 +1541,7 @@ export default function FleetRoutePlayback() {
                           key={session.id}
                           points={session.points}
                           interactiveHover={false}
+                          maxPoints={Math.max(80, Math.floor(2400 / sessions.length))}
                         />
                       ) : null,
                     )
