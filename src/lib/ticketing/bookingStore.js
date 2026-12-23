@@ -484,6 +484,7 @@ export async function createBookingFromCheckout({
         phone: passenger.phone.trim(),
         seats: seatList,
         passengers: Array.isArray(passenger.passengers) ? passenger.passengers : undefined,
+        billing: passenger.billing || undefined,
         paymentPlan,
         totalEur: total,
         balanceDue: remaining,

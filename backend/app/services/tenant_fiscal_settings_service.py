@@ -81,7 +81,8 @@ def _is_secret_configured(blob: str | None) -> bool:
 
 def _mask_provider_block(block: dict[str, Any] | None, *, secret_keys: tuple[str, ...]) -> dict[str, Any]:
     data = dict(block or {})
-    public = {k: v for k, v in data.items() if not k.endswith("_enc")}
+    # Never return a secret, encrypted or (legacy) plaintext: only whether it is set.
+    public = {k: v for k, v in data.items() if not k.endswith("_enc") and k not in secret_keys}
     for secret_key in secret_keys:
         enc_key = f"{secret_key}_enc" if not secret_key.endswith("_enc") else secret_key
         public[f"{secret_key}_configured"] = _is_secret_configured(data.get(enc_key) or data.get(secret_key))

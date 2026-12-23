@@ -231,6 +231,8 @@ export default function FiscalSettingsPanel() {
           app_id: form.prosvasis.app_id,
           series_retail: form.prosvasis.series_retail,
           series_invoice: form.prosvasis.series_invoice,
+          series_credit_retail: form.prosvasis.series_credit_retail,
+          series_credit_invoice: form.prosvasis.series_credit_invoice,
           branch: form.prosvasis.branch,
           default_trdr: form.prosvasis.default_trdr,
           service_mtrl_code: form.prosvasis.service_mtrl_code,
@@ -459,34 +461,49 @@ export default function FiscalSettingsPanel() {
             <SectionHeader
               icon="cloud_sync"
               title="Prosvasis GO"
-              subtitle="Σύνδεση με S1 Cloud API — κωδικοί και σειρές έκδοσης."
+              subtitle="ENTERSOFTONE GO API. Τα στοιχεία τα δίνει η ENTERSOFTONE ή ο συνεργάτης σας. Οι κωδικοί αποθηκεύονται κρυπτογραφημένοι."
             />
             <div className="grid gap-4 sm:grid-cols-2">
               <TextField label="API URL" value={form.prosvasis.api_url} onChange={(v) => setProsvasis({ api_url: v })} />
               <TextField label="App ID" value={form.prosvasis.app_id} onChange={(v) => setProsvasis({ app_id: v })} />
               <SecretField
-                label="S1 Code"
+                label="Username (s1code)"
                 configured={form.prosvasis.s1code_configured}
                 value={secrets.prosvasis_s1code}
                 onChange={(v) => setSecrets((s) => ({ ...s, prosvasis_s1code: v }))}
-                placeholder="Κωδικός S1"
+                placeholder="Username API"
               />
               <SecretField
-                label="Bearer token"
+                label="Token"
                 configured={form.prosvasis.bearer_token_configured}
                 value={secrets.prosvasis_bearer}
                 onChange={(v) => setSecrets((s) => ({ ...s, prosvasis_bearer: v }))}
                 placeholder="Token API"
               />
               <NumberField
-                label="Series retail (αριθμός)"
+                label="Σειρά απόδειξης ΑΠΥ (αριθμός)"
                 value={form.prosvasis.series_retail}
                 onChange={(v) => setProsvasis({ series_retail: v })}
               />
               <NumberField
-                label="Series invoice (αριθμός)"
+                label="Σειρά τιμολογίου ΤΠΥ (αριθμός)"
                 value={form.prosvasis.series_invoice}
                 onChange={(v) => setProsvasis({ series_invoice: v })}
+              />
+              <NumberField
+                label="Σειρά πιστωτικού λιανικής (αριθμός)"
+                value={form.prosvasis.series_credit_retail ?? ''}
+                onChange={(v) => setProsvasis({ series_credit_retail: v })}
+              />
+              <NumberField
+                label="Σειρά πιστωτικού τιμολογίου (αριθμός)"
+                value={form.prosvasis.series_credit_invoice ?? ''}
+                onChange={(v) => setProsvasis({ series_credit_invoice: v })}
+              />
+              <NumberField
+                label="Πελάτης λιανικής (TRDR)"
+                value={form.prosvasis.default_trdr}
+                onChange={(v) => setProsvasis({ default_trdr: v })}
               />
               <NumberField label="Υποκατάστημα (branch)" value={form.prosvasis.branch} onChange={(v) => setProsvasis({ branch: v })} />
               <TextField

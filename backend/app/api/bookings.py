@@ -642,6 +642,12 @@ async def create_guest_booking(
     }
     if body.passengers:
         metadata["passengers"] = body.passengers
+    # Τιμολόγιο / απόδειξη: decides which document the office's fiscal provider issues once
+    # the payment is confirmed server-side (see fiscal_transmission_service).
+    billing = body.billing.model_dump() if body.billing else {"document_type": "receipt"}
+    invoice_vat_id = billing.get("vat_id") if billing.get("document_type") == "invoice" else None
+    metadata["billing"] = billing
+    metadata["document_type"] = billing.get("document_type", "receipt")
     booking_status = BookingStatus.PAID
     payment_status = PaymentStatus.PAID
     if balance > 0:
@@ -689,6 +695,7 @@ async def create_guest_booking(
             seat_label=seat_label,
             passenger_name=passenger_name,
             passenger_email=passenger_email,
+            passenger_vat_id=invoice_vat_id,
             total_price=total,
             amount_paid=paid_now,
             amount_eur=total,

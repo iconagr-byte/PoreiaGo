@@ -489,10 +489,11 @@ def _fiscal_mark_block(booking: dict[str, Any]) -> str:
     rows = [
         _kv_row("MARK", mark, mono=True, emphasize=True),
         _kv_row("Τύπος", kind),
-        _kv_row("Ποσό απόδειξης", amount, emphasize=True),
+        _kv_row("Ποσό", amount, emphasize=True),
         _kv_row("Πάροχος", provider),
     ]
-    return _section("Φορολογική απόδειξη · myDATA", "".join(rows))
+    title = "Τιμολόγιο · myDATA" if str(kind).startswith("Τιμολόγιο") else "Φορολογική απόδειξη · myDATA"
+    return _section(title, "".join(rows))
 
 
 def _passenger_track_block(booking: dict[str, Any]) -> str:
@@ -823,13 +824,14 @@ async def notify_fiscal_receipt_issued(
     invoice_kind: str,
     amount: float,
     provider: str | None = None,
+    document_label: str | None = None,
 ) -> dict[str, Any]:
     """Email customer + admin when a fiscal receipt MARK is issued."""
     enriched = {
         **booking,
         "fiscalMark": mark,
         "fiscal_mark": mark,
-        "fiscalKindLabel": INVOICE_KIND_LABELS.get(invoice_kind, invoice_kind),
+        "fiscalKindLabel": document_label or INVOICE_KIND_LABELS.get(invoice_kind, invoice_kind),
         "fiscalReceiptAmount": amount,
         "fiscalProvider": provider or "",
     }
