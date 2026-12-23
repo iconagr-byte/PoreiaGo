@@ -11,6 +11,8 @@ redis==5.0.3
 pyjwt==2.8.0
 aiosqlite==0.20.0
 cryptography==42.0.5
+# Pin kombu: 5.7+ rejects redis-py 5.0.3, and celery 5.4 cannot install redis-py 6.x.
+kombu==5.6.2
 celery[redis]==5.4.0
 httpx==0.27.0
 email-validator==2.1.1
