@@ -19,6 +19,10 @@ export const PDW_BRIDGE = {
   APPEARANCE_SYNC: 'appearance-sync',
   /** iframe → parent: jump to Themes gallery */
   REQUEST_THEMES: 'request-themes',
+  /** parent → iframe: open the Builder for the left-nav section */
+  OPEN_BUILDER: 'open-builder',
+  /** parent → iframe: close the Builder drawer */
+  CLOSE_BUILDER: 'close-builder',
 };
 
 /**
@@ -142,6 +146,39 @@ export function postPdwScrollToSection(sectionId) {
   postPdwBridge({ type: PDW_BRIDGE.SCROLL_TO_SECTION, section: sectionId });
 }
 
+/** Parent helper: open the preview Builder for a left-nav section. */
+export function postPdwOpenBuilder(sectionId) {
+  if (!sectionId) return;
+  postPdwBridge({ type: PDW_BRIDGE.OPEN_BUILDER, section: sectionId });
+}
+
+/** Parent helper: close the preview Builder drawer. */
+export function postPdwCloseBuilder() {
+  postPdwBridge({ type: PDW_BRIDGE.CLOSE_BUILDER });
+}
+
+/**
+ * Scroll only the preview document. `scrollIntoView` also scrolls overflow
+ * ancestors in the parent studio, which shifts the iframe and leaves a blank pane.
+ */
+function scrollPreviewWindowTo(target, root, behavior, block) {
+  const win = root?.defaultView;
+  if (!win || typeof win.scrollTo !== 'function' || typeof target?.getBoundingClientRect !== 'function') {
+    return false;
+  }
+  const rect = target.getBoundingClientRect();
+  const current = Number(win.scrollY || win.pageYOffset || root.documentElement?.scrollTop || 0) || 0;
+  const viewH = Number(win.innerHeight || 0) || 0;
+  let top = current + (Number(rect.top) || 0);
+  if (block === 'center' && viewH) top -= viewH / 2 - (Number(rect.height) || 0) / 2;
+  if (block === 'end' && viewH) top -= viewH - (Number(rect.height) || 0);
+  const docH = Number(root.documentElement?.scrollHeight || root.body?.scrollHeight || 0) || 0;
+  if (docH && viewH) top = Math.min(top, Math.max(0, docH - viewH));
+  top = Math.max(0, Math.round(top));
+  win.scrollTo({ top, left: 0, behavior });
+  return true;
+}
+
 /**
  * Resolve the first matching scroll target for a Page Design section.
  * @param {string} sectionId
@@ -198,10 +235,7 @@ export function scrollPreviewToSection(sectionId, opts = {}) {
       }
       return true;
     }
-    if (typeof target.scrollIntoView === 'function') {
-      target.scrollIntoView({ behavior, block });
-      return true;
-    }
+    if (scrollPreviewWindowTo(target, root, behavior, block)) return true;
     return false;
   };
 

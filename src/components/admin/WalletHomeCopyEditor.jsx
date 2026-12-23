@@ -184,7 +184,7 @@ export default function WalletHomeCopyEditor({ embedded = false, onSaved } = {})
         </header>
       ) : null}
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className={embedded ? 'grid gap-4' : 'grid gap-4 lg:grid-cols-2'}>
         <div className="space-y-3">
           <label className="block">
             <span className="text-xs font-semibold text-slate-600">Ετικέτα (hook)</span>
@@ -285,7 +285,11 @@ export default function WalletHomeCopyEditor({ embedded = false, onSaved } = {})
           {form.wallet_home_services.map((row, index) => (
             <div
               key={`svc-edit-${index}`}
-              className="rounded-xl border border-slate-200 bg-white p-3 grid gap-2 sm:grid-cols-[7rem_1fr_1fr_auto]"
+              className={
+                embedded
+                  ? 'rounded-xl border border-slate-200 bg-white p-3 grid gap-2'
+                  : 'rounded-xl border border-slate-200 bg-white p-3 grid gap-2 sm:grid-cols-[7rem_1fr_1fr_auto]'
+              }
             >
               <label className="block">
                 <span className="text-[0.65rem] font-semibold text-slate-500">Icon</span>

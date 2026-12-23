@@ -105,7 +105,33 @@ export function PreviewDesignModeProvider({ children, appearance }) {
       // Left-nav → live preview: smooth-scroll to the mapped storefront section.
       // Re-fires when the same nav item is clicked again (parent always posts SCROLL).
       if (msg.type === PDW_BRIDGE.SCROLL_TO_SECTION && msg.section) {
-        scrollPreviewToSection(msg.section, { behavior: 'smooth', block: 'start' });
+        // Instant scroll so the Builder drawer mounts on the section, not on the old offset.
+        scrollPreviewToSection(msg.section, { behavior: 'auto', block: 'start' });
+      }
+      if (msg.type === PDW_BRIDGE.OPEN_BUILDER && msg.section) {
+        setFocusedSection(msg.section);
+        setOpenBuilderState({
+          section: msg.section,
+          instance: null,
+          focusId: null,
+          title: null,
+          initialTab: null,
+        });
+        // The previous Builder unmount used to restore the old scroll offset.
+        // Scroll again after that swap so Footer / Καρτέλες stay in view.
+        const section = msg.section;
+        requestAnimationFrame(() => {
+          scrollPreviewToSection(section, { behavior: 'auto', block: 'start' });
+        });
+      }
+      if (msg.type === PDW_BRIDGE.CLOSE_BUILDER) {
+        setOpenBuilderState({
+          section: null,
+          instance: null,
+          focusId: null,
+          title: null,
+          initialTab: null,
+        });
       }
     });
   }, [enabled]);
@@ -348,12 +374,7 @@ function PreviewBuilderStudio({
 }) {
   const panelRef = useRef(null);
   const closeBtnRef = useRef(null);
-  const scrollYRef = useRef(
-    typeof window !== 'undefined' ? window.scrollY : 0,
-  );
-
   useEffect(() => {
-    scrollYRef.current = typeof window !== 'undefined' ? window.scrollY : 0;
     closeBtnRef.current?.focus?.({ preventScroll: true });
 
     const onKey = (e) => {
@@ -373,13 +394,6 @@ function PreviewBuilderStudio({
     return () => {
       document.removeEventListener('keydown', onKey);
       document.removeEventListener('mousedown', onDoc);
-      if (typeof window !== 'undefined') {
-        window.scrollTo({
-          top: scrollYRef.current,
-          left: 0,
-          behavior: 'auto',
-        });
-      }
     };
   }, [onClose]);
 
@@ -480,7 +494,7 @@ export function PreviewEditableSection({
     ctx.openSection === sectionId ||
     (sectionId === 'hero' && ctx.openSection === 'slider');
   const title = label || ctx.sectionLabel(sectionId);
-  // Stable anchors for left-nav → preview scrollIntoView (also keep data-pdw-editable).
+  // Stable anchors for left-nav preview scroll (also keep data-pdw-editable).
   const anchorId =
     sectionId === 'hero' || sectionId === 'footer' || sectionId === 'trips'
       ? sectionId
