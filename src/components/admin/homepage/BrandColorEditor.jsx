@@ -2,7 +2,7 @@ import { useId, useRef } from 'react';
 
 const ACCENT_PRESETS = ['#0ea5e9', '#0284c7', '#2563eb', '#0d9488', '#059669', '#ea580c', '#c9a227', '#7c3aed', '#e11d48', '#171717'];
 const SECONDARY_PRESETS = ['#1e3a5f', '#0f172a', '#334155', '#0d9488', '#7c3aed', '#78350f', '#7f1d1d', '#1e293b', '#475569', '#020617'];
-const SURFACE_PRESETS = ['#f8fafc', '#ffffff', '#f1f5f9', '#fffbeb', '#fff7ed', '#f0fdfa', '#faf5ff', '#fefce8', '#f8fafc', '#eef2ff'];
+const SURFACE_PRESETS = ['#f8fafc', '#ffffff', '#f1f5f9', '#fffbeb', '#fff7ed', '#f0fdfa', '#faf5ff', '#fefce8', '#eef2ff'];
 
 function normalizeHex(value, fallback = '#0ea5e9') {
   const raw = String(value || '').trim();

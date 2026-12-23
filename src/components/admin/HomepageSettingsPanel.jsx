@@ -32,6 +32,8 @@ import { pushHomepagePreviewDraft } from '../../lib/homepage/homepagePreview.js'
 import {
   PDW_BRIDGE,
   postPdwBridge,
+  postPdwCloseBuilder,
+  postPdwOpenBuilder,
   postPdwScrollToSection,
   subscribePdwBridge,
 } from '../../lib/homepage/pageDesignBridge.js';
@@ -639,10 +641,13 @@ export default function HomepageSettingsPanel({ initialDesignPage } = {}) {
       if (next === DEFAULT_SECTION) params.delete('section');
       else params.set('section', next);
       setSearchParams(params, { replace: true });
-      // Left-nav clicks scroll the preview. Builder opens from the iframe must NOT
-      // scroll — «Γενικά» maps to hero and was yanking the page to the top.
-      if (scroll && designPage === 'home') {
+      // Left-nav clicks scroll the preview and open that section's Builder.
+      // Builder opens from the iframe must NOT scroll — «Γενικά» maps to hero
+      // and was yanking the page to the top.
+      if (scroll && (designPage === 'home' || designPage === 'rent')) {
         postPdwScrollToSection(next);
+        if (isPageDesignBuilderSection(designPage, next)) postPdwOpenBuilder(next);
+        else postPdwCloseBuilder();
       }
     },
     [designPage, navSections, searchParams, setSearchParams],

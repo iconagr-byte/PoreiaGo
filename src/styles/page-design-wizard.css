@@ -781,6 +781,7 @@
   align-items: stretch;
   justify-content: center;
   overflow: hidden;
+  overflow: clip;
 }
 
 .page-design-wizard__preview-stage[data-viewport='desktop'] {
@@ -811,6 +812,7 @@
 .page-design-wizard__preview-scaler {
   position: relative;
   overflow: hidden;
+  overflow: clip;
   flex-shrink: 0;
   align-self: center;
   transition: width 0.22s ease, height 0.22s ease;
@@ -862,6 +864,15 @@
   height: min(78vh, 42rem);
   border-radius: 20px 20px 0 0;
   box-shadow: 0 -12px 40px rgba(15, 23, 42, 0.28);
+}
+
+@media (max-width: 1099px) {
+  /* Full preview on a phone needs a definite height. min-height alone lets
+     percentage children collapse to the iframe default. */
+  .page-design-wizard__studio.is-layout-preview .page-design-wizard__preview-pane {
+    height: min(72dvh, 40rem);
+    min-height: 24rem;
+  }
 }
 
 .page-design-wizard__exit-preview {

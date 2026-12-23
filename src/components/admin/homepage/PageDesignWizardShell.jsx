@@ -145,6 +145,16 @@ export default function PageDesignWizardShell({
 
   const wantsSplitButNarrow = layoutMode === 'split' && !wideEnough;
 
+  useEffect(() => {
+    if (effectiveLayout !== 'preview' || wideEnough) return undefined;
+    const frame = window.requestAnimationFrame(() => {
+      document
+        .querySelector('.page-design-wizard__preview-pane')
+        ?.scrollIntoView({ block: 'start', behavior: 'auto' });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [effectiveLayout, wideEnough]);
+
   const heroClass =
     designPage === 'rent'
       ? 'page-design-wizard__hero is-rent'

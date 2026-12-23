@@ -13,6 +13,7 @@ function installDom(html = '') {
       tagName: tag.toUpperCase(),
       id: sel.startsWith('#') ? sel.slice(1) : '',
       scrollIntoView: vi.fn(),
+      getBoundingClientRect: () => ({ top: 420, height: 180, bottom: 600, left: 0, right: 320, width: 320 }),
       getAttribute: (name) => el._attrs?.[name],
       _attrs: {},
     };
@@ -22,9 +23,9 @@ function installDom(html = '') {
 
   const document = {
     scrollingElement: { scrollTo: vi.fn() },
-    documentElement: { scrollTo: vi.fn() },
+    documentElement: { scrollTo: vi.fn(), scrollTop: 0, scrollHeight: 2400 },
     body: { scrollTo: vi.fn() },
-    defaultView: { scrollTo: vi.fn() },
+    defaultView: { scrollTo: vi.fn(), scrollY: 0, innerHeight: 800 },
     querySelector: (sel) => {
       if (html.includes(sel) || elements.has(sel)) {
         return makeEl(sel);
@@ -112,7 +113,8 @@ describe('pageDesignBridge scroll targets', () => {
     expect(mod.scrollPreviewToSection('hero', { root: document })).toBe(true);
     expect(mod.scrollPreviewToSection('slider', { root: document })).toBe(true);
     const hero = elements.get('[data-pdw-editable="hero"]');
-    expect(hero.scrollIntoView).toHaveBeenCalled();
+    expect(hero.scrollIntoView).not.toHaveBeenCalled();
+    expect(document.defaultView.scrollTo).toHaveBeenCalled();
   });
 
   it('scrolls trips / footer / branding to matching anchors', async () => {
@@ -123,8 +125,11 @@ describe('pageDesignBridge scroll targets', () => {
     expect(mod.scrollPreviewToSection('trips', { root: document })).toBe(true);
     expect(mod.scrollPreviewToSection('footer', { root: document })).toBe(true);
     expect(mod.scrollPreviewToSection('branding', { root: document })).toBe(true);
-    expect(elements.get('[data-pdw-editable="trips"]').scrollIntoView).toHaveBeenCalled();
-    expect(elements.get('[data-pdw-editable="footer"]').scrollIntoView).toHaveBeenCalled();
-    expect(elements.get('[data-pdw-brand]').scrollIntoView).toHaveBeenCalled();
+    expect(elements.get('[data-pdw-editable="trips"]').scrollIntoView).not.toHaveBeenCalled();
+    expect(elements.get('[data-pdw-editable="footer"]').scrollIntoView).not.toHaveBeenCalled();
+    expect(elements.get('[data-pdw-brand]').scrollIntoView).not.toHaveBeenCalled();
+    expect(document.defaultView.scrollTo).toHaveBeenCalled();
+    expect(mod.PDW_BRIDGE.OPEN_BUILDER).toBe('open-builder');
+    expect(mod.PDW_BRIDGE.CLOSE_BUILDER).toBe('close-builder');
   });
 });
