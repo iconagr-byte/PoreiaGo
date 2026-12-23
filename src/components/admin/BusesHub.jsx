@@ -11,6 +11,7 @@ import {
 import { isFleetOpsSubTab } from '../../lib/admin/fleetOpsHub.js';
 import AdminMenuFade from './AdminMenuFade.jsx';
 import AdminResizableRail from './AdminResizableRail.jsx';
+import IosMenuWheel from './IosMenuWheel.jsx';
 
 const RAIL_ACTIVE = {
   emerald: 'border-emerald-300 bg-emerald-50 shadow-sm',
@@ -43,17 +44,6 @@ const RAIL_ICON_IDLE = {
   amber: 'bg-amber-100 text-amber-800',
   rose: 'bg-rose-100 text-rose-700',
   blue: 'bg-blue-100 text-blue-700',
-};
-
-const CHIP_ACTIVE = {
-  emerald: 'bg-emerald-600 text-white border-emerald-600',
-  violet: 'bg-violet-600 text-white border-violet-600',
-  sky: 'bg-sky-600 text-white border-sky-600',
-  cyan: 'bg-cyan-600 text-white border-cyan-600',
-  indigo: 'bg-indigo-600 text-white border-indigo-600',
-  amber: 'bg-amber-600 text-white border-amber-600',
-  rose: 'bg-rose-600 text-white border-rose-600',
-  blue: 'bg-blue-600 text-white border-blue-600',
 };
 
 /**
@@ -122,7 +112,7 @@ export default function BusesHub({ activeTab, onNavigate, children }) {
           defaultWidth={336}
           expandLabel="Μενού εκδρομών"
         >
-          <div className="rounded-[24px] lg:rounded-l-none border border-black/[0.06] lg:border-l-0 bg-white/95 backdrop-blur-md shadow-[0_10px_30px_rgba(15,23,42,0.05)] p-3.5 sm:p-4 space-y-4">
+          <div className="rounded-[24px] lg:rounded-l-none border border-black/[0.06] lg:border-l-0 bg-white lg:bg-white/95 lg:backdrop-blur-md shadow-[0_10px_30px_rgba(15,23,42,0.05)] p-3.5 sm:p-4 space-y-4">
             <div className="px-1.5 pt-0.5">
               <p className="text-xs font-bold uppercase tracking-wide text-sky-700/80">Εκδρομές</p>
               <p className="text-base font-bold text-on-surface mt-0.5">Στόλος & κρατήσεις</p>
@@ -131,27 +121,12 @@ export default function BusesHub({ activeTab, onNavigate, children }) {
               </p>
             </div>
 
-            <div className="flex lg:hidden gap-2 overflow-x-auto pb-1 -mx-0.5 px-0.5">
-              {tabs.map((t) => {
-                const isActive = t.id === railTab;
-                const accent = t.accent || 'sky';
-                return (
-                  <button
-                    key={t.id}
-                    type="button"
-                    onClick={() => selectTab(t.id)}
-                    className={`shrink-0 inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-xs font-bold border transition ${
-                      isActive
-                        ? CHIP_ACTIVE[accent] || CHIP_ACTIVE.sky
-                        : 'bg-white text-on-surface-variant border-black/[0.08]'
-                    }`}
-                  >
-                    <span className="material-symbols-outlined text-[16px]">{t.icon}</span>
-                    {t.label}
-                  </button>
-                );
-              })}
-            </div>
+            <IosMenuWheel
+              label="Εκδρομές"
+              activeId={railTab}
+              onSelect={selectTab}
+              items={tabs.map((t) => ({ id: t.id, icon: t.icon, label: t.label }))}
+            />
 
             <ul className="hidden lg:block space-y-1.5">
               {tabs.map((t, index) => {
