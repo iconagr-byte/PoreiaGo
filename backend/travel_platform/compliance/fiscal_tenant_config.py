@@ -22,6 +22,8 @@ class ProsvasisTenantConfig:
     default_trdr: int = 1
     service_mtrl_code: str | None = None
     payment_codes: dict[str, str] | None = None
+    series_credit_retail: int | None = None
+    series_credit_invoice: int | None = None
 
 
 @dataclass(frozen=True)
@@ -69,6 +71,13 @@ def _decrypt_field(blob: str | None) -> str:
     if blob.startswith("enc:"):
         return decrypt_fiscal_secret(blob[4:])
     return blob
+
+
+def _optional_int(value: Any) -> int | None:
+    try:
+        return int(value) if value not in (None, "") else None
+    except (TypeError, ValueError):
+        return None
 
 
 def _parse_einvoicing_block(raw: dict[str, Any], *, default_url: str) -> EinvoicingTenantConfig:
@@ -122,6 +131,8 @@ def load_tenant_fiscal_config(settings_json: str | None) -> TenantFiscalConfig |
             default_trdr=int(prosvasis_raw.get("default_trdr") or 1),
             service_mtrl_code=prosvasis_raw.get("service_mtrl_code"),
             payment_codes=prosvasis_raw.get("payment_codes"),
+            series_credit_retail=_optional_int(prosvasis_raw.get("series_credit_retail")),
+            series_credit_invoice=_optional_int(prosvasis_raw.get("series_credit_invoice")),
         )
 
     epsilon_raw = fiscal.get("epsilon")

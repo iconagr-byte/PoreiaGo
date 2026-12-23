@@ -232,6 +232,9 @@ async def _notify_fiscal_receipt_issued(session: AsyncSession, invoice: FiscalIn
             invoice_kind=invoice.invoice_kind.value,
             amount=float(invoice.amount),
             provider=str(provider) if provider else None,
+            document_label=(
+                "Τιμολόγιο παροχής υπηρεσιών" if booking.passenger_vat_id else "Απόδειξη παροχής υπηρεσιών"
+            ),
         )
         await notify_fiscal_receipt_sms(
             admin_view,

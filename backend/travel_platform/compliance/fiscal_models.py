@@ -79,6 +79,14 @@ class BookingFiscalData(BaseModel):
     counterpart_vat: str | None = Field(default=None, min_length=9, max_length=9)
     counterpart_country: str = Field(default="GR", min_length=2, max_length=2)
     counterpart_name: str | None = None
+    counterpart_address: str | None = None
+    counterpart_city: str | None = None
+    counterpart_zip: str | None = None
+    counterpart_tax_office: str | None = None  # ΔΟΥ
+
+    # Provider-side document id from an earlier attempt that created the document but
+    # did not get a MARK yet. Lets a retry fetch the MARK instead of issuing a duplicate.
+    provider_document_id: str | None = None
 
     booking_reference: str | None = None
     income_classification_type: str = Field(default="E3_561_003")

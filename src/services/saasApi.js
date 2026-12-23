@@ -402,6 +402,10 @@ export async function saasCreateGuestBooking(payload) {
   if (Array.isArray(payload.passengers) && payload.passengers.length) {
     body.passengers = payload.passengers;
   }
+  // Τιμολόγιο / απόδειξη (validated again on the server).
+  if (payload.billing && typeof payload.billing === 'object') {
+    body.billing = payload.billing;
+  }
   // When the shopper is logged into My Wallet, stamp the booking with their
   // account so the office CRM / wallet know who booked (no re-entry of identity).
   const headers = { 'Content-Type': 'application/json' };

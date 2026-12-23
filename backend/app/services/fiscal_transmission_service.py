@@ -127,6 +127,8 @@ def build_booking_fiscal_data(
         )
     trip_title = (booking.metadata_json or {}).get("trip_title") if booking.metadata_json else None
     meta = booking.metadata_json if isinstance(booking.metadata_json, dict) else {}
+    billing_raw = meta.get("billing")
+    billing = {k: str(v).strip()[:200] for k, v in billing_raw.items() if v} if isinstance(billing_raw, dict) else {}
     description = build_line_description(
         invoice.invoice_kind,
         trip_title,
@@ -146,7 +148,16 @@ def build_booking_fiscal_data(
         payment_method=infer_platform_payment_method(booking, payload),
         booking_reference=booking.reference_code,
         counterpart_vat=booking.passenger_vat_id,
-        counterpart_name=booking.passenger_name if document_category == FiscalDocumentCategory.INVOICE else None,
+        counterpart_name=(
+            (billing.get("company_name") or booking.passenger_name)
+            if document_category in (FiscalDocumentCategory.INVOICE, FiscalDocumentCategory.CREDIT_NOTE_INVOICE)
+            else None
+        ),
+        counterpart_address=billing.get("address") or None,
+        counterpart_city=billing.get("city") or None,
+        counterpart_zip=billing.get("zip") or None,
+        counterpart_tax_office=billing.get("tax_office") or None,
+        customer_phone=getattr(booking, "passenger_phone", None) or None,
         customer_name=booking.passenger_name,
         customer_email=booking.passenger_email,
         service_item_code=meta.get("service_item_code"),
@@ -202,6 +213,27 @@ async def apply_transmission_result(
         mark,
         invoice.id,
     )
+
+
+async def _remember_provider_document_id(tenant_id: UUID, submission_id: UUID, document_id: str) -> None:
+    """Persist the provider's document id in its own transaction, so a retry after a failure
+    (whose outer transaction rolls back) asks for the MARK instead of issuing a duplicate."""
+    try:
+        from app.core.auth_deps import apply_tenant_rls
+        from app.core.database import AsyncSessionLocal
+
+        async with AsyncSessionLocal() as db:
+            await apply_tenant_rls(db, tenant_id)
+            row = await db.scalar(select(AadeSubmission).where(AadeSubmission.id == submission_id))
+            if row is not None:
+                data = dict(row.payload_json or {})
+                data["provider_document_id"] = document_id
+                row.payload_json = data
+                await db.commit()
+    except Exception:
+        logger.exception(
+            "Could not persist provider document id submission=%s doc=%s", submission_id, document_id
+        )
 
 
 class FiscalTransmissionService:
@@ -275,7 +307,16 @@ class FiscalTransmissionService:
         )
         provider_name = factory.provider.value
         started = time.perf_counter()
-        result = await factory.issue_invoice(fiscal_data)
+        prior_doc_id = str(payload.get("provider_document_id") or "").strip()
+        if prior_doc_id and provider_name == "prosvasis":
+            fiscal_data = fiscal_data.model_copy(update={"provider_document_id": prior_doc_id})
+        try:
+            result = await factory.issue_invoice(fiscal_data)
+        except FiscalAPIError as exc:
+            doc_id = str((getattr(exc, "details", None) or {}).get("provider_document_id") or "").strip()
+            if doc_id and doc_id != prior_doc_id:
+                await _remember_provider_document_id(submission.tenant_id, submission_id, doc_id)
+            raise
         try:
             from app.observability.fiscal_metrics import record_provider_call
 

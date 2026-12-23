@@ -4,7 +4,9 @@ from datetime import datetime
 from decimal import Decimal
 from uuid import UUID
 
-from pydantic import BaseModel, EmailStr, Field, model_validator
+from typing import Literal
+
+from pydantic import BaseModel, EmailStr, Field, field_validator, model_validator
 
 
 class LoginRequest(BaseModel):
@@ -62,6 +64,61 @@ class GuestBookingLookup(BaseModel):
     reference_code: str = Field(min_length=4, max_length=32)
 
 
+def is_valid_greek_afm(value: str) -> bool:
+    """Greek ΑΦΜ: 9 digits, not all zeros, mod-11 check digit."""
+    if len(value) != 9 or not value.isdigit() or value == "000000000":
+        return False
+    total = sum(int(d) * (2 ** (8 - i)) for i, d in enumerate(value[:8]))
+    return (total % 11) % 10 == int(value[8])
+
+
+class GuestBillingDetails(BaseModel):
+    """Τιμολόγιο ή απόδειξη, chosen by the customer at checkout."""
+
+    document_type: Literal["receipt", "invoice"] = "receipt"
+    vat_id: str | None = Field(None, max_length=12)
+    company_name: str | None = Field(None, max_length=200)
+    profession: str | None = Field(None, max_length=200)
+    tax_office: str | None = Field(None, max_length=100)
+    address: str | None = Field(None, max_length=200)
+    city: str | None = Field(None, max_length=100)
+    zip: str | None = Field(None, max_length=10)
+
+    @field_validator("vat_id", "company_name", "profession", "tax_office", "address", "city", "zip", mode="before")
+    @classmethod
+    def _strip(cls, value: object) -> object:
+        if isinstance(value, str):
+            value = " ".join(value.split())
+            return value or None
+        return value
+
+    @model_validator(mode="after")
+    def _invoice_needs_details(self):
+        if self.document_type == "invoice":
+            vat = (self.vat_id or "").upper().removeprefix("EL").removeprefix("GR")
+            if not is_valid_greek_afm(vat):
+                raise ValueError("Μη έγκυρο ΑΦΜ για τιμολόγιο.")
+            self.vat_id = vat
+            missing = [
+                label
+                for label, val in (
+                    ("Επωνυμία", self.company_name),
+                    ("ΔΟΥ", self.tax_office),
+                    ("Διεύθυνση", self.address),
+                    ("Πόλη", self.city),
+                    ("ΤΚ", self.zip),
+                )
+                if not val
+            ]
+            if missing:
+                raise ValueError("Για τιμολόγιο συμπληρώστε: " + ", ".join(missing))
+        else:
+            # A receipt carries no business details: drop anything sent by mistake.
+            self.vat_id = self.company_name = self.profession = self.tax_office = None
+            self.address = self.city = self.zip = None
+        return self
+
+
 class GuestBookingCreate(BaseModel):
     """B2C / office checkout — no JWT; tenant_id scopes the organization.
 
@@ -89,6 +146,7 @@ class GuestBookingCreate(BaseModel):
     source: str | None = None
     agent_name: str | None = None
     departure_at: str | None = None
+    billing: GuestBillingDetails | None = None
 
     @model_validator(mode="after")
     def _validate_amounts(self):
@@ -761,6 +819,8 @@ class ProsvasisFiscalSettingsPublic(BaseModel):
     default_trdr: int = 1
     service_mtrl_code: str = ""
     payment_codes: dict[str, str] = Field(default_factory=dict)
+    series_credit_retail: int | None = None
+    series_credit_invoice: int | None = None
     s1code_configured: bool = False
     bearer_token_configured: bool = False
 
@@ -809,6 +869,29 @@ class ProsvasisFiscalSettingsUpdate(BaseModel):
     default_trdr: int | None = None
     service_mtrl_code: str | None = None
     payment_codes: dict[str, str] | None = None
+    series_credit_retail: int | None = None
+    series_credit_invoice: int | None = None
+
+    @field_validator("api_url")
+    @classmethod
+    def _prosvasis_host_only(cls, value: str | None) -> str | None:
+        # Office credentials may only ever go to ENTERSOFTONE's own API hosts.
+        if value is None or not value.strip():
+            return None
+        from urllib.parse import urlsplit
+
+        parts = urlsplit(value.strip())
+        host = (parts.hostname or "").lower()
+        if (
+            parts.scheme != "https"
+            or parts.username
+            or parts.password
+            or parts.port not in (None, 443)
+            or parts.path not in ("", "/")
+            or not (host == "s1cloud.net" or host.endswith(".s1cloud.net"))
+        ):
+            raise ValueError("Το API URL του Prosvasis GO πρέπει να είναι https://go.s1cloud.net")
+        return f"https://{host}"
 
 
 class EpsilonFiscalSettingsUpdate(BaseModel):

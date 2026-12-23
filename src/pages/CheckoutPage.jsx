@@ -59,6 +59,22 @@ import { usePublicOfficeTrip } from '../hooks/usePublicOfficeTrip.js';
 import GreekFriendlyNameInput from '../components/checkout/GreekFriendlyNameInput.jsx';
 import CheckoutCardPaymentFields from '../components/checkout/CheckoutCardPaymentFields.jsx';
 
+/** Greek ΑΦΜ: 9 digits with mod-11 check digit (server re-checks). */
+function normalizeAfm(value) {
+  return String(value || '')
+    .toUpperCase()
+    .replace(/^(EL|GR)/, '')
+    .replace(/\D/g, '');
+}
+
+function isValidGreekAfm(value) {
+  const afm = normalizeAfm(value);
+  if (!/^\d{9}$/.test(afm) || afm === '000000000') return false;
+  let sum = 0;
+  for (let i = 0; i < 8; i += 1) sum += Number(afm[i]) * 2 ** (8 - i);
+  return (sum % 11) % 10 === Number(afm[8]);
+}
+
 export default function CheckoutPage() {
   const { tripId } = useParams();
   const navigate = useNavigate();
@@ -87,6 +103,22 @@ export default function CheckoutPage() {
     cvv: '',
   });
   const [companionNames, setCompanionNames] = useState([]);
+  // Τιμολόγιο ή απόδειξη: issued automatically after the payment is confirmed by the server.
+  const [billing, setBilling] = useState({
+    document_type: 'receipt',
+    vat_id: '',
+    company_name: '',
+    profession: '',
+    tax_office: '',
+    address: '',
+    city: '',
+    zip: '',
+  });
+  const isInvoice = billing.document_type === 'invoice';
+  const setBillingField = (field) => (e) => {
+    const { value } = e.target;
+    setBilling((prev) => ({ ...prev, [field]: value }));
+  };
   const cardFieldsRef = useRef(null);
   const [loginOpen, setLoginOpen] = useState(false);
   const [accountReady, setAccountReady] = useState(
@@ -352,6 +384,25 @@ export default function CheckoutPage() {
         return false;
       }
     }
+    if (isInvoice) {
+      if (!isValidGreekAfm(billing.vat_id)) {
+        toast.error('Μη έγκυρο ΑΦΜ για τιμολόγιο');
+        return false;
+      }
+      const missing = [
+        ['Επωνυμία', billing.company_name],
+        ['ΔΟΥ', billing.tax_office],
+        ['Διεύθυνση', billing.address],
+        ['Πόλη', billing.city],
+        ['ΤΚ', billing.zip],
+      ]
+        .filter(([, v]) => !String(v || '').trim())
+        .map(([label]) => label);
+      if (missing.length) {
+        toast.error(`Για τιμολόγιο συμπληρώστε: ${missing.join(', ')}`);
+        return false;
+      }
+    }
     return true;
   };
 
@@ -409,6 +460,9 @@ export default function CheckoutPage() {
           email: form.email,
           phone: form.phone,
           passengers,
+          billing: isInvoice
+            ? { ...billing, vat_id: normalizeAfm(billing.vat_id) }
+            : { document_type: 'receipt' },
         },
         paymentMethod,
         bankAccountId: selectedBankAccount?.id || null,
@@ -696,6 +750,115 @@ export default function CheckoutPage() {
                       </label>
                     ))}
                   </div>
+                </div>
+              ) : null}
+            </section>
+
+            <section className="bg-surface-container-lowest rounded-2xl border border-black/[0.05] p-5 md:p-6 shadow-sm">
+              <h2 className="font-bold text-on-surface mb-1 flex items-center gap-2">
+                <span className="material-symbols-outlined text-primary">receipt_long</span>
+                Παραστατικό
+              </h2>
+              <p className="text-xs text-on-surface-variant mb-4">
+                Εκδίδεται αυτόματα και σας αποστέλλεται με email μόλις επιβεβαιωθεί η πληρωμή.
+              </p>
+              <div className="grid grid-cols-2 gap-3" role="radiogroup" aria-label="Είδος παραστατικού">
+                {[
+                  ['receipt', 'Απόδειξη'],
+                  ['invoice', 'Τιμολόγιο'],
+                ].map(([value, label]) => (
+                  <button
+                    key={value}
+                    type="button"
+                    role="radio"
+                    aria-checked={billing.document_type === value}
+                    onClick={() => setBilling((prev) => ({ ...prev, document_type: value }))}
+                    className={`rounded-xl border px-4 py-3 text-sm font-bold ${
+                      billing.document_type === value
+                        ? 'border-primary bg-primary/[0.08] text-primary'
+                        : 'border-surface-container bg-surface-container-low text-on-surface'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              {isInvoice ? (
+                <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <label className="block">
+                    <span className="font-bold text-on-surface-variant text-xs uppercase">ΑΦΜ</span>
+                    <input
+                      name="billing-vat-id"
+                      value={billing.vat_id}
+                      onChange={setBillingField('vat_id')}
+                      className="mt-1 w-full rounded-xl border border-surface-container bg-surface-container-low px-3 py-2.5 text-base focus:ring-2 focus:ring-primary focus:outline-none"
+                      required
+                      inputMode="numeric"
+                      maxLength={11}
+                      placeholder="9 ψηφία"
+                    />
+                  </label>
+                  <label className="block">
+                    <span className="font-bold text-on-surface-variant text-xs uppercase">ΔΟΥ</span>
+                    <input
+                      name="billing-tax-office"
+                      value={billing.tax_office}
+                      onChange={setBillingField('tax_office')}
+                      className="mt-1 w-full rounded-xl border border-surface-container bg-surface-container-low px-3 py-2.5 text-base focus:ring-2 focus:ring-primary focus:outline-none"
+                      required
+                    />
+                  </label>
+                  <label className="block sm:col-span-2">
+                    <span className="font-bold text-on-surface-variant text-xs uppercase">Επωνυμία</span>
+                    <input
+                      name="billing-company-name"
+                      value={billing.company_name}
+                      onChange={setBillingField('company_name')}
+                      className="mt-1 w-full rounded-xl border border-surface-container bg-surface-container-low px-3 py-2.5 text-base focus:ring-2 focus:ring-primary focus:outline-none"
+                      required
+                    />
+                  </label>
+                  <label className="block sm:col-span-2">
+                    <span className="font-bold text-on-surface-variant text-xs uppercase">Επάγγελμα / δραστηριότητα</span>
+                    <input
+                      name="billing-profession"
+                      value={billing.profession}
+                      onChange={setBillingField('profession')}
+                      className="mt-1 w-full rounded-xl border border-surface-container bg-surface-container-low px-3 py-2.5 text-base focus:ring-2 focus:ring-primary focus:outline-none"
+                    />
+                  </label>
+                  <label className="block sm:col-span-2">
+                    <span className="font-bold text-on-surface-variant text-xs uppercase">Διεύθυνση</span>
+                    <input
+                      name="billing-address"
+                      value={billing.address}
+                      onChange={setBillingField('address')}
+                      className="mt-1 w-full rounded-xl border border-surface-container bg-surface-container-low px-3 py-2.5 text-base focus:ring-2 focus:ring-primary focus:outline-none"
+                      required
+                    />
+                  </label>
+                  <label className="block">
+                    <span className="font-bold text-on-surface-variant text-xs uppercase">Πόλη</span>
+                    <input
+                      name="billing-city"
+                      value={billing.city}
+                      onChange={setBillingField('city')}
+                      className="mt-1 w-full rounded-xl border border-surface-container bg-surface-container-low px-3 py-2.5 text-base focus:ring-2 focus:ring-primary focus:outline-none"
+                      required
+                    />
+                  </label>
+                  <label className="block">
+                    <span className="font-bold text-on-surface-variant text-xs uppercase">ΤΚ</span>
+                    <input
+                      name="billing-zip"
+                      value={billing.zip}
+                      onChange={setBillingField('zip')}
+                      className="mt-1 w-full rounded-xl border border-surface-container bg-surface-container-low px-3 py-2.5 text-base focus:ring-2 focus:ring-primary focus:outline-none"
+                      required
+                      inputMode="numeric"
+                      maxLength={10}
+                    />
+                  </label>
                 </div>
               ) : null}
             </section>

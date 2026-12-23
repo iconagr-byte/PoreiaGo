@@ -84,18 +84,15 @@ class ProsvasisPayloadTests(unittest.TestCase):
         self.assertEqual(payload["appId"], "703")
         self.assertEqual(payload["token"], "secret-token")
 
-    def test_parse_success_response_returns_unified_fields(self):
+    def test_old_single_call_parser_never_invents_a_mark(self):
         response = {
             "success": True,
             "id": 99881,
-            "data": {"SALDOC": [{"CMPFINCODE": "400000012345678", "FINDOC": "uid-abc"}]},
+            "data": {"SALDOC": [{"CMPFINCODE": "BK-007", "FINDOC": "uid-abc"}]},
         }
-        result = ProsvasisStrategy.parse_response_json(response)
-        self.assertTrue(result["success"])
-        self.assertEqual(result["provider"], FiscalProvider.PROSVASIS.value)
-        self.assertEqual(result["document_id"], "99881")
-        self.assertEqual(result["mark"], "400000012345678")
-        self.assertEqual(result["uid"], "uid-abc")
+        with self.assertRaises(FiscalAPIError) as ctx:
+            ProsvasisStrategy.parse_response_json(response)
+        self.assertEqual(ctx.exception.details["provider_document_id"], "99881")
 
 
 class EpsilonPayloadTests(unittest.TestCase):
@@ -183,24 +180,22 @@ class SoftOneImpactPayloadTests(unittest.TestCase):
 
 
 class ProviderTransmitTests(unittest.IsolatedAsyncioTestCase):
-    async def test_prosvasis_transmit_uses_bearer_header(self):
-        strategy = ProsvasisStrategy(api_url="https://example.test")
-        mock_response = MagicMock()
-        mock_response.json.return_value = {
-            "success": True,
-            "id": 55,
-            "data": {"SALDOC": [{"CMPFINCODE": "MARK-55", "FINDOC": "UID-55"}]},
-        }
-        mock_response.raise_for_status = MagicMock()
+    async def test_prosvasis_transmit_uses_s1code_header_and_einvoice_mark(self):
+        saldoc = MagicMock()
+        saldoc.json.return_value = {"success": True, "id": 55}
+        saldoc.raise_for_status = MagicMock()
+        einv = MagicMock()
+        einv.json.return_value = {"success": True, "data": {"mark": 400001234567890, "uid": "UID-55"}}
+        einv.raise_for_status = MagicMock()
 
         mock_client = AsyncMock()
-        mock_client.post = AsyncMock(return_value=mock_response)
+        mock_client.post = AsyncMock(side_effect=[saldoc, einv])
 
         config = type(
             "Cfg",
             (),
             {
-                "api_url": "https://example.test",
+                "api_url": "https://go.s1cloud.net",
                 "app_id": "703",
                 "s1code": "user-1",
                 "bearer_token": "bearer-xyz",
@@ -213,14 +208,13 @@ class ProviderTransmitTests(unittest.IsolatedAsyncioTestCase):
             },
         )()
 
-        result = await ProsvasisStrategy(api_url="https://example.test", client=mock_client).transmit(
-            _sample_data(),
-            config,
-        )
+        result = await ProsvasisStrategy(client=mock_client).transmit(_sample_data(), config)
         self.assertTrue(result["success"])
-        headers = mock_client.post.await_args.kwargs["headers"]
-        self.assertEqual(headers["Authorization"], "Bearer bearer-xyz")
-        self.assertEqual(result["mark"], "MARK-55")
+        headers = mock_client.post.await_args_list[0].kwargs["headers"]
+        self.assertEqual(headers["s1code"], "user-1")
+        self.assertNotIn("Authorization", headers)
+        self.assertEqual(result["mark"], "400001234567890")
+        self.assertEqual(result["document_id"], "55")
 
     async def test_epsilon_transmit_posts_insert_documents(self):
         mock_response = MagicMock()
