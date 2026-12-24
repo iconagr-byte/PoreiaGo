@@ -67,10 +67,18 @@ const SHARED_NAV_ACCENTS = {
   email_templates: 'violet',
 };
 
-function ZoneHeader({ tone, title }) {
+function ZoneHeader({ tone, icon, title, subtitle }) {
   return (
     <div className={`admin-nav-zone-head admin-nav-zone-head--${tone}`}>
-      <p className="admin-nav-zone-title">{title}</p>
+      <span className="admin-nav-zone-icon" aria-hidden>
+        <span className="material-symbols-outlined" style={{ fontVariationSettings: "'FILL' 1" }}>
+          {icon}
+        </span>
+      </span>
+      <div className="min-w-0">
+        <p className="admin-nav-zone-title">{title}</p>
+        {subtitle ? <p className="admin-nav-zone-sub">{subtitle}</p> : null}
+      </div>
     </div>
   );
 }
@@ -529,14 +537,24 @@ export default function SortableSidebarNav({
 
         {rentOnly ? (
           <div className="admin-nav-zone admin-nav-zone--shared">
-            <ZoneHeader tone="shared" title={officeLabel} />
+            <ZoneHeader
+              tone="shared"
+              icon="apartment"
+              title={officeLabel}
+              subtitle={t('hub_settings_sub_office')}
+            />
             {renderItemList(mainItems, 'main', { cardStyle: true })}
           </div>
         ) : (
           <>
             {showSharedZone ? (
               <div className="admin-nav-zone admin-nav-zone--shared admin-nav-zone--shared-cards">
-                <ZoneHeader tone="shared" title={officeLabel} />
+                <ZoneHeader
+                  tone="shared"
+                  icon="hub"
+                  title={officeLabel}
+                  subtitle={t('hub_settings_sub_office')}
+                />
                 {renderItemList(sharedItems, 'main', { cardStyle: true })}
               </div>
             ) : null}
@@ -593,7 +611,9 @@ export default function SortableSidebarNav({
             aria-current={busesHubActive ? 'page' : undefined}
           >
             <span className="admin-nav-service-card-icon" aria-hidden>
-              <span className="material-symbols-outlined">directions_bus</span>
+              <span className="material-symbols-outlined" style={{ fontVariationSettings: "'FILL' 1" }}>
+                directions_bus
+              </span>
             </span>
             <span className="admin-nav-service-card-copy">
               <span className="admin-nav-service-card-title">{t('hub_buses')}</span>
@@ -614,11 +634,16 @@ export default function SortableSidebarNav({
             title={t('hub_rent_title')}
             aria-current={rentDeskActive ? 'page' : undefined}
           >
+            <span className="admin-nav-service-card-glow" aria-hidden />
             <span className="admin-nav-service-card-icon" aria-hidden>
-              <span className="material-symbols-outlined">directions_car</span>
+              <span className="material-symbols-outlined" style={{ fontVariationSettings: "'FILL' 1" }}>
+                directions_car
+              </span>
             </span>
             <span className="admin-nav-service-card-copy">
+              <span className="admin-nav-service-card-kicker">{t('hub_rent_kicker')}</span>
               <span className="admin-nav-service-card-title">{t('hub_rent')}</span>
+              <span className="admin-nav-service-card-sub">{t('hub_rent_sub')}</span>
             </span>
             <span className="material-symbols-outlined admin-nav-service-card-chevron" aria-hidden>
               chevron_right
@@ -636,10 +661,16 @@ export default function SortableSidebarNav({
           aria-current={settingsActive ? 'page' : undefined}
         >
           <span className="admin-nav-service-card-icon" aria-hidden>
-            <span className="material-symbols-outlined">settings</span>
+            <span className="material-symbols-outlined" style={{ fontVariationSettings: "'FILL' 1" }}>
+              settings
+            </span>
           </span>
           <span className="admin-nav-service-card-copy">
+            <span className="admin-nav-service-card-kicker">{t('hub_settings_kicker')}</span>
             <span className="admin-nav-service-card-title">{t('hub_settings')}</span>
+            <span className="admin-nav-service-card-sub">
+              {showServiceSwitch ? t('hub_settings_sub_both') : t('hub_settings_sub_office')}
+            </span>
           </span>
           <span className="material-symbols-outlined admin-nav-service-card-chevron" aria-hidden>
             chevron_right
