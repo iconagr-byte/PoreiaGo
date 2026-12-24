@@ -38,6 +38,7 @@ import { canRecordCashPayment } from '../../lib/bookingDisplay.js';
 import { validateIbanChecksum } from '../../lib/payments/ibanValidation.js';
 import { DEFAULT_PAYMENT_SECURITY } from '../../lib/payments/paymentSecurity.js';
 import { fiscalInvoiceKindLabel, fiscalProviderLabel, fiscalReceiptStatusLabel } from '../../lib/fiscal/fiscalDisplay.js';
+import { fiscalPipelineBanner, fiscalQueueViewState } from '../../lib/fiscal/fiscalQueueUi.js';
 import {
   Bar,
   BarChart,
@@ -390,6 +391,8 @@ export default function PaymentManagementPanel() {
   const [cashConfirmingId, setCashConfirmingId] = useState(null);
   const [cashDueBookings, setCashDueBookings] = useState([]);
   const [fiscalQueue, setFiscalQueue] = useState([]);
+  const [fiscalQueueError, setFiscalQueueError] = useState('');
+  const [fiscalQueueLoading, setFiscalQueueLoading] = useState(false);
   const [fiscalStats, setFiscalStats] = useState(null);
   const [fiscalReconciliation, setFiscalReconciliation] = useState(null);
   const [fiscalCsvStatus, setFiscalCsvStatus] = useState('');
@@ -427,10 +430,16 @@ export default function PaymentManagementPanel() {
   }, []);
 
   const refreshFiscalPanels = useCallback(async () => {
+    setFiscalQueueLoading(true);
     try {
-      setFiscalQueue(await fetchFiscalQueue(50));
-    } catch {
+      const rows = await fetchFiscalQueue(50);
+      setFiscalQueue(Array.isArray(rows) ? rows : []);
+      setFiscalQueueError('');
+    } catch (err) {
       setFiscalQueue([]);
+      setFiscalQueueError(err?.message || 'Σφάλμα φόρτωσης ουράς αποδείξεων');
+    } finally {
+      setFiscalQueueLoading(false);
     }
     try {
       setFiscalStats(await fetchFiscalStats(30));
@@ -1492,31 +1501,28 @@ export default function PaymentManagementPanel() {
           </div>
         </div>
 
-        {fiscalStats ? (
+        {fiscalStats || fiscalQueueError ? (
           <div
             className={`rounded-2xl border px-4 py-3 text-xs flex flex-wrap items-center gap-3 ${
-              fiscalStats.health === 'ok'
+              (fiscalQueueError ? 'degraded' : fiscalStats?.health) === 'ok'
                 ? 'border-emerald-200 bg-emerald-50/50 text-emerald-800'
-                : fiscalStats.health === 'degraded'
+                : (fiscalQueueError ? 'degraded' : fiscalStats?.health) === 'degraded'
                   ? 'border-red-200 bg-red-50/40 text-red-800'
                   : 'border-amber-200 bg-amber-50/50 text-amber-900'
             }`}
           >
             <span className="font-bold uppercase tracking-wide">
               Pipeline:{' '}
-              {fiscalStats.health === 'ok'
-                ? 'Υγιές'
-                : fiscalStats.health === 'degraded'
-                  ? 'Αποτυχίες'
-                  : 'Σε επεξεργασία'}
+              {fiscalPipelineBanner({ stats: fiscalStats, queueError: fiscalQueueError })?.label ||
+                'Σε επεξεργασία'}
             </span>
-            {fiscalStats.stuck_candidates > 0 ? (
+            {fiscalStats?.stuck_candidates > 0 ? (
               <span>Stuck: {fiscalStats.stuck_candidates}</span>
             ) : null}
-            {fiscalStats.oldest_open_minutes != null ? (
+            {fiscalStats?.oldest_open_minutes != null ? (
               <span>Παλαιότερο ανοιχτό: {fiscalStats.oldest_open_minutes} λεπτά</span>
             ) : null}
-            {fiscalStats.pipeline ? (
+            {fiscalStats?.pipeline ? (
               <span className="text-[11px] opacity-80">
                 auto-retry {fiscalStats.pipeline.auto_retry_enabled ? 'on' : 'off'} · recovery{' '}
                 {fiscalStats.pipeline.stuck_recovery_enabled ? 'on' : 'off'}
@@ -1734,7 +1740,31 @@ export default function PaymentManagementPanel() {
           </div>
         ) : null}
 
-        {fiscalQueue.length === 0 ? (
+        {fiscalQueueViewState({
+          queue: fiscalQueue,
+          error: fiscalQueueError,
+          loading: fiscalQueueLoading && !fiscalQueue.length && !fiscalQueueError,
+        }) === 'error' ? (
+          <div className="rounded-2xl border border-red-200 bg-red-50/50 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm font-semibold text-red-800">
+              Σφάλμα φόρτωσης ουράς αποδείξεων
+              {fiscalQueueError ? ` — ${fiscalQueueError}` : ''}
+            </p>
+            <button
+              type="button"
+              onClick={() => refreshFiscalPanels()}
+              className="px-3 py-1.5 rounded-full bg-red-700 text-white text-xs font-bold"
+            >
+              Επανάληψη
+            </button>
+          </div>
+        ) : fiscalQueueViewState({
+            queue: fiscalQueue,
+            error: fiscalQueueError,
+            loading: fiscalQueueLoading && !fiscalQueue.length,
+          }) === 'loading' ? (
+          <p className="text-sm text-gray-500">Φόρτωση ουράς αποδείξεων…</p>
+        ) : fiscalQueue.length === 0 ? (
           <p className="text-sm text-gray-500">Όλες οι αποδείξεις εκδόθηκαν επιτυχώς.</p>
         ) : (
           <div className="space-y-3">

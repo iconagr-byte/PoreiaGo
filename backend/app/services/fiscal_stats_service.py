@@ -7,18 +7,16 @@ from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import and_, case, func, or_, select
+from sqlalchemy import and_, case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.auth_deps import apply_tenant_rls
 from app.models.fiscal_invoice import FiscalInvoice, FiscalInvoiceStatus
+from app.services.fiscal_sql import fiscal_not_abandoned, fiscal_tenant_match
 
 
 def _not_abandoned():
-    return or_(
-        FiscalInvoice.metadata_json.is_(None),
-        ~FiscalInvoice.metadata_json.contains({"abandoned": True}),
-    )
+    return fiscal_not_abandoned()
 
 
 def _pct(numerator: int, denominator: int) -> float | None:
@@ -103,7 +101,7 @@ class FiscalStatsService:
                 func.coalesce(func.sum(issued_amount_case), 0).label("issued_amount"),
                 func.coalesce(func.sum(issued_week_case), 0).label("issued_last_7_days"),
             ).where(
-                FiscalInvoice.tenant_id == tenant_id,
+                fiscal_tenant_match(tenant_id),
                 FiscalInvoice.created_at >= window_start,
                 _not_abandoned(),
             ),
@@ -148,7 +146,7 @@ class FiscalStatsService:
             select(func.count())
             .select_from(FiscalInvoice)
             .where(
-                FiscalInvoice.tenant_id == tenant_id,
+                fiscal_tenant_match(tenant_id),
                 FiscalInvoice.status.in_(
                     (FiscalInvoiceStatus.PENDING, FiscalInvoiceStatus.QUEUED),
                 ),
@@ -160,7 +158,7 @@ class FiscalStatsService:
 
         oldest_result = await self._session.execute(
             select(func.min(FiscalInvoice.updated_at)).where(
-                FiscalInvoice.tenant_id == tenant_id,
+                fiscal_tenant_match(tenant_id),
                 FiscalInvoice.status.in_(
                     (
                         FiscalInvoiceStatus.PENDING,
@@ -211,7 +209,7 @@ class FiscalStatsService:
                 func.coalesce(func.sum(issued_amount_case), 0).label("issued_amount"),
             )
             .where(
-                FiscalInvoice.tenant_id == tenant_id,
+                fiscal_tenant_match(tenant_id),
                 FiscalInvoice.updated_at >= window_start,
                 FiscalInvoice.status.in_((FiscalInvoiceStatus.ISSUED, FiscalInvoiceStatus.FAILED)),
             )

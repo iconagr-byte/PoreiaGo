@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { buildWsUrl } from '../lib/wsUrl.js';
 import { getSaasTenantId, getSaasToken } from '../services/saasApi.js';
+import { connectAdminTelemetryWs, nextWsBackoffMs } from '../lib/admin/adminTelemetryWs.js';
 import { decodeJwtPayload, getImpersonationTarget } from '../lib/saasJwt.js';
 import { fetchLiveFleet } from '../services/telemetryApi.js';
 import { adminAuthHeaders } from '../services/adminApi.js';
@@ -490,19 +490,27 @@ export function FleetTelemetryProvider({ tenantId: tenantIdProp, children }) {
     setTransport('poll');
     tick();
 
-    const url = buildWsUrl(`/ws/telemetry/egress/${tenantId}`, {
-      token: getSaasToken() || '',
-    });
-    try {
-      ws = new WebSocket(url);
-      wsRef.current = ws;
-    } catch {
-      ws = null;
-    }
+    let wsAttempt = 0;
+    let wsReconnectTimer = null;
 
-    if (ws) {
+    const attachEgressWs = () => {
+      if (closed) return;
+      try {
+        ws = connectAdminTelemetryWs(`/ws/telemetry/egress/${tenantId}`, {}, {});
+        wsRef.current = ws;
+      } catch {
+        ws = null;
+      }
+      if (!ws) {
+        wsReconnectTimer = window.setTimeout(() => {
+          wsAttempt += 1;
+          attachEgressWs();
+        }, nextWsBackoffMs(wsAttempt));
+        return;
+      }
       ws.onopen = () => {
         if (closed) return;
+        wsAttempt = 0;
         mode = 'ws';
         setTransport('ws');
         setConnected(true);
@@ -513,11 +521,27 @@ export function FleetTelemetryProvider({ tenantId: tenantIdProp, children }) {
           mode = 'poll';
           setTransport('poll');
         }
+        setConnected(false);
+        wsReconnectTimer = window.setTimeout(() => {
+          wsAttempt += 1;
+          attachEgressWs();
+        }, nextWsBackoffMs(wsAttempt));
       };
       ws.onerror = () => {
         /* poll already running */
       };
       ws.onmessage = (ev) => {
+        try {
+          const peek = JSON.parse(ev.data);
+          if (peek?.type === 'authenticated' || peek?.type === 'error') return;
+        } catch {
+          /* fall through to fleet handler */
+        }
+        handleEgressMessage(ev);
+      };
+    };
+
+    const handleEgressMessage = (ev) => {
         try {
           const msg = JSON.parse(ev.data);
           if (msg.type === 'fleet_snapshot' && Array.isArray(msg.vehicles)) {
@@ -624,8 +648,9 @@ export function FleetTelemetryProvider({ tenantId: tenantIdProp, children }) {
         } catch {
           // ignore malformed frames
         }
-      };
-    }
+    };
+
+    attachEgressWs();
 
     const ping = window.setInterval(() => {
       if (ws?.readyState === WebSocket.OPEN) ws.send('ping');
@@ -634,6 +659,7 @@ export function FleetTelemetryProvider({ tenantId: tenantIdProp, children }) {
     return () => {
       closed = true;
       if (pollTimer) window.clearTimeout(pollTimer);
+      if (wsReconnectTimer) window.clearTimeout(wsReconnectTimer);
       window.clearInterval(ping);
       try {
         ws?.close();

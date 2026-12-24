@@ -99,7 +99,7 @@ export default function IosMenuWheel({ items, activeId, onSelect, label = 'Με�
             }}
           >
             <span className="material-symbols-outlined">{item.icon}</span>
-            <span>{item.label}</span>
+            <span title={item.label}>{item.label}</span>
           </button>
         ))}
         <div className="ios-wheel-pad" />

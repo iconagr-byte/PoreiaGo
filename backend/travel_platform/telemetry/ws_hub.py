@@ -101,8 +101,15 @@ class AlertsWsHub:
     def __init__(self) -> None:
         self._rooms: dict[str, set[WebSocket]] = {}
 
-    async def connect(self, tenant_id: str, websocket: WebSocket) -> None:
-        await websocket.accept()
+    async def connect(
+        self,
+        tenant_id: str,
+        websocket: WebSocket,
+        *,
+        already_accepted: bool = False,
+    ) -> None:
+        if not already_accepted:
+            await websocket.accept()
         self._rooms.setdefault(tenant_id, set()).add(websocket)
 
     def disconnect(self, tenant_id: str, websocket: WebSocket) -> None:

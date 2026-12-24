@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import { clearTelemetryAlert, fetchTelemetryAlerts } from '../services/telemetryApi.js';
-import { buildWsUrl } from '../lib/wsUrl.js';
-import { getSaasToken } from '../services/saasApi.js';
+import { connectAdminTelemetryWs, nextWsBackoffMs } from '../lib/admin/adminTelemetryWs.js';
 import { LIVE_REFRESH_MS } from '../lib/liveRefresh.js';
 
 const DEMO_TENANT = '00000000-0000-0000-0000-000000000001';
@@ -90,49 +89,55 @@ export function useTelemetryAlerts({ tenantId = DEMO_TENANT, limit = 50, enabled
     if (!enabled) return undefined;
     load();
 
-    const url = buildWsUrl('/ws/admin/telemetry/alerts', {
-      tenant_id: tenantId,
-      token: getSaasToken() || '',
-    });
     let closed = false;
     let reconnectTimer;
+    let attempt = 0;
 
     const connect = () => {
       if (closed) return;
       try {
-        const ws = new WebSocket(url);
-        wsRef.current = ws;
-
-        ws.onopen = () => setWsConnected(true);
-
-        ws.onmessage = (ev) => {
-          try {
-            const data = JSON.parse(ev.data);
-            if (data.type === 'alerts_snapshot' && Array.isArray(data.alerts)) {
-              setAlerts(data.alerts.slice(0, limit));
-              setLoading(false);
-            } else if (data.type === 'telemetry_alert_cleared') {
-              dropAlert(data.id);
-            } else if (data.type === 'telemetry_alert') {
-              if (data.event === 'cleared' || data.cleared_at) {
-                dropAlert(data.id);
-              } else {
-                mergeAlert(data);
+        const ws = connectAdminTelemetryWs(
+          '/ws/admin/telemetry/alerts',
+          { tenant_id: tenantId },
+          {
+            onOpen: () => {
+              attempt = 0;
+              setWsConnected(true);
+            },
+            onMessage: (ev) => {
+              try {
+                const data = JSON.parse(ev.data);
+                if (data.type === 'authenticated') return;
+                if (data.type === 'alerts_snapshot' && Array.isArray(data.alerts)) {
+                  setAlerts(data.alerts.slice(0, limit));
+                  setLoading(false);
+                } else if (data.type === 'telemetry_alert_cleared') {
+                  dropAlert(data.id);
+                } else if (data.type === 'telemetry_alert') {
+                  if (data.event === 'cleared' || data.cleared_at) {
+                    dropAlert(data.id);
+                  } else {
+                    mergeAlert(data);
+                  }
+                }
+              } catch {
+                /* ignore */
               }
-            }
-          } catch {
-            /* ignore */
-          }
-        };
-
-        ws.onclose = () => {
-          setWsConnected(false);
-          if (!closed) reconnectTimer = setTimeout(connect, 5000);
-        };
-
-        ws.onerror = () => setWsConnected(false);
+            },
+            onClose: () => {
+              setWsConnected(false);
+              if (!closed) {
+                reconnectTimer = setTimeout(connect, nextWsBackoffMs(attempt));
+                attempt += 1;
+              }
+            },
+            onError: () => setWsConnected(false),
+          },
+        );
+        wsRef.current = ws;
       } catch {
-        reconnectTimer = setTimeout(connect, 5000);
+        reconnectTimer = setTimeout(connect, nextWsBackoffMs(attempt));
+        attempt += 1;
       }
     };
 

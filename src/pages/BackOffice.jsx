@@ -116,9 +116,35 @@ import {
 } from '../services/officeModulesApi.js';
 import { readCachedAdminOfficeModules } from '../lib/admin/officeModulesCache.js';
 import { resolveInitialAdminView, writeAdminView } from '../lib/admin/adminBootView.js';
+import { canonicalAdminTab, isFleetLiveMapTab } from '../lib/admin/adminTabAliases.js';
 
 function bootOfficeModules() {
   return readCachedAdminOfficeModules();
+}
+
+class FleetLiveMapSafe extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { error: null };
+  }
+
+  static getDerivedStateFromError(error) {
+    return { error };
+  }
+
+  render() {
+    if (this.state.error) {
+      return (
+        <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-6 text-sm text-amber-950">
+          <p className="font-bold">Ο ζωντανός χάρτης δεν φόρτωσε.</p>
+          <p className="mt-1 text-amber-900/80">
+            Η τηλεμετρία μπορεί να είναι εκτός σύνδεσης. Ανανεώστε τη σελίδα ή δοκιμάστε ξανά.
+          </p>
+        </div>
+      );
+    }
+    return <FleetLiveMapWebSocket />;
+  }
 }
 
 function bookingStatusBadgeClass(status) {
@@ -374,7 +400,7 @@ export default function BackOffice() {
 
   useEffect(() => {
     const params = new URLSearchParams(location.search);
-    const tab = params.get('tab');
+    const tab = canonicalAdminTab(params.get('tab'));
     if (tab) {
       if (rentOnly && tab === 'bookings') {
         setFleetRentalTab('bookings');
@@ -428,10 +454,11 @@ export default function BackOffice() {
     ensureDriverSession();
   }, [navigate]);
 
-  // Legacy debug tab removed — send any leftover state to the live map.
+  // Legacy debug / short aliases — send leftover state to the live map.
   useEffect(() => {
-    if (activeTab === 'live_tracking') {
-      setActiveTab('fleet_live_map');
+    const canonical = canonicalAdminTab(activeTab);
+    if (canonical && canonical !== activeTab) {
+      setActiveTab(canonical);
     }
   }, [activeTab]);
 
@@ -1404,7 +1431,7 @@ export default function BackOffice() {
         : 'bg-emerald-100 text-emerald-800';
 
     return (
-    <div className="space-y-stack-lg pb-stack-lg relative">
+    <div className="space-y-stack-lg pb-stack-lg relative min-w-0 max-w-full">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
           <h2 className="font-headline-lg text-headline-lg text-on-surface tracking-tight">
@@ -1445,9 +1472,9 @@ export default function BackOffice() {
         ))}
       </div>
 
-      <div className="bg-surface-container-lowest rounded-[32px] shadow-level-2 card-inner-border flex flex-col">
-        <div className="flex-1 overflow-x-auto p-2">
-          <table className="min-w-full divide-y divide-surface-container-high">
+      <div className="bg-surface-container-lowest rounded-[32px] shadow-level-2 card-inner-border flex flex-col min-w-0 max-w-full overflow-hidden">
+        <div className="flex-1 min-w-0 max-w-full overflow-x-auto overscroll-x-contain p-2">
+          <table className="w-full min-w-[720px] divide-y divide-surface-container-high">
             <thead>
               <tr>
                 <th className="px-6 py-3 bg-surface-container-lowest text-left text-xs font-medium text-on-surface-variant uppercase tracking-wider">Αγορά</th>
@@ -1457,7 +1484,7 @@ export default function BackOffice() {
                 <th className="px-6 py-3 bg-surface-container-lowest text-left text-xs font-medium text-on-surface-variant uppercase tracking-wider">Όχημα</th>
                 <th className="px-6 py-3 bg-surface-container-lowest text-center text-xs font-medium text-on-surface-variant uppercase tracking-wider">Διαθέσιμες Θέσεις</th>
                 <th className="px-6 py-3 bg-surface-container-lowest text-right text-xs font-medium text-on-surface-variant uppercase tracking-wider">Τιμή</th>
-                <th className="px-6 py-3 bg-surface-container-lowest text-right text-xs font-medium text-on-surface-variant uppercase tracking-wider">Ενέργειες</th>
+                <th className="sticky right-0 z-10 px-4 py-3 bg-surface-container-lowest text-right text-xs font-medium text-on-surface-variant uppercase tracking-wider whitespace-nowrap">Ενέργειες</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-surface-container-high">
@@ -1537,7 +1564,7 @@ export default function BackOffice() {
                   <td className="px-6 py-4 whitespace-nowrap text-right font-body-md text-on-surface">
                     €{Number(trip.price).toFixed(2)}
                   </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-right font-body-md text-on-surface">
+                  <td className="sticky right-0 z-10 px-4 py-4 whitespace-nowrap text-right font-body-md text-on-surface bg-surface-container-lowest">
                     <button onClick={() => navigate(`/admin/trips/${trip.id}`)} className="text-primary hover:text-[#002244] mr-4 transition-colors" title="Επεξεργασία">
                       <span className="material-symbols-outlined text-[20px]">edit</span>
                     </button>
@@ -2888,7 +2915,7 @@ export default function BackOffice() {
               ? 'flex-1 overflow-auto p-3 md:p-4'
               : activeTab === 'dashboard'
                 ? 'flex-1 overflow-auto p-4 md:p-5 lg:p-6'
-                : activeTab === 'fleet_live_map'
+                : isFleetLiveMapTab(activeTab)
                   ? 'flex-1 overflow-auto p-2 sm:p-3 md:p-4'
                 : showBusesHub ||
                     activeTab === 'fleet_rental' ||
@@ -2903,7 +2930,7 @@ export default function BackOffice() {
               activeTab === 'email' ||
               activeTab === 'email_templates' ||
               activeTab === 'dashboard' ||
-              activeTab === 'fleet_live_map' ||
+              isFleetLiveMapTab(activeTab) ||
               showBusesHub ||
               activeTab === 'fleet_rental' ||
               activeTab === 'settings' ||
@@ -2954,9 +2981,9 @@ export default function BackOffice() {
                 />
               </AdminMenuFade>
             )}
-            {activeTab === 'fleet_live_map' && (
+            {isFleetLiveMapTab(activeTab) && (
               <AdminMenuFade panelKey="fleet-live-map" className="-mt-1">
-                <FleetLiveMapWebSocket />
+                <FleetLiveMapSafe />
               </AdminMenuFade>
             )}
             {!officeModulesReady && (busesHubRequested || activeTab === 'fleet_rental') ? (

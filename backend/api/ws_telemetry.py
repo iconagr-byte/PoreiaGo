@@ -1,8 +1,9 @@
 """
 WebSocket endpoints — passenger ETA, admin alerts, driver GPS ingress, fleet egress.
 
-Admin egress/alerts require a SaaS admin JWT (?token=). Tenant is taken from the
-JWT only — path/query tenant_id cannot grant access to another office.
+Admin egress/alerts require a SaaS admin JWT. Prefer Authorization / cookie /
+Sec-WebSocket-Protocol / first-message `{type:auth, token}` — query `?token=`
+is accepted only for legacy clients. Tenant is taken from the JWT only.
 """
 
 from __future__ import annotations
@@ -134,6 +135,83 @@ async def _reject_ws(websocket: WebSocket, code: int, detail: str) -> None:
     await websocket.close(code=code)
 
 
+def _admin_auth_disabled() -> bool:
+    from middleware.tenant import _admin_auth_disabled_allowed
+
+    return _admin_auth_disabled_allowed() and os.getenv("ADMIN_AUTH_DISABLED", "").lower() in (
+        "1",
+        "true",
+        "yes",
+    )
+
+
+def _token_from_ws_handshake(websocket: WebSocket, query_token: str | None) -> str | None:
+    """Collect an admin JWT from header, cookie, subprotocol, or legacy query."""
+    auth = (websocket.headers.get("authorization") or "").strip()
+    if auth.lower().startswith("bearer "):
+        raw = auth[7:].strip()
+        if raw:
+            return raw
+    cookie_token = (
+        websocket.cookies.get("saas_access_token")
+        or websocket.cookies.get("access_token")
+        or websocket.cookies.get("admin_token")
+    )
+    if cookie_token:
+        return str(cookie_token).strip() or None
+    proto = (websocket.headers.get("sec-websocket-protocol") or "").strip()
+    if proto:
+        parts = [p.strip() for p in proto.split(",") if p.strip()]
+        for part in parts:
+            if part.lower() in {"poreiago-admin", "bearer"}:
+                continue
+            if part.count(".") >= 2:
+                return part
+    raw_query = (query_token or "").strip()
+    return raw_query or None
+
+
+async def _authenticate_admin_ws(
+    websocket: WebSocket,
+    query_token: str | None,
+) -> dict | None:
+    """
+    Accept the socket, then resolve the admin JWT without requiring ?token=.
+
+    Order: handshake (header/cookie/subprotocol/legacy query) → first auth frame.
+    Returns None after closing the socket on failure.
+    """
+    handshake = _token_from_ws_handshake(websocket, query_token)
+    if handshake or _admin_auth_disabled():
+        try:
+            payload = _decode_admin_ws_token(handshake)
+        except jwt.PyJWTError:
+            await _reject_ws(websocket, 4401, "unauthorized")
+            return None
+        await websocket.accept()
+        return payload
+
+    await websocket.accept()
+    try:
+        raw = await asyncio.wait_for(websocket.receive_text(), timeout=8)
+        body = json.loads(raw) if raw else {}
+    except Exception:
+        await websocket.send_text(json.dumps({"type": "error", "detail": "unauthorized"}))
+        await websocket.close(code=4401)
+        return None
+    token = ""
+    if isinstance(body, dict) and str(body.get("type") or "").lower() == "auth":
+        token = str(body.get("token") or "").strip()
+    try:
+        payload = _decode_admin_ws_token(token or None)
+    except jwt.PyJWTError:
+        await websocket.send_text(json.dumps({"type": "error", "detail": "unauthorized"}))
+        await websocket.close(code=4401)
+        return None
+    await websocket.send_text(json.dumps({"type": "authenticated"}))
+    return payload
+
+
 @router.websocket("/ws/passenger/eta/{trip_id}")
 async def passenger_eta_ws(
     websocket: WebSocket,
@@ -194,21 +272,20 @@ async def admin_telemetry_alerts_ws(
     token: str | None = Query(default=None),
     tenant_id: UUID | None = Query(default=None),
 ):
-    try:
-        payload = _decode_admin_ws_token(token)
-    except jwt.PyJWTError:
-        await _reject_ws(websocket, 4401, "unauthorized")
+    payload = await _authenticate_admin_ws(websocket, token)
+    if payload is None:
         return
 
     jwt_tid = str(payload["tenant_id"])
     # Ignore client-supplied tenant_id unless it matches the JWT (legacy query).
     if tenant_id is not None and str(tenant_id) != jwt_tid:
-        await _reject_ws(websocket, 4403, "tenant_mismatch")
+        await websocket.send_text(json.dumps({"type": "error", "detail": "tenant_mismatch"}))
+        await websocket.close(code=4403)
         return
 
     tid = jwt_tid
     hub = get_alerts_ws_hub()
-    await hub.connect(tid, websocket)
+    await hub.connect(tid, websocket, already_accepted=True)
 
     from travel_platform.telemetry.alerts import TelemetryAlertBus
 
@@ -220,6 +297,7 @@ async def admin_telemetry_alerts_ws(
             msg = await websocket.receive_text()
             if msg.strip().lower() == "ping":
                 await websocket.send_text('{"type":"pong"}')
+            # Ignore late auth frames after the handshake succeeded.
     except WebSocketDisconnect:
         hub.disconnect(tid, websocket)
 
@@ -322,10 +400,8 @@ async def admin_fleet_egress_ws(
     token: str | None = Query(default=None),
 ):
     """Admin live map — streams fleet_location events. Tenant from JWT only."""
-    try:
-        payload = _decode_admin_ws_token(token)
-    except jwt.PyJWTError:
-        await _reject_ws(websocket, 4401, "unauthorized")
+    payload = await _authenticate_admin_ws(websocket, token)
+    if payload is None:
         return
 
     jwt_tid = str(payload["tenant_id"])
@@ -337,14 +413,15 @@ async def admin_fleet_egress_ws(
         tenant_uuid = tenant_id
     else:
         if str(tenant_id) != jwt_tid:
-            await _reject_ws(websocket, 4403, "tenant_mismatch")
+            await websocket.send_text(json.dumps({"type": "error", "detail": "tenant_mismatch"}))
+            await websocket.close(code=4403)
             return
         tid = jwt_tid
         tenant_uuid = UUID(jwt_tid)
 
     hub = get_fleet_egress_hub()
     await ensure_redis_bridge(tid)
-    await hub.connect(tid, websocket)
+    await hub.connect(tid, websocket, already_accepted=True)
 
     from travel_platform.telemetry.processor import get_live_fleet
 

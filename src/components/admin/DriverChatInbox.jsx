@@ -4,10 +4,16 @@
 import { useCallback, useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { fetchDriverChatThreads, fetchFleetDrivers } from '../../services/platformApi.js';
+import {
+  normalizeDriverChatThreads,
+  normalizeDriverList,
+  withTimeout,
+} from '../../lib/admin/driverChatInboxLoad.js';
 import DriverOfficeChatPanel from './DriverOfficeChatPanel.jsx';
 import '../../styles/office-chat.css';
 
 const POLL_MS = 5000;
+const LOAD_TIMEOUT_MS = 15000;
 
 function formatWhen(iso) {
   if (!iso) return '';
@@ -40,24 +46,38 @@ export default function DriverChatInbox({ initialDriverId = null, onOpenLiveMap 
   const load = useCallback(async ({ silent = false } = {}) => {
     try {
       const [tRes, dList] = await Promise.all([
-        fetchDriverChatThreads().catch(() => ({ threads: [] })),
-        fetchFleetDrivers().catch(() => []),
+        withTimeout(
+          fetchDriverChatThreads().catch(() => ({ threads: [] })),
+          LOAD_TIMEOUT_MS,
+          'timeout',
+        ).catch(() => ({ threads: [] })),
+        withTimeout(fetchFleetDrivers().catch(() => []), LOAD_TIMEOUT_MS, 'timeout').catch(
+          () => [],
+        ),
       ]);
-      setThreads(Array.isArray(tRes.threads) ? tRes.threads : []);
-      setDrivers(Array.isArray(dList) ? dList : []);
-      if (!silent) setLoading(false);
+      setThreads(normalizeDriverChatThreads(tRes));
+      setDrivers(normalizeDriverList(dList));
     } catch (err) {
       if (!silent) {
-        setLoading(false);
         toast.error(err.message || 'Αποτυχία inbox');
       }
+    } finally {
+      if (!silent) setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    load();
-    const id = window.setInterval(() => load({ silent: true }), POLL_MS);
-    return () => window.clearInterval(id);
+    let cancelled = false;
+    const run = async (opts) => {
+      if (cancelled) return;
+      await load(opts);
+    };
+    run();
+    const id = window.setInterval(() => run({ silent: true }), POLL_MS);
+    return () => {
+      cancelled = true;
+      window.clearInterval(id);
+    };
   }, [load]);
 
   useEffect(() => {
