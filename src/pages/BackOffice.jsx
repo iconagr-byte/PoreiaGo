@@ -117,6 +117,20 @@ import {
 import { readCachedAdminOfficeModules } from '../lib/admin/officeModulesCache.js';
 import { resolveInitialAdminView, writeAdminView } from '../lib/admin/adminBootView.js';
 import { canonicalAdminTab, isFleetLiveMapTab } from '../lib/admin/adminTabAliases.js';
+import {
+  EXCURSIONS_ACTIONS_HEADER,
+  excursionsColgroup,
+  excursionsTableCardClass,
+  excursionsTableClass,
+  excursionsTableScrollClass,
+  excursionsTdActionsClass,
+  excursionsTdClass,
+  excursionsTdNowrapClass,
+  excursionsThActionsClass,
+  excursionsThCenterClass,
+  excursionsThClass,
+  excursionsThRightClass,
+} from '../lib/admin/excursionsTableLayout.js';
 
 function bootOfficeModules() {
   return readCachedAdminOfficeModules();
@@ -1472,19 +1486,24 @@ export default function BackOffice() {
         ))}
       </div>
 
-      <div className="bg-surface-container-lowest rounded-[32px] shadow-level-2 card-inner-border flex flex-col min-w-0 max-w-full overflow-hidden">
-        <div className="flex-1 min-w-0 max-w-full overflow-x-auto overscroll-x-contain p-2">
-          <table className="w-full min-w-[720px] divide-y divide-surface-container-high">
+      <div className={excursionsTableCardClass}>
+        <div className={excursionsTableScrollClass}>
+          <table className={excursionsTableClass}>
+            <colgroup>
+              {excursionsColgroup.map((col) => (
+                <col key={col.key} className={col.className} />
+              ))}
+            </colgroup>
             <thead>
               <tr>
-                <th className="px-6 py-3 bg-surface-container-lowest text-left text-xs font-medium text-on-surface-variant uppercase tracking-wider">Αγορά</th>
-                <th className="px-6 py-3 bg-surface-container-lowest text-left text-xs font-medium text-on-surface-variant uppercase tracking-wider">Όνομα Εκδρομής</th>
-                <th className="px-6 py-3 bg-surface-container-lowest text-left text-xs font-medium text-on-surface-variant uppercase tracking-wider">Αναχώρηση</th>
-                <th className="px-6 py-3 bg-surface-container-lowest text-left text-xs font-medium text-on-surface-variant uppercase tracking-wider">Οδηγός</th>
-                <th className="px-6 py-3 bg-surface-container-lowest text-left text-xs font-medium text-on-surface-variant uppercase tracking-wider">Όχημα</th>
-                <th className="px-6 py-3 bg-surface-container-lowest text-center text-xs font-medium text-on-surface-variant uppercase tracking-wider">Διαθέσιμες Θέσεις</th>
-                <th className="px-6 py-3 bg-surface-container-lowest text-right text-xs font-medium text-on-surface-variant uppercase tracking-wider">Τιμή</th>
-                <th className="sticky right-0 z-10 px-4 py-3 bg-surface-container-lowest text-right text-xs font-medium text-on-surface-variant uppercase tracking-wider whitespace-nowrap">Ενέργειες</th>
+                <th className={excursionsThClass}>Αγορά</th>
+                <th className={excursionsThClass}>Όνομα Εκδρομής</th>
+                <th className={excursionsThClass}>Αναχώρηση</th>
+                <th className={excursionsThClass}>Οδηγός</th>
+                <th className={excursionsThClass}>Όχημα</th>
+                <th className={excursionsThCenterClass}>Διαθέσιμες Θέσεις</th>
+                <th className={excursionsThRightClass}>Τιμή</th>
+                <th className={excursionsThActionsClass}>{EXCURSIONS_ACTIONS_HEADER}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-surface-container-high">
@@ -1495,7 +1514,7 @@ export default function BackOffice() {
                   className="hover:bg-surface-container-lowest transition-colors cursor-pointer"
                   title="Διπλό κλικ για επεξεργασία εκδρομής"
                 >
-                  <td className="px-6 py-4 whitespace-nowrap">
+                  <td className={`${excursionsTdNowrapClass}`}>
                     <span
                       className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold ${marketBadgeClass}`}
                     >
@@ -1505,7 +1524,7 @@ export default function BackOffice() {
                       {MARKET_LABELS[getTripMarket(trip)]}
                     </span>
                   </td>
-                  <td className="px-6 py-4 font-body-md text-on-surface font-medium">
+                  <td className={`${excursionsTdClass} font-body-md text-on-surface font-medium`}>
                     <div className="flex items-center gap-3 min-w-0">
                       {trip.image ? (
                         <img
@@ -1531,12 +1550,12 @@ export default function BackOffice() {
                       )}
                     </div>
                   </td>
-                  <td className="px-6 py-4 whitespace-nowrap font-body-md text-on-surface">
+                  <td className={`${excursionsTdNowrapClass} font-body-md text-on-surface`}>
                     {trip.departureTime ? new Date(trip.departureTime).toLocaleString('el-GR', { dateStyle: 'short', timeStyle: 'short' }) : '-'}
                   </td>
-                  <td className="px-6 py-4 whitespace-nowrap font-body-md text-on-surface">
+                  <td className={`${excursionsTdClass} font-body-md text-on-surface`}>
                     {trip.driverName ? (
-                      <span className="font-medium">{trip.driverName}</span>
+                      <span className="font-medium truncate block" title={trip.driverName}>{trip.driverName}</span>
                     ) : (
                       <span className="text-on-surface-variant italic">—</span>
                     )}
@@ -1550,22 +1569,22 @@ export default function BackOffice() {
                       </span>
                     ) : null}
                   </td>
-                  <td className="px-6 py-4 whitespace-nowrap font-body-md text-on-surface">
+                  <td className={`${excursionsTdClass} font-body-md text-on-surface truncate`} title={trip.vehicleType || ''}>
                     {trip.vehicleType}
                     {Array.isArray(trip.additionalFleet) && trip.additionalFleet.length > 0
                       ? ` · ${1 + trip.additionalFleet.length} οχήματα`
                       : ''}
                   </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-center">
+                  <td className={`${excursionsTdNowrapClass} text-center`}>
                     <span className={`px-3 py-1 bg-surface-container text-on-surface rounded-full font-label-sm ${trip.availableSeats === 0 ? 'bg-error text-white' : ''}`}>
                       {trip.availableSeats}
                     </span>
                   </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-right font-body-md text-on-surface">
+                  <td className={`${excursionsTdNowrapClass} text-right font-body-md text-on-surface tabular-nums`}>
                     €{Number(trip.price).toFixed(2)}
                   </td>
-                  <td className="sticky right-0 z-10 px-4 py-4 whitespace-nowrap text-right font-body-md text-on-surface bg-surface-container-lowest">
-                    <button onClick={() => navigate(`/admin/trips/${trip.id}`)} className="text-primary hover:text-[#002244] mr-4 transition-colors" title="Επεξεργασία">
+                  <td className={excursionsTdActionsClass}>
+                    <button onClick={() => navigate(`/admin/trips/${trip.id}`)} className="text-primary hover:text-[#002244] mr-3 transition-colors" title="Επεξεργασία">
                       <span className="material-symbols-outlined text-[20px]">edit</span>
                     </button>
                     <button onClick={() => handleDeleteTrip(trip.id)} className="text-error hover:text-red-800 transition-colors" title="Διαγραφή">
@@ -1576,7 +1595,7 @@ export default function BackOffice() {
               ))}
               {filteredTrips.length === 0 && (
                 <tr>
-                  <td colSpan="8" className="px-6 py-12 text-center text-on-surface-variant font-body-md">
+                  <td colSpan="8" className="px-3 py-12 text-center text-on-surface-variant font-body-md">
                     Δεν βρέθηκαν εκδρομές για {MARKET_LABELS[routesMarket]}. Πατήστε «Νέα Εκδρομή» για να προσθέσετε.
                   </td>
                 </tr>

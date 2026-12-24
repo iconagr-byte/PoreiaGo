@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import { clearTelemetryAlert, fetchTelemetryAlerts } from '../services/telemetryApi.js';
-import { connectAdminTelemetryWs, nextWsBackoffMs } from '../lib/admin/adminTelemetryWs.js';
+import { maintainAdminTelemetryWs } from '../lib/admin/adminTelemetryWs.js';
 import { LIVE_REFRESH_MS } from '../lib/liveRefresh.js';
 
 const DEMO_TENANT = '00000000-0000-0000-0000-000000000001';
@@ -89,66 +89,44 @@ export function useTelemetryAlerts({ tenantId = DEMO_TENANT, limit = 50, enabled
     if (!enabled) return undefined;
     load();
 
-    let closed = false;
-    let reconnectTimer;
-    let attempt = 0;
-
-    const connect = () => {
-      if (closed) return;
-      try {
-        const ws = connectAdminTelemetryWs(
-          '/ws/admin/telemetry/alerts',
-          { tenant_id: tenantId },
-          {
-            onOpen: () => {
-              attempt = 0;
-              setWsConnected(true);
-            },
-            onMessage: (ev) => {
-              try {
-                const data = JSON.parse(ev.data);
-                if (data.type === 'authenticated') return;
-                if (data.type === 'alerts_snapshot' && Array.isArray(data.alerts)) {
-                  setAlerts(data.alerts.slice(0, limit));
-                  setLoading(false);
-                } else if (data.type === 'telemetry_alert_cleared') {
-                  dropAlert(data.id);
-                } else if (data.type === 'telemetry_alert') {
-                  if (data.event === 'cleared' || data.cleared_at) {
-                    dropAlert(data.id);
-                  } else {
-                    mergeAlert(data);
-                  }
-                }
-              } catch {
-                /* ignore */
+    const session = maintainAdminTelemetryWs({
+      path: '/ws/admin/telemetry/alerts',
+      query: { tenant_id: tenantId },
+      handlers: {
+        onOpen: (ws) => {
+          wsRef.current = ws;
+          setWsConnected(true);
+        },
+        onMessage: (ev) => {
+          try {
+            const data = JSON.parse(ev.data);
+            if (data.type === 'authenticated') return;
+            if (data.type === 'alerts_snapshot' && Array.isArray(data.alerts)) {
+              setAlerts(data.alerts.slice(0, limit));
+              setLoading(false);
+            } else if (data.type === 'telemetry_alert_cleared') {
+              dropAlert(data.id);
+            } else if (data.type === 'telemetry_alert') {
+              if (data.event === 'cleared' || data.cleared_at) {
+                dropAlert(data.id);
+              } else {
+                mergeAlert(data);
               }
-            },
-            onClose: () => {
-              setWsConnected(false);
-              if (!closed) {
-                reconnectTimer = setTimeout(connect, nextWsBackoffMs(attempt));
-                attempt += 1;
-              }
-            },
-            onError: () => setWsConnected(false),
-          },
-        );
-        wsRef.current = ws;
-      } catch {
-        reconnectTimer = setTimeout(connect, nextWsBackoffMs(attempt));
-        attempt += 1;
-      }
-    };
-
-    connect();
+            }
+          } catch {
+            /* ignore */
+          }
+        },
+        onClose: () => setWsConnected(false),
+        onError: () => setWsConnected(false),
+      },
+    });
     const poll = setInterval(load, LIVE_REFRESH_MS);
 
     return () => {
-      closed = true;
       clearInterval(poll);
-      if (reconnectTimer) clearTimeout(reconnectTimer);
-      if (wsRef.current) wsRef.current.close();
+      session.stop();
+      wsRef.current = null;
     };
   }, [enabled, tenantId, limit, load, mergeAlert, dropAlert]);
 
