@@ -368,7 +368,7 @@ class FiscalTransmissionService:
         provider_name = factory.provider.value
         started = time.perf_counter()
         prior_doc_id = str(payload.get("provider_document_id") or "").strip()
-        if prior_doc_id and provider_name == "prosvasis":
+        if prior_doc_id and provider_name in ("prosvasis", "epsilon"):
             fiscal_data = fiscal_data.model_copy(update={"provider_document_id": prior_doc_id})
         try:
             result = await factory.issue_invoice(fiscal_data)
@@ -377,6 +377,22 @@ class FiscalTransmissionService:
             if doc_id and doc_id != prior_doc_id:
                 await _remember_provider_document_id(submission.tenant_id, submission_id, doc_id)
             raise
+        if provider_name == "epsilon":
+            mark = str(result.get("mark") or "").strip()
+            if not mark.isdigit():
+                doc_id = str(result.get("document_id") or result.get("uid") or prior_doc_id or "").strip()
+                if doc_id and doc_id != prior_doc_id:
+                    await _remember_provider_document_id(submission.tenant_id, submission_id, doc_id)
+                raise FiscalAPIError(
+                    "Epsilon Smart δεν επέστρεψε αριθμητικό myDATA MARK. "
+                    "Το SmartDocId δεν αποθηκεύεται ως MARK. Ελέγξτε το παραστατικό στο Epsilon Smart / myDATA.",
+                    details={
+                        "provider": "epsilon",
+                        "provider_document_id": doc_id,
+                        "retryable": False,
+                        "reconciliation": True,
+                    },
+                )
         try:
             from app.observability.fiscal_metrics import record_provider_call
 

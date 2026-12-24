@@ -135,6 +135,22 @@ class ProsvasisGoTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(c.post.await_args_list[0].args[0].endswith("/s1services/einvoice"))
         self.assertEqual(result["document_id"], "13")
 
+    def test_credit_note_payload_does_not_invent_credited_mark_field(self):
+        payload = ProsvasisStrategy().build_json_payload(
+            _data(
+                document_category=FiscalDocumentCategory.CREDIT_NOTE_RETAIL,
+                credited_mark="400001234567890",
+                line_description="Πιστωτικό — MARK 400001234567890",
+            ),
+            _cfg(series_credit_retail=7031),
+        )
+        saldoc = payload["data"]["SALDOC"][0]
+        self.assertEqual(saldoc["SERIES"], 7031)
+        self.assertIn("400001234567890", saldoc["REMARKS"])
+        self.assertNotIn("credited_mark", saldoc)
+        self.assertNotIn("MARK", saldoc)
+        self.assertNotIn("CORRELATEDMARK", saldoc)
+
     async def test_credit_note_without_credit_series_is_refused(self):
         c = _client()
         with self.assertRaises(FiscalAPIError):

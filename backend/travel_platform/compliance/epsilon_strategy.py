@@ -1,8 +1,21 @@
 """
 Epsilon Smart fiscal adapter — e-Shop InsertDocuments API.
 
-Uses Bearer JWT auth and maps platform VAT categories / payment methods to
-Epsilon Smart integer codes.
+Official contract (Epsilon Smart e-Shop API manual):
+* auth is a JWT Bearer from myAccount LoginToSubscription; the JWT expires in 30 minutes
+  and this adapter has no login/refresh flow — offices paste a static JWT;
+* InsertDocuments returns EshopApiDocRel {RefDocCode, SmartDocId, ErrorMessage} and
+  never a myDATA MARK. MARK is assigned later inside Epsilon Smart after myDATA
+  transmission;
+* EshopSale has no credit-note type, no credited MARK, and IsRetail is only 0/1.
+
+Safety rules:
+* a document is only reported as issued when a real numeric myDATA MARK is present;
+  SmartDocId is stored as provider_document_id, never as MARK;
+* credit notes are refused — sending them as a sale would create a duplicate sale;
+* if SmartDocId is already recorded, a retry never posts InsertDocuments again;
+* smart_url must be HTTPS on *.epsilonnet.gr so the JWT cannot be sent elsewhere;
+* the e-Shop API uses Authorization: Bearer only (no Ocp-Apim / X-Subscription-Key).
 """
 
 from __future__ import annotations
@@ -10,6 +23,7 @@ from __future__ import annotations
 import logging
 from datetime import datetime
 from typing import Any
+from urllib.parse import urlsplit
 
 import httpx
 
@@ -34,7 +48,40 @@ from travel_platform.compliance.fiscal_tenant_config import EpsilonTenantConfig
 
 logger = logging.getLogger(__name__)
 
+DEFAULT_EPSILON_SMART_URL = "https://epsilonsmart.epsilonnet.gr"
+ALLOWED_HOST_SUFFIX = ".epsilonnet.gr"
 EPSILON_INSERT_DOCUMENTS_PATH = "api/Eshop/InsertDocuments"
+CREDIT_NOTE_CATEGORIES = (
+    FiscalDocumentCategory.CREDIT_NOTE_RETAIL,
+    FiscalDocumentCategory.CREDIT_NOTE_INVOICE,
+)
+_MARK_KEYS = {"Mark", "mark", "MyDataMark", "myDataMark", "AadeMark"}
+
+
+def validate_smart_url(url: str | None) -> str:
+    """Only https://*.epsilonnet.gr hosts; never another server or a private address."""
+    raw = (url or DEFAULT_EPSILON_SMART_URL).strip().rstrip("/")
+    parts = urlsplit(raw)
+    host = (parts.hostname or "").lower()
+    if (
+        parts.scheme != "https"
+        or parts.username
+        or parts.password
+        or parts.port not in (None, 443)
+        or parts.path not in ("", "/")
+        or parts.query
+        or not (host == ALLOWED_HOST_SUFFIX[1:] or host.endswith(ALLOWED_HOST_SUFFIX))
+    ):
+        raise FiscalAPIError(
+            "Epsilon Smart URL πρέπει να είναι https://<name>.epsilonnet.gr "
+            "(π.χ. https://epsilonsmart.epsilonnet.gr)",
+        )
+    return f"https://{host}"
+
+
+def _numeric_mark(value: Any) -> str | None:
+    text = str(value or "").strip()
+    return text if text.isdigit() else None
 
 
 class EpsilonStrategy:
@@ -52,6 +99,17 @@ class EpsilonStrategy:
         data: BookingFiscalData,
         config: EpsilonTenantConfig,
     ) -> list[dict[str, Any]]:
+        if data.document_category in CREDIT_NOTE_CATEGORIES:
+            raise FiscalAPIError(
+                "Epsilon Smart e-Shop API δεν υποστηρίζει πιστωτικά. "
+                "Εκδώστε το πιστωτικό απευθείας στο Epsilon Smart — "
+                "η αποστολή ως πώληση θα δημιουργούσε διπλή πώληση στο myDATA.",
+                details={
+                    "provider": FiscalProvider.EPSILON.value,
+                    "retryable": False,
+                    "unsupported": "credit_note",
+                },
+            )
         amounts = compute_invoice_amounts(data.gross_amount, data.vat_rate_percent)
         is_retail = data.document_category == FiscalDocumentCategory.RETAIL_RECEIPT
         payment_method = map_payment_to_epsilon(data.resolved_payment_method)
@@ -133,45 +191,80 @@ class EpsilonStrategy:
             or matched.get("smartDocId")
             or deep_find_first(matched, {"SmartDocId", "DocumentId", "id"})
             or "",
+        ).strip()
+        mark = _numeric_mark(
+            deep_find_first(matched, _MARK_KEYS)
+            or deep_find_first(payload if isinstance(payload, dict) else matched, _MARK_KEYS)
         )
-        mark = (
-            deep_find_first(matched, {"Mark", "mark", "MyDataMark", "myDataMark", "AadeMark"})
-            or deep_find_first(payload if isinstance(payload, dict) else matched, {"Mark", "mark"})
-            or smart_doc_id
-        )
-        if not smart_doc_id and not mark:
-            raise FiscalAPIError("Epsilon Smart response missing SmartDocId / MARK")
+        if mark:
+            return build_success_result(
+                provider=FiscalProvider.EPSILON.value,
+                mark=mark,
+                uid=smart_doc_id or mark,
+                document_id=smart_doc_id or mark,
+                raw=matched if isinstance(matched, dict) else {"relations": relations},
+            )
 
-        return build_success_result(
-            provider=FiscalProvider.EPSILON.value,
-            mark=str(mark),
-            uid=smart_doc_id or str(mark),
-            document_id=smart_doc_id or str(mark),
-            raw=matched if isinstance(matched, dict) else {"relations": relations},
-        )
+        # Official InsertDocuments success body is SmartDocId only — never treat the GUID as MARK.
+        if smart_doc_id:
+            raise FiscalAPIError(
+                "Epsilon Smart δημιούργησε το παραστατικό "
+                f"(SmartDocId {smart_doc_id}) αλλά το InsertDocuments δεν επιστρέφει myDATA MARK. "
+                "Το MARK εκδίδεται μέσα στο Epsilon Smart μετά τη διαβίβαση. "
+                "Μην ξαναστείλετε το παραστατικό — ελέγξτε το MARK στο Epsilon Smart / myDATA.",
+                details={
+                    "provider": FiscalProvider.EPSILON.value,
+                    "provider_document_id": smart_doc_id,
+                    "retryable": False,
+                    "reconciliation": True,
+                },
+            )
+        raise FiscalAPIError("Epsilon Smart response missing SmartDocId / MARK")
 
     async def transmit(
         self,
         data: BookingFiscalData,
         config: EpsilonTenantConfig,
     ) -> FiscalProviderResult:
+        if data.document_category in CREDIT_NOTE_CATEGORIES:
+            raise FiscalAPIError(
+                "Epsilon Smart e-Shop API δεν υποστηρίζει πιστωτικά. "
+                "Εκδώστε το πιστωτικό απευθείας στο Epsilon Smart — "
+                "η αποστολή ως πώληση θα δημιουργούσε διπλή πώληση στο myDATA.",
+                details={
+                    "provider": FiscalProvider.EPSILON.value,
+                    "retryable": False,
+                    "unsupported": "credit_note",
+                },
+            )
+        prior_doc_id = (data.provider_document_id or "").strip()
+        if prior_doc_id:
+            raise FiscalAPIError(
+                "Epsilon Smart: το παραστατικό έχει ήδη SmartDocId "
+                f"{prior_doc_id}. Το InsertDocuments δεν επιστρέφει MARK και δεν υπάρχει "
+                "ασφαλής επανάληψη χωρίς διπλή καταχώρηση. Ελέγξτε το MARK στο Epsilon Smart / myDATA.",
+                details={
+                    "provider": FiscalProvider.EPSILON.value,
+                    "provider_document_id": prior_doc_id,
+                    "retryable": False,
+                    "reconciliation": True,
+                },
+            )
         if not config.bearer_token:
             raise FiscalAPIError("Epsilon Smart JWT bearer token missing")
 
         documents = self.build_json_payload(data, config)
         ref_code = documents[0]["RefDocCode"]
-        base = config.smart_url.rstrip("/") + "/"
-        url = f"{base}{EPSILON_INSERT_DOCUMENTS_PATH}"
+        base = validate_smart_url(config.smart_url)
+        url = f"{base}/{EPSILON_INSERT_DOCUMENTS_PATH}"
         headers = {
             "Content-Type": "application/json",
             "Accept": "application/json",
             "Authorization": f"Bearer {config.bearer_token}",
         }
-        if config.subscription_key:
-            headers["X-Subscription-Key"] = config.subscription_key
 
         owns_client = self._client is None
-        client = self._client or httpx.AsyncClient(timeout=self._timeout)
+        client = self._client or httpx.AsyncClient(timeout=self._timeout, follow_redirects=False)
         try:
             logger.info("Epsilon Smart InsertDocuments → %s ref=%s", url, ref_code)
             response = await client.post(url, json=documents, headers=headers)

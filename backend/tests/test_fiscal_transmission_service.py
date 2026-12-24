@@ -6,11 +6,15 @@ import hashlib
 import unittest
 from datetime import date
 from decimal import Decimal
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, MagicMock, patch
 from uuid import UUID, uuid4
 
+from app.models.aade import AadeSubmissionStatus
 from app.models.booking import Booking, PaymentStatus
 from app.models.fiscal_invoice import FiscalInvoice, FiscalInvoiceKind, FiscalInvoiceStatus
 from app.services.fiscal_transmission_service import (
+    FiscalTransmissionService,
     build_booking_fiscal_data,
     infer_platform_payment_method,
     resolve_document_series,
@@ -154,6 +158,139 @@ class FiscalTransmissionHelperTests(unittest.TestCase):
         self.assertEqual(data.credited_mark, "400001234567890")
         self.assertEqual(data.series, "ΠΛΣ")
         self.assertEqual(data.document_category, FiscalDocumentCategory.CREDIT_NOTE_RETAIL)
+
+
+class EpsilonTransmissionGuardTests(unittest.IsolatedAsyncioTestCase):
+    def _session_bundle(self, *, payload):
+        submission_id = uuid4()
+        tenant_id = uuid4()
+        booking_id = uuid4()
+        submission = SimpleNamespace(
+            id=submission_id,
+            tenant_id=tenant_id,
+            booking_id=booking_id,
+            status=AadeSubmissionStatus.QUEUED,
+            mark=None,
+            aade_uid=None,
+            payload_json=payload,
+        )
+        booking = SimpleNamespace(
+            id=booking_id,
+            reference_code="BK-EPS",
+            passenger_name="Maria",
+            passenger_email="maria@example.com",
+            passenger_vat_id=None,
+            payment_status=PaymentStatus.PAID,
+            metadata_json={},
+            fiscal_mark=None,
+        )
+        invoice = SimpleNamespace(
+            id=uuid4(),
+            tenant_id=tenant_id,
+            booking_id=booking_id,
+            amount=Decimal("10.00"),
+            invoice_kind=FiscalInvoiceKind.FULL_PAYMENT,
+            status=FiscalInvoiceStatus.QUEUED,
+            aade_submission_id=submission_id,
+            aade_mark=None,
+            metadata_json={},
+            error_message=None,
+        )
+        tenant = SimpleNamespace(settings_json='{"fiscal":{"provider":"epsilon"}}')
+        submission_result = MagicMock()
+        submission_result.scalar_one_or_none.return_value = submission
+        booking_result = MagicMock()
+        booking_result.scalar_one_or_none.return_value = booking
+        invoice_result = MagicMock()
+        invoice_result.scalar_one_or_none.return_value = invoice
+        tenant_result = MagicMock()
+        tenant_result.scalar_one_or_none.return_value = tenant
+        session = AsyncMock()
+        session.execute = AsyncMock(
+            side_effect=[submission_result, booking_result, invoice_result, tenant_result],
+        )
+        session.flush = AsyncMock()
+        return submission_id, session
+
+    async def test_epsilon_retry_passes_existing_smart_doc_id(self):
+        submission_id, session = self._session_bundle(
+            payload={
+                "amount_eur": "10",
+                "vat_rate": "24",
+                "line_items": [{"description": "Trip"}],
+                "provider_document_id": "smart-doc-1",
+            }
+        )
+        factory = MagicMock()
+        factory.provider.value = "epsilon"
+        factory.issue_invoice = AsyncMock(
+            side_effect=FiscalAPIError(
+                "already recorded",
+                details={"provider_document_id": "smart-doc-1", "retryable": False},
+            )
+        )
+        with (
+            patch(
+                "app.services.fiscal_transmission_service.load_native_aade_credentials",
+                new_callable=AsyncMock,
+                return_value={},
+            ),
+            patch(
+                "app.services.fiscal_transmission_service.FiscalFactory.from_tenant_settings",
+                return_value=factory,
+            ),
+        ):
+            svc = FiscalTransmissionService(session)
+            svc._queue = AsyncMock()
+            with self.assertRaises(FiscalAPIError):
+                await svc.transmit_submission(submission_id)
+
+        fiscal_data = factory.issue_invoice.await_args.args[0]
+        self.assertEqual(fiscal_data.provider_document_id, "smart-doc-1")
+
+    async def test_epsilon_non_numeric_mark_is_not_issued(self):
+        submission_id, session = self._session_bundle(
+            payload={"amount_eur": "10", "vat_rate": "24", "line_items": [{"description": "Trip"}]}
+        )
+        factory = MagicMock()
+        factory.provider.value = "epsilon"
+        factory.issue_invoice = AsyncMock(
+            return_value={
+                "success": True,
+                "mark": "1621fa94-3e8e-43a8-b0af-946314e8cfe7",
+                "uid": "1621fa94-3e8e-43a8-b0af-946314e8cfe7",
+                "document_id": "1621fa94-3e8e-43a8-b0af-946314e8cfe7",
+                "provider": "epsilon",
+            }
+        )
+        with (
+            patch(
+                "app.services.fiscal_transmission_service.load_native_aade_credentials",
+                new_callable=AsyncMock,
+                return_value={},
+            ),
+            patch(
+                "app.services.fiscal_transmission_service.FiscalFactory.from_tenant_settings",
+                return_value=factory,
+            ),
+            patch(
+                "app.services.fiscal_transmission_service._remember_provider_document_id",
+                new_callable=AsyncMock,
+            ) as remember,
+            patch(
+                "app.services.fiscal_transmission_service.apply_transmission_result",
+                new_callable=AsyncMock,
+            ) as apply_result,
+        ):
+            svc = FiscalTransmissionService(session)
+            svc._queue = AsyncMock()
+            with self.assertRaises(FiscalAPIError) as ctx:
+                await svc.transmit_submission(submission_id)
+
+        self.assertIn("MARK", str(ctx.exception))
+        remember.assert_awaited()
+        apply_result.assert_not_awaited()
+        svc._queue.mark_accepted.assert_not_called()
 
 
 if __name__ == "__main__":

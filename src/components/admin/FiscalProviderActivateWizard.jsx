@@ -7,7 +7,11 @@ import {
   updateFiscalSettings,
 } from '../../services/fiscalSettingsApi.js';
 import { isValidGreekAfm, normalizeGreekAfm } from '../../lib/fiscal/greekAfm.js';
-import { isProsvasisConfigured, ypahesProviderLabel } from '../../lib/fiscal/fiscalWizardGuards.js';
+import {
+  erpChannelLabel,
+  erpChannelRequiringWizardConfirm,
+  ypahesProviderLabel,
+} from '../../lib/fiscal/fiscalWizardGuards.js';
 
 const STEPS = [
   { id: 'welcome', label: 'Έναρξη' },
@@ -124,10 +128,11 @@ export default function FiscalProviderActivateWizard({
   const [checks, setChecks] = useState([]);
   const [verified, setVerified] = useState(false);
   const [hadStoredKey, setHadStoredKey] = useState(false);
-  const [replaceProsvasis, setReplaceProsvasis] = useState(false);
+  const [replaceErpChannel, setReplaceErpChannel] = useState(false);
   const [activatedSettings, setActivatedSettings] = useState(null);
 
-  const prosvasisConfigured = isProsvasisConfigured(initialSettings);
+  const erpChannelToReplace = erpChannelRequiringWizardConfirm(initialSettings);
+  const erpChannelName = erpChannelLabel(erpChannelToReplace);
 
   const providerMeta = useMemo(
     () => YPAHES_PROVIDERS.find((p) => p.id === providerId) || YPAHES_PROVIDERS[0],
@@ -141,7 +146,7 @@ export default function FiscalProviderActivateWizard({
     setChecks([]);
     setApiKey('');
     setApiKeyVisible(false);
-    setReplaceProsvasis(false);
+    setReplaceErpChannel(false);
     setActivatedSettings(null);
 
     const s = initialSettings || {};
@@ -320,8 +325,8 @@ export default function FiscalProviderActivateWizard({
   };
 
   const activate = async () => {
-    if (prosvasisConfigured && !replaceProsvasis) {
-      toast.error('Επιβεβαιώστε ότι η ενεργοποίηση θα αντικαταστήσει το Prosvasis GO');
+    if (erpChannelToReplace && !replaceErpChannel) {
+      toast.error(`Επιβεβαιώστε ότι η ενεργοποίηση θα αντικαταστήσει το ${erpChannelName}`);
       return;
     }
     if (!verified && !(await runVerify())) return;
@@ -422,9 +427,9 @@ export default function FiscalProviderActivateWizard({
                 </div>
               </div>
             </div>
-            {prosvasisConfigured ? (
+            {erpChannelToReplace ? (
               <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950 leading-relaxed">
-                Το γραφείο είναι ήδη ρυθμισμένο με <strong>Prosvasis GO</strong>. Η ενεργοποίηση
+                Το γραφείο είναι ήδη ρυθμισμένο με <strong>{erpChannelName}</strong>. Η ενεργοποίηση
                 SoftOne ή Impact θα αντικαταστήσει τον τρέχοντα πάροχο. Η αλλαγή δεν γίνεται
                 αυτόματα — απαιτείται ρητή επιβεβαίωση στο βήμα ελέγχου.
               </div>
@@ -658,17 +663,17 @@ export default function FiscalProviderActivateWizard({
                 Έτοιμο για ενεργοποίηση στο γραφείο
               </div>
             ) : null}
-            {prosvasisConfigured ? (
+            {erpChannelToReplace ? (
               <label className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
                 <input
                   type="checkbox"
                   className="mt-1"
-                  checked={replaceProsvasis}
-                  onChange={(e) => setReplaceProsvasis(e.target.checked)}
+                  checked={replaceErpChannel}
+                  onChange={(e) => setReplaceErpChannel(e.target.checked)}
                 />
                 <span>
                   Επιβεβαιώνω ότι η ενεργοποίηση <strong>{providerMeta.label}</strong> θα
-                  αντικαταστήσει το τρέχον κανάλι Prosvasis GO του γραφείου.
+                  αντικαταστήσει το τρέχον κανάλι {erpChannelName} του γραφείου.
                 </span>
               </label>
             ) : null}
@@ -735,7 +740,7 @@ export default function FiscalProviderActivateWizard({
               disabled={
                 busy ||
                 (!verified && !canCredentials) ||
-                (prosvasisConfigured && !replaceProsvasis)
+                (erpChannelToReplace && !replaceErpChannel)
               }
               onClick={activate}
               className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-teal-700 text-white text-sm font-bold shadow-lg shadow-teal-700/20 disabled:opacity-50 hover:bg-teal-800"

@@ -9,7 +9,7 @@ from decimal import Decimal
 from unittest.mock import AsyncMock, MagicMock
 
 from core.exceptions import FiscalAPIError
-from travel_platform.compliance.epsilon_strategy import EpsilonStrategy
+from travel_platform.compliance.epsilon_strategy import EpsilonStrategy, validate_smart_url
 from travel_platform.compliance.fiscal_mappings import (
     map_payment_to_epsilon,
     map_payment_to_prosvasis,
@@ -135,6 +135,54 @@ class EpsilonPayloadTests(unittest.TestCase):
         self.assertEqual(result["provider"], FiscalProvider.EPSILON.value)
         self.assertEqual(result["uid"], "1621fa94-3e8e-43a8-b0af-946314e8cfe7")
         self.assertEqual(result["mark"], "400000099999999")
+
+    def test_smart_doc_id_is_never_saved_as_mark(self):
+        payload = [
+            {
+                "RefDocCode": "BK-007",
+                "SmartDocId": "1621fa94-3e8e-43a8-b0af-946314e8cfe7",
+            },
+        ]
+        with self.assertRaises(FiscalAPIError) as ctx:
+            EpsilonStrategy.parse_response_json(payload, ref_doc_code="BK-007")
+        self.assertEqual(ctx.exception.details["provider_document_id"], "1621fa94-3e8e-43a8-b0af-946314e8cfe7")
+        self.assertFalse(ctx.exception.details.get("retryable"))
+        self.assertNotIn("1621fa94-3e8e-43a8-b0af-946314e8cfe7", str(ctx.exception.details.get("mark") or ""))
+
+    def test_non_numeric_mark_is_rejected(self):
+        payload = [{"RefDocCode": "BK-007", "SmartDocId": "doc-1", "Mark": "1621fa94-3e8e-43a8-b0af-946314e8cfe7"}]
+        with self.assertRaises(FiscalAPIError) as ctx:
+            EpsilonStrategy.parse_response_json(payload, ref_doc_code="BK-007")
+        self.assertEqual(ctx.exception.details["provider_document_id"], "doc-1")
+
+    def test_credit_note_payload_is_refused(self):
+        with self.assertRaises(FiscalAPIError) as ctx:
+            self.strategy.build_json_payload(
+                _sample_data(document_category=FiscalDocumentCategory.CREDIT_NOTE_RETAIL),
+                self.config,
+            )
+        self.assertIn("πιστωτικ", str(ctx.exception).lower())
+        self.assertFalse(ctx.exception.details.get("retryable"))
+
+    def test_smart_url_allowlist(self):
+        self.assertEqual(
+            validate_smart_url("https://epsilonsmart.epsilonnet.gr/"),
+            "https://epsilonsmart.epsilonnet.gr",
+        )
+        self.assertEqual(
+            validate_smart_url("https://farm1.epsilonnet.gr"),
+            "https://farm1.epsilonnet.gr",
+        )
+        for bad in (
+            "http://epsilonsmart.epsilonnet.gr",
+            "https://epsilonsmart.epsilonnet.gr.evil.com",
+            "https://user:pw@epsilonsmart.epsilonnet.gr",
+            "https://169.254.169.254",
+            "https://epsilonsmart.epsilonnet.gr:8443",
+            "https://evil.example.com",
+        ):
+            with self.assertRaises(FiscalAPIError, msg=bad):
+                validate_smart_url(bad)
 
     def test_parse_failure_raises_fiscal_api_error(self):
         payload = [{"RefDocCode": "BK-007", "ErrorMessage": "Invalid VAT status"}]
@@ -292,7 +340,7 @@ class ProviderTransmitTests(unittest.IsolatedAsyncioTestCase):
             "Cfg",
             (),
             {
-                "smart_url": "https://epsilon.example/",
+                "smart_url": "https://epsilonsmart.epsilonnet.gr/",
                 "bearer_token": "jwt-1",
                 "subscription_key": "sub-1",
                 "retail_item_code": "ITEM",
@@ -305,6 +353,70 @@ class ProviderTransmitTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["uid"], "doc-1")
         posted_url = mock_client.post.await_args.args[0]
         self.assertIn("api/Eshop/InsertDocuments", posted_url)
+        headers = mock_client.post.await_args.kwargs["headers"]
+        self.assertEqual(headers["Authorization"], "Bearer jwt-1")
+        self.assertNotIn("X-Subscription-Key", headers)
+        self.assertNotIn("Ocp-Apim-Subscription-Key", headers)
+
+    async def test_epsilon_rejects_non_allowlisted_smart_url(self):
+        mock_client = AsyncMock()
+        config = type(
+            "Cfg",
+            (),
+            {
+                "smart_url": "https://evil.example.com/",
+                "bearer_token": "jwt-1",
+                "subscription_key": None,
+                "retail_item_code": "ITEM",
+                "wholesale_item_code": None,
+            },
+        )()
+        with self.assertRaises(FiscalAPIError):
+            await EpsilonStrategy(client=mock_client).transmit(_sample_data(), config)
+        mock_client.post.assert_not_awaited()
+
+    async def test_epsilon_retry_with_smart_doc_id_never_reposts(self):
+        mock_client = AsyncMock()
+        config = type(
+            "Cfg",
+            (),
+            {
+                "smart_url": "https://epsilonsmart.epsilonnet.gr/",
+                "bearer_token": "jwt-1",
+                "subscription_key": None,
+                "retail_item_code": "ITEM",
+                "wholesale_item_code": None,
+            },
+        )()
+        with self.assertRaises(FiscalAPIError) as ctx:
+            await EpsilonStrategy(client=mock_client).transmit(
+                _sample_data(provider_document_id="doc-already"),
+                config,
+            )
+        mock_client.post.assert_not_awaited()
+        self.assertEqual(ctx.exception.details["provider_document_id"], "doc-already")
+        self.assertFalse(ctx.exception.details.get("retryable"))
+
+    async def test_epsilon_credit_note_transmit_is_refused(self):
+        mock_client = AsyncMock()
+        config = type(
+            "Cfg",
+            (),
+            {
+                "smart_url": "https://epsilonsmart.epsilonnet.gr/",
+                "bearer_token": "jwt-1",
+                "subscription_key": None,
+                "retail_item_code": "ITEM",
+                "wholesale_item_code": None,
+            },
+        )()
+        with self.assertRaises(FiscalAPIError) as ctx:
+            await EpsilonStrategy(client=mock_client).transmit(
+                _sample_data(document_category=FiscalDocumentCategory.CREDIT_NOTE_RETAIL),
+                config,
+            )
+        mock_client.post.assert_not_awaited()
+        self.assertIn("Epsilon Smart", str(ctx.exception))
 
     async def test_softone_transmit_logs_in_then_posts_invoice(self):
         login_response = MagicMock()
