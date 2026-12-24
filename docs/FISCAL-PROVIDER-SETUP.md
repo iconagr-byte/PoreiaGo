@@ -29,7 +29,7 @@ Admin → Φορολογία → **Ενεργοποίηση παρόχου**, ή
 4. Ενεργοποίηση = `PATCH /settings/fiscal` με `provider=softone|impact`  
 5. Βήμα «Έτοιμο» πριν το κλείσιμο του οδηγού  
 
-Αν το γραφείο είναι ήδη σε Prosvasis GO, ο οδηγός ζητά ρητή επιβεβαίωση πριν αντικαταστήσει τον πάροχο.
+Αν το γραφείο είναι ήδη σε Prosvasis GO ή Epsilon Smart, ο οδηγός ζητά ρητή επιβεβαίωση πριν αντικαταστήσει τον πάροχο.
 
 ---
 
@@ -67,8 +67,8 @@ Admin: ΑΦΜ. Server env: `AADE_MODE=production`, `AADE_USER_ID`, `AADE_SUBSCRI
 Τεχνικές διασυνδέσεις ERP για πελάτες που ήδη εκδίδουν από αυτά τα συστήματα.
 Δεν αντικαθιστούν επιλογή αδειοδοτημένου παρόχου ΥΠΑΗΕΣ.
 
-- Prosvasis: App ID, S1, Bearer, series — `https://go.s1cloud.net`
-- Epsilon Smart: Smart URL, JWT, item codes
+- Prosvasis: App ID, S1, Bearer, series — `https://go.s1cloud.net`. Το επίσημο `set/saldoc` δεν έχει πεδίο correlated MARK / `credited_mark`· τα πιστωτικά πάνε σε σειρά πιστωτικού και το αρχικό MARK μπαίνει στα REMARKS.
+- Epsilon Smart (**Beta / Πειραματικό**): Smart URL μόνο HTTPS `*.epsilonnet.gr`, JWT. Το στατικό JWT λήγει σε 30 λεπτά χωρίς login/refresh. Το `InsertDocuments` επιστρέφει `SmartDocId`, όχι myDATA MARK — δεν σημειώνεται ISSUED με GUID. Πιστωτικά δεν υποστηρίζονται από το e-Shop API.
 
 ---
 

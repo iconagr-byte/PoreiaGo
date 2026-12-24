@@ -41,7 +41,9 @@ export const FISCAL_PROVIDERS = [
     group: 'erp',
     label: 'Epsilon Smart (ERP)',
     icon: 'hub',
-    description: 'Κανάλι Epsilon Smart API — όχι το EPSILONDIGITAL πάροχος',
+    badge: 'Beta / Πειραματικό',
+    description:
+      'Κανάλι Epsilon Smart API — όχι το EPSILONDIGITAL πάροχος. Στατικό JWT 30 λεπτών, χωρίς πιστωτικά, χωρίς MARK από InsertDocuments.',
   },
 ];
 

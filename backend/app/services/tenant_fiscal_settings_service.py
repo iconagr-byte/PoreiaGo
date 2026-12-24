@@ -89,6 +89,51 @@ def _mask_provider_block(block: dict[str, Any] | None, *, secret_keys: tuple[str
     return public
 
 
+def _mask_epsilon_block(block: dict[str, Any] | None) -> dict[str, Any]:
+    """Mask JWT / subscription secrets, including the legacy plaintext bearer_token fallback."""
+    data = dict(block or {})
+    secret_keys = (
+        "jwt",
+        "jwt_enc",
+        "bearer_token",
+        "bearer_token_enc",
+        "subscription_key",
+        "subscription_key_enc",
+    )
+    public = {k: v for k, v in data.items() if k not in secret_keys and not str(k).endswith("_enc")}
+    public["jwt_configured"] = _is_secret_configured(
+        data.get("jwt_enc")
+        or data.get("jwt")
+        or data.get("bearer_token_enc")
+        or data.get("bearer_token")
+    )
+    public["subscription_key_configured"] = _is_secret_configured(
+        data.get("subscription_key_enc") or data.get("subscription_key")
+    )
+    return public
+
+
+def _migrate_epsilon_secrets(block: dict[str, Any]) -> dict[str, Any]:
+    """Encrypt leftover plaintext JWT / subscription_key / legacy bearer_token."""
+    out = dict(block)
+    jwt_plain = str(out.pop("jwt", "") or "").strip()
+    bearer_plain = str(out.pop("bearer_token", "") or "").strip()
+    sub_plain = str(out.pop("subscription_key", "") or "").strip()
+    if jwt_plain:
+        out["jwt_enc"] = encrypt_fiscal_secret(jwt_plain)
+    elif bearer_plain and not out.get("jwt_enc"):
+        out["jwt_enc"] = encrypt_fiscal_secret(bearer_plain)
+    if bearer_plain and not out.get("bearer_token_enc"):
+        # Keep an encrypted copy of the legacy field so load_tenant_fiscal_config can still read it.
+        out["bearer_token_enc"] = encrypt_fiscal_secret(bearer_plain)
+    if sub_plain:
+        out["subscription_key_enc"] = encrypt_fiscal_secret(sub_plain)
+    out.pop("jwt", None)
+    out.pop("bearer_token", None)
+    out.pop("subscription_key", None)
+    return out
+
+
 def fiscal_settings_public_view(fiscal: dict[str, Any]) -> dict[str, Any]:
     merged = _deep_merge(DEFAULT_FISCAL_SETTINGS, fiscal)
     return {
@@ -102,10 +147,7 @@ def fiscal_settings_public_view(fiscal: dict[str, Any]) -> dict[str, Any]:
             merged.get("prosvasis"),
             secret_keys=("s1code", "bearer_token"),
         ),
-        "epsilon": _mask_provider_block(
-            merged.get("epsilon"),
-            secret_keys=("jwt", "subscription_key"),
-        ),
+        "epsilon": _mask_epsilon_block(merged.get("epsilon")),
         "softone": _mask_provider_block(
             merged.get("softone"),
             secret_keys=("api_key",),
@@ -179,14 +221,20 @@ class TenantFiscalSettingsService:
             merged["prosvasis"] = block
 
         epsilon_patch = patch.get("epsilon")
+        block = dict(merged.get("epsilon") or {})
         if isinstance(epsilon_patch, dict):
-            block = dict(merged.get("epsilon") or {})
-            block.update({k: v for k, v in epsilon_patch.items() if k not in ("jwt", "subscription_key")})
+            block.update(
+                {
+                    k: v
+                    for k, v in epsilon_patch.items()
+                    if k not in ("jwt", "subscription_key", "bearer_token")
+                }
+            )
             block = _encrypt_secret_fields(
                 {**block, **{k: epsilon_patch[k] for k in ("jwt", "subscription_key") if k in epsilon_patch}},
                 {"jwt": "jwt_enc", "subscription_key": "subscription_key_enc"},
             )
-            merged["epsilon"] = block
+        merged["epsilon"] = _migrate_epsilon_secrets(block)
 
         for provider_key in ("softone", "impact"):
             provider_patch = patch.get(provider_key)

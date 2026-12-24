@@ -151,6 +151,10 @@ class ProsvasisStrategy:
         }
         if data.booking_reference:
             saldoc["CMPFINCODE"] = data.booking_reference
+        # Official ENTERSOFTONE GO set/saldoc SALDOC fields (goapi.json) do not include a
+        # correlated myDATA MARK / credited_mark. Credit notes use the dedicated credit
+        # SERIES; the original MARK is already copied into REMARKS via line_description.
+        # Do not invent undocumented SALDOC keys such as MARK or credited_mark.
         if data.customer_email:
             saldoc["TRDR_CUSTOMER_EMAIL"] = data.customer_email
         if data.document_category in INVOICE_CATEGORIES:

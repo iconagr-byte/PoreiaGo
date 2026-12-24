@@ -10,7 +10,11 @@ import {
 import FiscalPipelineHelp from './FiscalPipelineHelp.jsx';
 import FiscalProviderActivateWizard from './FiscalProviderActivateWizard.jsx';
 import { API_BASE } from '../../config/api.js';
-import { shouldShowYpahesActivationBanner } from '../../lib/fiscal/fiscalWizardGuards.js';
+import { isValidGreekAfm, normalizeGreekAfm } from '../../lib/fiscal/greekAfm.js';
+import {
+  shouldHideGlobalFiscalSeries,
+  shouldShowYpahesActivationBanner,
+} from '../../lib/fiscal/fiscalWizardGuards.js';
 
 const INPUT_CLASS =
   'mt-1.5 w-full rounded-xl border border-gray-200/90 bg-gray-50/50 px-4 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 transition focus:border-primary/40 focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary/20';
@@ -126,6 +130,11 @@ function ProviderCard({ provider, active, onSelect }) {
         <span className={`block text-sm font-bold ${active ? 'text-primary' : 'text-gray-900'}`}>
           {provider.label}
         </span>
+        {provider.badge ? (
+          <span className="mt-1 inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-800">
+            {provider.badge}
+          </span>
+        ) : null}
         <span className="mt-1 block text-xs leading-relaxed text-gray-500">{provider.description}</span>
       </div>
     </button>
@@ -138,7 +147,6 @@ export default function FiscalSettingsPanel() {
     prosvasis_s1code: '',
     prosvasis_bearer: '',
     epsilon_jwt: '',
-    epsilon_subscription_key: '',
     softone_api_key: '',
     impact_api_key: '',
   });
@@ -163,7 +171,6 @@ export default function FiscalSettingsPanel() {
     prosvasis_s1code: '',
     prosvasis_bearer: '',
     epsilon_jwt: '',
-    epsilon_subscription_key: '',
     softone_api_key: '',
     impact_api_key: '',
   });
@@ -215,13 +222,20 @@ export default function FiscalSettingsPanel() {
   const setImpact = (patch) =>
     setForm((prev) => ({ ...prev, impact: { ...prev.impact, ...patch } }));
 
+  const issuerVatNormalized = normalizeGreekAfm(form.issuer_vat);
+  const issuerVatOk = !issuerVatNormalized || isValidGreekAfm(issuerVatNormalized);
+
   const onSave = async (e) => {
     e.preventDefault();
+    if (issuerVatNormalized && !isValidGreekAfm(issuerVatNormalized)) {
+      toast.error('Μη έγκυρο ΑΦΜ εκδότη (απαιτούνται 9 ψηφία με σωστό ψηφίο ελέγχου)');
+      return;
+    }
     setSaving(true);
     try {
       const patch = {
         provider: form.provider,
-        issuer_vat: form.issuer_vat,
+        issuer_vat: issuerVatNormalized,
         series_retail: form.series_retail,
         series_invoice: form.series_invoice,
         series_credit_retail: form.series_credit_retail,
@@ -252,9 +266,6 @@ export default function FiscalSettingsPanel() {
           wholesale_item_code: form.epsilon.wholesale_item_code,
         };
         if (secrets.epsilon_jwt.trim()) patch.epsilon.jwt = secrets.epsilon_jwt.trim();
-        if (secrets.epsilon_subscription_key.trim()) {
-          patch.epsilon.subscription_key = secrets.epsilon_subscription_key.trim();
-        }
       }
 
       if (form.provider === 'softone') {
@@ -429,21 +440,47 @@ export default function FiscalSettingsPanel() {
         <div className="rounded-2xl border border-gray-100 bg-gray-50/40 p-5 sm:p-6">
           <SectionHeader icon="badge" title="Στοιχεία εκδότη" />
           <div className="grid gap-4 sm:grid-cols-3">
-            <TextField
-              label="ΑΦΜ εκδότη"
-              value={form.issuer_vat}
-              onChange={(v) => setForm((prev) => ({ ...prev, issuer_vat: v }))}
-            />
-            <TextField
-              label="Σειρά λιανικής (ΑΠΥ)"
-              value={form.series_retail}
-              onChange={(v) => setForm((prev) => ({ ...prev, series_retail: v }))}
-            />
-            <TextField
-              label="Σειρά τιμολογίου"
-              value={form.series_invoice}
-              onChange={(v) => setForm((prev) => ({ ...prev, series_invoice: v }))}
-            />
+            <label className="block">
+              <span className="text-sm font-bold text-gray-700">ΑΦΜ εκδότη</span>
+              <input
+                type="text"
+                inputMode="numeric"
+                maxLength={9}
+                value={form.issuer_vat ?? ''}
+                onChange={(e) =>
+                  setForm((prev) => ({
+                    ...prev,
+                    issuer_vat: e.target.value.replace(/\D/g, '').slice(0, 9),
+                  }))
+                }
+                className={INPUT_CLASS}
+              />
+              {form.issuer_vat && !issuerVatOk ? (
+                <span className="mt-1.5 block text-xs font-semibold text-rose-600">
+                  Απαιτείται έγκυρο ελληνικό ΑΦΜ 9 ψηφίων
+                </span>
+              ) : null}
+            </label>
+            {shouldHideGlobalFiscalSeries(form.provider) ? (
+              <p className="sm:col-span-2 text-sm text-gray-500 leading-relaxed self-end pb-2">
+                {form.provider === 'prosvasis'
+                  ? 'Οι σειρές Prosvasis GO ορίζονται στα αριθμητικά πεδία του καναλιού παρακάτω — όχι εδώ.'
+                  : 'Οι σειρές Epsilon Smart ρυθμίζονται μέσα στις ρυθμίσεις e-Shop του Epsilon Smart — το κανάλι αγνοεί τις σειρές ΑΠΥ/ΤΠΥ.'}
+              </p>
+            ) : (
+              <>
+                <TextField
+                  label="Σειρά λιανικής (ΑΠΥ)"
+                  value={form.series_retail}
+                  onChange={(v) => setForm((prev) => ({ ...prev, series_retail: v }))}
+                />
+                <TextField
+                  label="Σειρά τιμολογίου"
+                  value={form.series_invoice}
+                  onChange={(v) => setForm((prev) => ({ ...prev, series_invoice: v }))}
+                />
+              </>
+            )}
             {form.provider === 'softone' || form.provider === 'impact' ? (
               <>
                 <TextField
@@ -537,13 +574,24 @@ export default function FiscalSettingsPanel() {
             <SectionHeader
               icon="hub"
               title="Epsilon Smart"
-              subtitle="JWT και κωδικοί ειδών για λιανική / χονδρική."
+              subtitle="Beta / Πειραματικό · JWT Bearer και κωδικοί ειδών για λιανική / χονδρική."
             />
+            <div className="flex gap-3 rounded-2xl border border-amber-200/80 bg-amber-50/70 p-4">
+              <span className="material-symbols-outlined text-amber-600 shrink-0">science</span>
+              <p className="text-sm text-amber-950/90 leading-relaxed">
+                Το κανάλι είναι πειραματικό: το στατικό JWT λήγει σε 30 λεπτά χωρίς login/refresh,
+                τα πιστωτικά δεν υποστηρίζονται από το e-Shop API (εκδίδονται μέσα στο Epsilon Smart)
+                και το <code className="text-xs bg-white/70 px-1 rounded">InsertDocuments</code> επιστρέφει
+                μόνο SmartDocId, όχι myDATA MARK. Το Smart URL πρέπει να είναι HTTPS σε{' '}
+                <code className="text-xs bg-white/70 px-1 rounded">*.epsilonnet.gr</code>.
+              </p>
+            </div>
             <div className="grid gap-4 sm:grid-cols-2">
               <TextField
                 label="Smart URL"
                 value={form.epsilon.smart_url}
                 onChange={(v) => setEpsilon({ smart_url: v })}
+                hint="Μόνο https://*.epsilonnet.gr (π.χ. https://epsilonsmart.epsilonnet.gr)"
               />
               <SecretField
                 label="JWT / Bearer"
@@ -551,13 +599,6 @@ export default function FiscalSettingsPanel() {
                 value={secrets.epsilon_jwt}
                 onChange={(v) => setSecrets((s) => ({ ...s, epsilon_jwt: v }))}
                 placeholder="JWT token"
-              />
-              <SecretField
-                label="Subscription key (προαιρετικό)"
-                configured={form.epsilon.subscription_key_configured}
-                value={secrets.epsilon_subscription_key}
-                onChange={(v) => setSecrets((s) => ({ ...s, epsilon_subscription_key: v }))}
-                placeholder="Ocp-Apim-Subscription-Key"
               />
               <TextField
                 label="Κωδικός είδους λιανικής"

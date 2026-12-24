@@ -8,6 +8,7 @@ from typing import Literal
 
 from pydantic import BaseModel, EmailStr, Field, field_validator, model_validator
 
+from travel_platform.compliance.epsilon_strategy import validate_smart_url
 from travel_platform.compliance.greek_afm import is_valid_greek_afm, normalize_greek_afm
 from travel_platform.compliance.softone_impact_strategy import validate_einvoicing_api_url
 
@@ -899,6 +900,23 @@ class EpsilonFiscalSettingsUpdate(BaseModel):
     subscription_key: str | None = None
     retail_item_code: str | None = None
     wholesale_item_code: str | None = None
+
+    @field_validator("smart_url")
+    @classmethod
+    def _epsilon_host_only(cls, value: str | None) -> str | None:
+        # Office JWT may only ever go to Epsilon Net's own Smart hosts.
+        if value is None or not str(value).strip():
+            return None
+        try:
+            return validate_smart_url(value)
+        except Exception as exc:
+            from core.exceptions import FiscalAPIError
+
+            if isinstance(exc, FiscalAPIError):
+                raise ValueError(
+                    "Το Smart URL του Epsilon πρέπει να είναι https://<name>.epsilonnet.gr"
+                ) from exc
+            raise
 
 
 class EinvoicingFiscalSettingsUpdate(BaseModel):

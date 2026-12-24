@@ -53,6 +53,25 @@ class FiscalSettingsPublicViewTests(unittest.TestCase):
         self.assertTrue(view["softone"]["api_key_configured"])
         self.assertNotIn("api_key_enc", view["softone"])
 
+    def test_masks_legacy_epsilon_bearer_token(self):
+        fiscal = {
+            "provider": "epsilon",
+            "epsilon": {
+                "smart_url": "https://epsilonsmart.epsilonnet.gr/",
+                "bearer_token": "legacy-plain-jwt",
+                "jwt": "another-plain-jwt",
+                "subscription_key": "legacy-sub",
+            },
+        }
+        view = fiscal_settings_public_view(fiscal)
+        self.assertTrue(view["epsilon"]["jwt_configured"])
+        self.assertTrue(view["epsilon"]["subscription_key_configured"])
+        self.assertNotIn("bearer_token", view["epsilon"])
+        self.assertNotIn("jwt", view["epsilon"])
+        self.assertNotIn("subscription_key", view["epsilon"])
+        self.assertNotIn("legacy-plain-jwt", str(view))
+        self.assertNotIn("another-plain-jwt", str(view))
+
     def test_masks_impact_api_key(self):
         fiscal = {
             "provider": "impact",
@@ -170,6 +189,54 @@ class TenantFiscalSettingsServiceTests(unittest.IsolatedAsyncioTestCase):
         )
         self.assertEqual(updated["series_credit_retail"], "ΠΛΣ")
         self.assertEqual(updated["series_credit_invoice"], "ΠΛΤ")
+
+    async def test_update_encrypts_epsilon_jwt_and_migrates_legacy_plaintext(self):
+        tenant_id = uuid4()
+        tenant = MagicMock()
+        tenant.id = tenant_id
+        tenant.slug = "demo"
+        tenant.settings_json = json.dumps(
+            {
+                "fiscal": {
+                    "provider": "epsilon",
+                    "epsilon": {
+                        "smart_url": "https://epsilonsmart.epsilonnet.gr/",
+                        "jwt": "legacy-jwt-plain",
+                        "bearer_token": "legacy-bearer-plain",
+                        "subscription_key": "legacy-sub-plain",
+                    },
+                }
+            }
+        )
+
+        session = AsyncMock()
+        result = MagicMock()
+        result.scalar_one_or_none.return_value = tenant
+        session.execute.return_value = result
+
+        service = TenantFiscalSettingsService(session)
+        service._audit = AsyncMock()
+
+        updated = await service.update_settings(
+            tenant_id,
+            {
+                "provider": "epsilon",
+                "issuer_vat": "094259216",
+                "epsilon": {"retail_item_code": "TRAVEL"},
+            },
+        )
+
+        stored = json.loads(tenant.settings_json)["fiscal"]["epsilon"]
+        self.assertTrue(stored["jwt_enc"].startswith("enc:"))
+        self.assertTrue(stored["subscription_key_enc"].startswith("enc:"))
+        self.assertNotIn("jwt", stored)
+        self.assertNotIn("bearer_token", stored)
+        self.assertNotIn("subscription_key", stored)
+        self.assertNotIn("legacy-jwt-plain", tenant.settings_json)
+        self.assertNotIn("legacy-bearer-plain", tenant.settings_json)
+        self.assertTrue(updated["epsilon"]["jwt_configured"])
+        self.assertNotIn("bearer_token", updated["epsilon"])
+        self.assertEqual(decrypt_fiscal_secret(stored["jwt_enc"][4:]), "legacy-jwt-plain")
 
 
 if __name__ == "__main__":

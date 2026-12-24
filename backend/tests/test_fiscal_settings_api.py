@@ -41,6 +41,16 @@ class FiscalSettingsSchemaTests(unittest.TestCase):
         self.assertEqual(parsed.softone.api_url, "https://einvoice-demo.s1ecos.gr")
         self.assertEqual(parsed.impact.api_url, "https://einvoiceapiuat.impact.gr")
 
+    def test_patch_rejects_non_allowlisted_epsilon_smart_url(self):
+        with self.assertRaises(ValidationError):
+            TenantFiscalSettingsUpdate(epsilon={"smart_url": "https://evil.example.com"})
+        with self.assertRaises(ValidationError):
+            TenantFiscalSettingsUpdate(epsilon={"smart_url": "http://epsilonsmart.epsilonnet.gr"})
+        parsed = TenantFiscalSettingsUpdate(
+            epsilon={"smart_url": "https://epsilonsmart.epsilonnet.gr/"},
+        )
+        self.assertEqual(parsed.epsilon.smart_url, "https://epsilonsmart.epsilonnet.gr")
+
     def test_connection_request_requires_valid_afm_and_allowlisted_url(self):
         with self.assertRaises(ValidationError):
             FiscalTestConnectionRequest(provider="softone", issuer_vat="123456789")
