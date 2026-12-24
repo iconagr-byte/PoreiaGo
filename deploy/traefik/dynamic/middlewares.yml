@@ -3,9 +3,10 @@ http:
     security-headers:
       headers:
         stsSeconds: 31536000
-        stsIncludeSubdomains: true
+        stsIncludeSubdomains: false
         forceSTSHeader: true
         contentTypeNosniff: true
+        referrerPolicy: "strict-origin-when-cross-origin"
         browserXssFilter: true
     rate-limit-api:
       rateLimit:
