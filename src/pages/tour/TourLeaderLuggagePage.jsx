@@ -40,8 +40,9 @@ export default function TourLeaderLuggagePage() {
   const [pendingCount, setPendingCount] = useState(() => listTourLeaderOfflineQueue(tripId).length);
   const [syncing, setSyncing] = useState(false);
 
-  if (trip?.id !== activeTripId) {
-    setActiveTripId(trip?.id ?? null);
+  const tripKey = trip?.id ?? null;
+  if (tripKey !== activeTripId) {
+    setActiveTripId(tripKey);
     setItems(seedItems);
   }
 
