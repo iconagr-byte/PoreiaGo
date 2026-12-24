@@ -568,6 +568,9 @@ async def list_fiscal_queue(
 
     try:
         async with AsyncSessionLocal() as db:
+            from app.services.ensure_bookings_schema import ensure_bookings_schema
+
+            await ensure_bookings_schema(db)
             await apply_tenant_rls(db, tenant_id)
             return await FiscalQueueService(db).list_open_items(tenant_id, limit=limit)
     except HTTPException:

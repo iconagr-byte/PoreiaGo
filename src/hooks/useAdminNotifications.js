@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
-import { buildWsUrl } from '../lib/wsUrl.js';
+import { connectAdminTelemetryWs, nextWsBackoffMs } from '../lib/admin/adminTelemetryWs.js';
 import { LIVE_REFRESH_MS } from '../lib/liveRefresh.js';
 import {
   armNotificationAudioUnlock,
@@ -393,45 +393,54 @@ export function useAdminNotifications({ tenantId, enabled = true } = {}) {
     if (!enabled || !resolvedTenantId) return undefined;
     const token = getSaasToken() || '';
     if (!token) return undefined;
-    const url = buildWsUrl('/ws/admin/telemetry/alerts', {
-      // Prefer office tenant; server rejects mismatches vs JWT.
-      tenant_id: resolvedTenantId,
-      token,
-    });
     let closed = false;
     let reconnectTimer;
+    let attempt = 0;
 
     const connect = () => {
       if (closed) return;
       try {
-        const ws = new WebSocket(url);
+        const ws = connectAdminTelemetryWs(
+          '/ws/admin/telemetry/alerts',
+          { tenant_id: resolvedTenantId },
+          {
+            onOpen: () => {
+              attempt = 0;
+            },
+            onMessage: (ev) => {
+              try {
+                const data = JSON.parse(ev.data);
+                if (data.type === 'authenticated') return;
+                if (data.type === 'telemetry_alert') {
+                  if (isDemoFleetMockAlert(data) && resolvedTenantId !== DEMO_TENANT) return;
+                  if (!alertBelongsToTenant(data, resolvedTenantId)) return;
+                  pushItem(alertToItem(data));
+                } else if (data.type === 'alerts_snapshot' && Array.isArray(data.alerts)) {
+                  data.alerts
+                    .slice()
+                    .reverse()
+                    .forEach((row) => {
+                      if (isDemoFleetMockAlert(row) && resolvedTenantId !== DEMO_TENANT) return;
+                      if (!alertBelongsToTenant(row, resolvedTenantId)) return;
+                      pushItem(alertToItem(row), { silent: true });
+                    });
+                }
+              } catch {
+                /* ignore */
+              }
+            },
+            onClose: () => {
+              if (!closed) {
+                reconnectTimer = setTimeout(connect, nextWsBackoffMs(attempt));
+                attempt += 1;
+              }
+            },
+          },
+        );
         wsRef.current = ws;
-        ws.onmessage = (ev) => {
-          try {
-            const data = JSON.parse(ev.data);
-            if (data.type === 'telemetry_alert') {
-              if (isDemoFleetMockAlert(data) && resolvedTenantId !== DEMO_TENANT) return;
-              if (!alertBelongsToTenant(data, resolvedTenantId)) return;
-              pushItem(alertToItem(data));
-            } else if (data.type === 'alerts_snapshot' && Array.isArray(data.alerts)) {
-              data.alerts
-                .slice()
-                .reverse()
-                .forEach((row) => {
-                  if (isDemoFleetMockAlert(row) && resolvedTenantId !== DEMO_TENANT) return;
-                  if (!alertBelongsToTenant(row, resolvedTenantId)) return;
-                  pushItem(alertToItem(row), { silent: true });
-                });
-            }
-          } catch {
-            /* ignore */
-          }
-        };
-        ws.onclose = () => {
-          if (!closed) reconnectTimer = setTimeout(connect, 5000);
-        };
       } catch {
-        reconnectTimer = setTimeout(connect, 5000);
+        reconnectTimer = setTimeout(connect, nextWsBackoffMs(attempt));
+        attempt += 1;
       }
     };
     connect();

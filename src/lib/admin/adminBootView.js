@@ -7,6 +7,7 @@ import { readCachedAdminOfficeModules } from './officeModulesCache.js';
 import { officeModeFromModules } from './officeDesignPages.js';
 import { isAdminTabAllowedForOfficeMode } from './sidebarNav.js';
 import { DEFAULT_RENT_DESK_TAB, sanitizeRentDeskTab } from './rentDeskNav.js';
+import { canonicalAdminTab } from './adminTabAliases.js';
 
 const VIEW_KEY = 'poreiago_admin_view_v1';
 
@@ -66,7 +67,7 @@ export function forgetAdminView() {
 export function resolveAdminBootView({ tab, rentTab, modules } = {}) {
   const known = Boolean(modules && typeof modules.trips_enabled === 'boolean');
   const rentOnly = known && officeModeFromModules(modules) === 'rent_only';
-  let nextTab = tab || 'dashboard';
+  let nextTab = canonicalAdminTab(tab) || 'dashboard';
   let nextRent = rentTab || '';
 
   if (rentOnly) {
@@ -94,7 +95,7 @@ export function resolveInitialAdminView(state, { modules, saved, search } = {}) 
   const queryRent = params.get('rentTab') || params.get('fleetRentalTab') || '';
   const remembered = saved !== undefined ? saved : readAdminView();
   const knownModules = modules !== undefined ? modules : readCachedAdminOfficeModules();
-  let tab = queryTab || state?.activeTab || remembered?.tab || 'dashboard';
+  let tab = canonicalAdminTab(queryTab || state?.activeTab || remembered?.tab || 'dashboard');
   const rentTab = queryRent || state?.fleetRentalTab || remembered?.rentTab || '';
   if ((queryRent || state?.fleetRentalTab) && (!queryTab || queryTab === 'bookings')) {
     tab = 'fleet_rental';

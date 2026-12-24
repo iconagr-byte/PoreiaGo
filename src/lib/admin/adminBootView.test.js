@@ -76,6 +76,12 @@ view = resolveInitialAdminView(null, {
 assert.equal(view.tab, 'fleet_rental');
 assert.equal(view.rentTab, 'paperwork');
 
+view = resolveInitialAdminView(null, {
+  modules: trips,
+  search: '?tab=live_map',
+});
+assert.equal(view.tab, 'fleet_live_map');
+
 window.location.hostname = 'achilliotravel.com';
 assert.equal(readAdminView(), null);
 window.location.hostname = 'iconarent.poreiago.com';

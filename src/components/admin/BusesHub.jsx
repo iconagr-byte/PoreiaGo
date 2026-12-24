@@ -109,7 +109,7 @@ export default function BusesHub({ activeTab, onNavigate, children }) {
       <div className="flex flex-col lg:flex-row gap-3 lg:gap-4 items-start justify-start">
         <AdminResizableRail
           storageKey="poreiago_buses_hub_rail_w"
-          defaultWidth={336}
+          defaultWidth={360}
           expandLabel="Μενού εκδρομών"
         >
           <div className="rounded-[24px] lg:rounded-l-none border border-black/[0.06] lg:border-l-0 bg-white lg:bg-white/95 lg:backdrop-blur-md shadow-[0_10px_30px_rgba(15,23,42,0.05)] p-3.5 sm:p-4 space-y-4">
@@ -194,15 +194,19 @@ export default function BusesHub({ activeTab, onNavigate, children }) {
                             {t.icon}
                           </span>
                         </span>
-                        <span className="min-w-0">
+                        <span className="min-w-0 flex-1">
                           <span
-                            className={`block text-[15px] font-bold truncate ${
+                            className={`block text-[15px] font-bold leading-snug break-words ${
                               isActive ? 'text-slate-950' : 'text-on-surface'
                             }`}
+                            title={t.label}
                           >
                             {t.label}
                           </span>
-                          <span className="block text-xs text-on-surface-variant truncate mt-0.5 leading-snug">
+                          <span
+                            className="block text-xs text-on-surface-variant mt-0.5 leading-snug break-words"
+                            title={t.description}
+                          >
                             {t.description}
                           </span>
                         </span>

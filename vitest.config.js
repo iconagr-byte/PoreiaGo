@@ -11,6 +11,9 @@ export default defineConfig({
       'src/lib/trips/tripBookingExtras.test.js',
       'src/lib/rental/rentPayment.test.js',
       'src/lib/fiscal/**/*.test.js',
+      'src/lib/admin/adminTabAliases.test.js',
+      'src/lib/admin/driverChatInboxLoad.test.js',
+      'src/lib/admin/adminTelemetryWs.test.js',
     ],
   },
 });
