@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import {
@@ -36,7 +36,7 @@ import {
   RENT_PAYMENT_CASH,
   getRentPaymentMethods,
   getRentPaymentPlans,
-  rentCardPaymentsEnabled,
+  rentCardCheckoutEnabled,
   summarizeRentPayment,
 } from '../../lib/rental/rentPayment.js';
 import {
@@ -46,10 +46,16 @@ import {
   getEnabledBankAccountsForCheckout,
   resolveBankAccount,
 } from '../../lib/payments/bankTransfer.js';
-import { createCustomerRentalBooking } from '../../services/customerRentalApi.js';
+import {
+  confirmRentalPayment,
+  createCustomerRentalBooking,
+  createRentalPaymentIntent,
+  fetchRentalCheckoutConfig,
+} from '../../services/customerRentalApi.js';
 import { fetchCheckoutSettings } from '../../services/checkoutSettingsApi.js';
 import { fetchSiteAppearance } from '../../services/siteAppearanceApi.js';
 import { isClientDemoFleetId } from '../../lib/rental/demoRentFleet.js';
+import CheckoutCardPaymentFields from '../checkout/CheckoutCardPaymentFields.jsx';
 import RentBookingStepper from './RentBookingStepper.jsx';
 import RentBookingTripSummary from './RentBookingTripSummary.jsx';
 import RentBookingVehicleSidebar from './RentBookingVehicleSidebar.jsx';
@@ -76,16 +82,14 @@ export default function RentBookingPaymentStep({
   const [selection, setSelection] = useState(() => readExtrasSelection(prefs));
   const [settings, setSettings] = useState(null);
   const [paymentPlan, setPaymentPlan] = useState(prefs.payment_plan || PAYMENT_PLAN_FULL);
-  const [paymentMethod, setPaymentMethod] = useState(() => {
-    const preferred = prefs.payment_method || 'card';
-    if (preferred === 'card' && !rentCardPaymentsEnabled()) {
-      return PAYMENT_METHOD_BANK;
-    }
-    return preferred;
-  });
+  const [paymentMethod, setPaymentMethod] = useState(() => prefs.payment_method || 'card');
   const [bankAccountId, setBankAccountId] = useState(prefs.payment_bank_account_id || '');
-  const [card, setCard] = useState({ number: '', expiry: '', cvv: '' });
   const [busy, setBusy] = useState(false);
+  const [rentPayConfig, setRentPayConfig] = useState({
+    checkout_ready: false,
+    publishable_key: '',
+  });
+  const cardFieldsRef = useRef(null);
   /** Success panel after checkout — stay on payment, never dump guests to wallet login. */
   const [bookingDone, setBookingDone] = useState(null);
   const [promoOpen, setPromoOpen] = useState(() => Boolean(String(prefs.promo_code || '').trim()));
@@ -106,10 +110,11 @@ export default function RentBookingPaymentStep({
 
   useEffect(() => {
     let cancelled = false;
-    Promise.all([fetchCheckoutSettings(), fetchSiteAppearance()])
-      .then(([checkout, appearance]) => {
+    Promise.all([fetchCheckoutSettings(), fetchSiteAppearance(), fetchRentalCheckoutConfig()])
+      .then(([checkout, appearance, payConfig]) => {
         if (cancelled) return;
         setSettings(checkout);
+        setRentPayConfig(payConfig || { checkout_ready: false, publishable_key: '' });
         const { options } = readCoverageCatalog(appearance);
         setCatalog(options);
         setSelection(readExtrasSelection(readRentBookingPrefs(), options));
@@ -144,7 +149,11 @@ export default function RentBookingPaymentStep({
     () => getRentPaymentPlans(depositPercent, depositEnabled),
     [depositPercent, depositEnabled],
   );
-  const methods = useMemo(() => getRentPaymentMethods(settings || {}), [settings]);
+  const cardCheckoutReady = rentCardCheckoutEnabled(rentPayConfig);
+  const methods = useMemo(
+    () => getRentPaymentMethods(settings || {}, { cardReady: cardCheckoutReady }),
+    [settings, cardCheckoutReady],
+  );
   const bankAccounts = useMemo(
     () => getEnabledBankAccountsForCheckout(settings?.paymentSettings || settings || {}),
     [settings],
@@ -184,6 +193,7 @@ export default function RentBookingPaymentStep({
 
   const isBank = paymentMethod === PAYMENT_METHOD_BANK;
   const isCash = paymentMethod === RENT_PAYMENT_CASH;
+  const isCard = paymentMethod === 'card';
   const isDeposit = effectivePlan === PAYMENT_PLAN_DEPOSIT && !isCash;
 
   const persistPromo = (open, code) => {
@@ -214,24 +224,6 @@ export default function RentBookingPaymentStep({
     });
   };
 
-  const validateCard = () => {
-    if (paymentMethod !== 'card') return true;
-    const digits = card.number.replace(/\D/g, '');
-    if (digits.length < 12) {
-      toast.error('Συμπλήρωσε έγκυρο αριθμό κάρτας');
-      return false;
-    }
-    if (!/^\d{2}\/\d{2}$/.test(card.expiry.trim())) {
-      toast.error('Λήξη κάρτας: ΜΜ/ΕΕ');
-      return false;
-    }
-    if (card.cvv.replace(/\D/g, '').length < 3) {
-      toast.error('Συμπλήρωσε CVV');
-      return false;
-    }
-    return true;
-  };
-
   const confirmBooking = async () => {
     if (!vehicle?.id) {
       toast.error('Διάλεξε πρώτα όχημα από τον στόλο.');
@@ -249,7 +241,18 @@ export default function RentBookingPaymentStep({
       navigate('/rent/book/details');
       return;
     }
-    if (!validateCard()) return;
+    if (isCard) {
+      if (!cardCheckoutReady) {
+        toast.error(
+          'Οι πληρωμές με κάρτα δεν είναι διαθέσιμες. Επίλεξε τραπεζική κατάθεση ή μετρητά στο γραφείο.',
+        );
+        return;
+      }
+      if (!cardFieldsRef.current?.isReady?.()) {
+        toast.error('Η ασφαλής φόρμα κάρτας δεν είναι έτοιμη');
+        return;
+      }
+    }
 
     if (promoOpen && String(promoCode || '').trim() && !promoResolved.ok) {
       toast.error('Μη έγκυρος κωδικός προσφοράς — διόρθωσε ή απενεργοποίησέ τον.');
@@ -368,21 +371,49 @@ export default function RentBookingPaymentStep({
         payment_method: paymentMethod,
         payment_plan: effectivePlan,
         deposit_percent: depositPercent,
-        amount_paid: summary.amountPaid,
+        amount_paid: isCard || isBank || isCash ? 0 : summary.amountPaid,
         balance_due: summary.balanceDue,
-        payment_status: summary.payment_status,
+        payment_status: isCard || isBank || isCash ? 'PENDING' : summary.payment_status,
       });
 
+      let settled = booking;
+      if (isCard) {
+        const intent = await createRentalPaymentIntent(booking.id);
+        if (!intent?.client_secret) {
+          throw new Error(
+            'Οι πληρωμές με κάρτα δεν είναι διαθέσιμες. Επίλεξε τραπεζική κατάθεση ή μετρητά στο γραφείο.',
+          );
+        }
+        const paymentIntent = await cardFieldsRef.current.confirmPayment(intent.client_secret);
+        if (paymentIntent?.status !== 'succeeded' && paymentIntent?.status !== 'processing') {
+          throw new Error('Η πληρωμή με κάρτα δεν ολοκληρώθηκε');
+        }
+        try {
+          settled = await confirmRentalPayment(booking.id, intent.payment_intent_id);
+        } catch {
+          settled = booking;
+        }
+      }
+
       writeRentBookingPrefs({ wizard_pending_confirm: false, wizard_step: 'done' });
-      const reference = booking?.reference_code || booking?.id || '';
-      toast.success(reference ? `Κράτηση έτοιμη · ${reference}` : 'Η κράτηση καταχωρήθηκε');
+      const reference = settled?.reference_code || booking?.reference_code || booking?.id || '';
+      toast.success(
+        isBank || isCash
+          ? reference
+            ? `Κράτηση έτοιμη · ${reference} — εκκρεμεί πληρωμή`
+            : 'Η κράτηση καταχωρήθηκε ως εκκρεμής πληρωμή'
+          : reference
+            ? `Κράτηση έτοιμη · ${reference}`
+            : 'Η κράτηση καταχωρήθηκε',
+      );
       // Stay on payment confirmation — wallet is optional follow-up, not the next step.
       setBookingDone({
         demo: false,
         reference,
-        bookingId: booking?.id,
-        amountPaid: summary.amountPaid,
+        bookingId: settled?.id || booking?.id,
+        amountPaid: isBank || isCash ? 0 : summary.amountPaid,
         methodLabel: summary.payment_method_label,
+        pending: isBank || isCash,
       });
       if (typeof onBooked === 'function') onBooked(booking);
     } catch (err) {
@@ -421,7 +452,11 @@ export default function RentBookingPaymentStep({
         <div className="rent-wiz-layout">
           <section className="rent-wiz-main rent-wiz-form-card" aria-label="Επιβεβαίωση πληρωμής">
             <p className="text-sm font-semibold text-emerald-700 mb-2">
-              {bookingDone.demo ? 'Demo πληρωμή προσομοιώθηκε' : 'Η πληρωμή καταχωρήθηκε'}
+              {bookingDone.demo
+                ? 'Demo πληρωμή προσομοιώθηκε'
+                : bookingDone.pending
+                  ? 'Η κράτηση καταχωρήθηκε — εκκρεμεί πληρωμή'
+                  : 'Η πληρωμή καταχωρήθηκε'}
             </p>
             {bookingDone.reference ? (
               <p className="text-2xl font-bold text-slate-900 tracking-tight mb-2">
@@ -611,54 +646,20 @@ export default function RentBookingPaymentStep({
                 ))}
               </div>
 
-              {paymentMethod === 'card' ? (
-                <div className="rent-pay-card-fields">
-                  <label>
-                    <span>Αριθμός κάρτας</span>
-                    <input
-                      inputMode="numeric"
-                      placeholder="4242 4242 4242 4242"
-                      value={card.number}
-                      onChange={(e) => setCard((c) => ({ ...c, number: e.target.value }))}
-                    />
-                  </label>
-                  <div className="rent-pay-card-row">
-                    <label>
-                      <span>Λήξη</span>
-                      <input
-                        placeholder="MM/YY"
-                        value={card.expiry}
-                        onChange={(e) => setCard((c) => ({ ...c, expiry: e.target.value }))}
-                      />
-                    </label>
-                    <label>
-                      <span>CVV</span>
-                      <input
-                        inputMode="numeric"
-                        placeholder="123"
-                        value={card.cvv}
-                        onChange={(e) => setCard((c) => ({ ...c, cvv: e.target.value }))}
-                      />
-                    </label>
-                  </div>
-                  <p className="rent-pay-secure">
-                    <span className="material-symbols-outlined" aria-hidden>
-                      lock
-                    </span>
-                    Demo κάρτα — η επεξεργασία γίνεται μέσω ασφαλούς gateway.
-                  </p>
-                </div>
+              {isCard && cardCheckoutReady ? (
+                <CheckoutCardPaymentFields
+                  ref={cardFieldsRef}
+                  publishableKey={rentPayConfig.publishable_key}
+                  amountCents={Math.round(Number(summary.amountPaid) * 100)}
+                  disabled={busy}
+                />
               ) : null}
 
-              {paymentMethod === 'paypal' ? (
-                <p className="rent-pay-soft">Θα ανοίξει PayPal (demo — η κράτηση καταχωρείται τοπικά).</p>
-              ) : null}
-              {paymentMethod === 'apple' ? (
-                <p className="rent-pay-soft">
-                  <span className="material-symbols-outlined" aria-hidden>
-                    contactless
-                  </span>
-                  Apple Pay — γρήγορη πληρωμή (demo).
+              {!cardCheckoutReady ? (
+                <p className="rent-pay-hint">
+                  Οι πληρωμές με κάρτα δεν είναι διαθέσιμες αυτή τη στιγμή. Μπορείς να ολοκληρώσεις
+                  την κράτηση με τραπεζική κατάθεση ή μετρητά στο γραφείο — παραμένει εκκρεμής μέχρι
+                  επιβεβαίωση.
                 </p>
               ) : null}
 
@@ -760,7 +761,7 @@ export default function RentBookingPaymentStep({
             <button
               type="button"
               className="rent-wiz-next rent-wiz-next--mobile rent-wiz-next--pay"
-              disabled={busy}
+              disabled={busy || (isCard && !cardCheckoutReady)}
               onClick={confirmBooking}
             >
               {busy ? 'Καταχώρηση…' : 'Ολοκληρώνω την κράτηση'}
@@ -772,7 +773,7 @@ export default function RentBookingPaymentStep({
             dayCount={dayCount}
             totals={totals}
             selectedLabels={selectedLabels}
-            busy={busy}
+            busy={busy || (isCard && !cardCheckoutReady)}
             ctaLabel="Ολοκληρώνω την κράτηση"
             onChangeVehicle={() => navigate('/rent#rent-guest-fleet')}
             onCta={confirmBooking}
