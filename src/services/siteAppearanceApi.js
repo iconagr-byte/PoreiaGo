@@ -46,7 +46,7 @@ export const DEFAULT_SITE_APPEARANCE = {
   footer_brand_name: '',
   footer_copyright: '',
   footer_privacy_label: 'Πολιτική Απορρήτου',
-  footer_privacy_url: '#',
+  footer_privacy_url: '/privacy',
   footer_terms_label: 'Όροι Χρήσης',
   footer_terms_url: '#',
   footer_cookies_label: 'Πολιτική Cookies',

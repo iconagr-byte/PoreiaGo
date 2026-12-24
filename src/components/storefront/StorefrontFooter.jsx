@@ -162,7 +162,8 @@ function ExploreLinks({ tripsEnabled, rentEnabled, showFleet, className = '' }) 
 function LegalLinks({ siteAppearance, className = '' }) {
   const a = siteAppearance && typeof siteAppearance === 'object' ? siteAppearance : {};
   const privacyLabel = String(a.footer_privacy_label || '').trim() || 'Πολιτική Απορρήτου';
-  const privacyUrl = String(a.footer_privacy_url || '').trim() || '#';
+  const privacyRaw = String(a.footer_privacy_url || '').trim();
+  const privacyUrl = !privacyRaw || privacyRaw === '#' ? '/privacy' : privacyRaw;
   const termsLabel = String(a.footer_terms_label || '').trim() || 'Όροι Χρήσης';
   const termsUrl = String(a.footer_terms_url || '').trim() || '#';
   const cookiesLabel = String(a.footer_cookies_label || '').trim() || 'Πολιτική Cookies';
