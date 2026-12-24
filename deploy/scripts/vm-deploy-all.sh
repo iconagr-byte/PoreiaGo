@@ -106,6 +106,7 @@ repair_external_frontend_nginx() {
   local cid="$1"
   local conf="$DEPLOY_DIR/nginx/frontend.conf"
   local shared="$DEPLOY_DIR/nginx/frontend-shared.inc"
+  local security_headers="$DEPLOY_DIR/nginx/security-headers.inc"
   local apex_map="$DEPLOY_DIR/nginx/apex-www-redirect.map"
   [[ -n "$cid" && -f "$conf" ]] || return 0
   echo "==> Repair external frontend nginx (/api → api-blue + custom-domain apex→www)"
@@ -123,6 +124,11 @@ repair_external_frontend_nginx() {
       docker cp "$shared" "$cid:/etc/nginx/conf.d/frontend-shared.inc" 2>/dev/null \
         || echo "  WARN: could not docker cp frontend-shared.inc"
     fi
+    if [[ -f "$security_headers" ]]; then
+      cp "$security_headers" "$conf_dir/security-headers.inc" 2>/dev/null || true
+      docker cp "$security_headers" "$cid:/etc/nginx/conf.d/security-headers.inc" 2>/dev/null \
+        || echo "  WARN: could not docker cp security-headers.inc"
+    fi
     if [[ -f "$apex_map" ]]; then
       cp "$apex_map" "$conf_dir/apex-www-redirect.map" 2>/dev/null || true
       docker cp "$apex_map" "$cid:/etc/nginx/conf.d/apex-www-redirect.map" 2>/dev/null \
@@ -133,6 +139,7 @@ repair_external_frontend_nginx() {
       echo "  WARN: could not copy frontend.conf into container — reload anyway"
     fi
     [[ -f "$shared" ]] && docker cp "$shared" "$cid:/etc/nginx/conf.d/frontend-shared.inc" 2>/dev/null || true
+    [[ -f "$security_headers" ]] && docker cp "$security_headers" "$cid:/etc/nginx/conf.d/security-headers.inc" 2>/dev/null || true
     [[ -f "$apex_map" ]] && docker cp "$apex_map" "$cid:/etc/nginx/conf.d/apex-www-redirect.map" 2>/dev/null || true
   fi
 

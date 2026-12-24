@@ -8,7 +8,7 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
-from api.request_tenant import admin_tenant_id, public_tenant_id
+from api.request_tenant import admin_tenant_id, public_storefront_tenant_id
 from travel_platform.payments.bank_deposit_confirm import (
     build_confirm_patch,
     record_confirm_audit,
@@ -289,7 +289,7 @@ async def _persist_confirmed_booking(
 
 @router.get("/api/site/payment-settings", response_model=PublicPaymentSettingsResponse)
 async def get_site_payment_settings(request: Request):
-    tid = await public_tenant_id(request)
+    tid = await public_storefront_tenant_id(request)
     if not tid:
         raise HTTPException(status_code=404, detail="Office not found for this domain")
     return PublicPaymentSettingsResponse(**get_public_payment_settings(tid))

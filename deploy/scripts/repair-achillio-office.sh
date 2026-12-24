@@ -133,10 +133,17 @@ else
         echo "  conf mount source already matches repo"
       fi
       SHARED="$DEPLOY_DIR/nginx/frontend-shared.inc"
+      SECURITY_HEADERS="$DEPLOY_DIR/nginx/security-headers.inc"
       APEX_MAP="$DEPLOY_DIR/nginx/apex-www-redirect.map"
       if [[ -f "$SHARED" ]]; then
         docker cp "$SHARED" "$FE_CID:/etc/nginx/conf.d/frontend-shared.inc" 2>/dev/null \
           || echo "WARN: could not docker cp frontend-shared.inc"
+      fi
+      if [[ -f "$SECURITY_HEADERS" ]]; then
+        conf_dir="$(dirname "$conf_src")"
+        cp "$SECURITY_HEADERS" "$conf_dir/security-headers.inc" 2>/dev/null || true
+        docker cp "$SECURITY_HEADERS" "$FE_CID:/etc/nginx/conf.d/security-headers.inc" 2>/dev/null \
+          || echo "WARN: could not docker cp security-headers.inc"
       fi
       if [[ -f "$APEX_MAP" ]]; then
         conf_dir="$(dirname "$conf_src")"
@@ -149,9 +156,13 @@ else
         echo "WARN: docker cp failed (busy/ro mount?) — will still try nginx reload"
       fi
       SHARED="$DEPLOY_DIR/nginx/frontend-shared.inc"
+      SECURITY_HEADERS="$DEPLOY_DIR/nginx/security-headers.inc"
       APEX_MAP="$DEPLOY_DIR/nginx/apex-www-redirect.map"
       if [[ -f "$SHARED" ]]; then
         docker cp "$SHARED" "$FE_CID:/etc/nginx/conf.d/frontend-shared.inc" 2>/dev/null || true
+      fi
+      if [[ -f "$SECURITY_HEADERS" ]]; then
+        docker cp "$SECURITY_HEADERS" "$FE_CID:/etc/nginx/conf.d/security-headers.inc" 2>/dev/null || true
       fi
       if [[ -f "$APEX_MAP" ]]; then
         docker cp "$APEX_MAP" "$FE_CID:/etc/nginx/conf.d/apex-www-redirect.map" 2>/dev/null || true

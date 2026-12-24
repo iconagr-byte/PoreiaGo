@@ -53,22 +53,7 @@ async def public_tenant_id(request: "Request", *, allow_demo_fallback: bool = Tr
 
     # Host + X-Office-Host (native → iconarent.poreiago.com while WebView is localhost).
     # Never Origin/Referer (client-spoofable office switch).
-    hosts: list[str] = []
-    for header in ("x-office-host", "x-forwarded-host", "host"):
-        raw = (request.headers.get(header) or "").strip()
-        if not raw:
-            continue
-        value = raw.split(",")[0].strip()
-        if "://" in value:
-            try:
-                from urllib.parse import urlparse
-
-                value = urlparse(value).hostname or ""
-            except Exception:
-                value = ""
-        value = value.split(":")[0].strip().lower()
-        if value and value not in hosts:
-            hosts.append(value)
+    hosts = _request_public_hosts(request)
 
     try:
         from middleware.domain_tenant import _is_platform_host, _resolve_host_cached
@@ -93,6 +78,63 @@ async def public_tenant_id(request: "Request", *, allow_demo_fallback: bool = Tr
         "yes",
     ):
         return DEMO_TENANT_ID
+    return None
+
+
+def _request_public_hosts(request: "Request") -> list[str]:
+    hosts: list[str] = []
+    for header in ("x-office-host", "x-forwarded-host", "host"):
+        raw = (request.headers.get(header) or "").strip()
+        if not raw:
+            continue
+        value = raw.split(",")[0].strip()
+        if "://" in value:
+            try:
+                from urllib.parse import urlparse
+
+                value = urlparse(value).hostname or ""
+            except Exception:
+                value = ""
+        value = value.split(":")[0].strip().lower()
+        if value and value not in hosts:
+            hosts.append(value)
+    return hosts
+
+
+async def public_storefront_tenant_id(
+    request: "Request",
+    *,
+    allow_demo_fallback: bool = True,
+) -> str | None:
+    """Host → tenant for public storefront APIs, including www.poreiago.com.
+
+    ``public_tenant_id`` skips platform hosts so Wallet / JWT flows cannot
+    silently bind Achillio sessions to the PoreiaGo office. Storefront routes
+    such as ``/api/site/payment-settings`` still need the platform office UUID
+    on ``www.poreiago.com`` / ``poreiago.com``. Mapping those hosts as a
+    tenant ``custom_domain`` does not work: DomainResolver returns None for
+    www/api/admin on the platform base domain.
+    """
+    tid = await public_tenant_id(request, allow_demo_fallback=allow_demo_fallback)
+    if tid:
+        return tid
+
+    try:
+        from middleware.domain_tenant import _is_platform_host
+        from travel_platform.settings.office_host_guard import (
+            host_is_platform_marketing,
+            resolve_poreiago_platform_tenant_id,
+        )
+
+        for host in _request_public_hosts(request):
+            if host_is_platform_marketing(host, is_platform_host=_is_platform_host(host)):
+                platform = await resolve_poreiago_platform_tenant_id()
+                if platform:
+                    request.state.tenant_id = platform
+                    return str(platform)
+                break
+    except Exception:
+        pass
     return None
 
 
