@@ -6,6 +6,8 @@ import {
   testFiscalConnection,
   updateFiscalSettings,
 } from '../../services/fiscalSettingsApi.js';
+import { isValidGreekAfm, normalizeGreekAfm } from '../../lib/fiscal/greekAfm.js';
+import { isProsvasisConfigured, ypahesProviderLabel } from '../../lib/fiscal/fiscalWizardGuards.js';
 
 const STEPS = [
   { id: 'welcome', label: 'Έναρξη' },
@@ -101,6 +103,7 @@ export default function FiscalProviderActivateWizard({
   open = true,
   compact = false,
   initialSettings = null,
+  officeLegalName = '',
   onActivated,
   onCancel,
 }) {
@@ -115,10 +118,16 @@ export default function FiscalProviderActivateWizard({
   const [itemCode, setItemCode] = useState('TRAVEL');
   const [seriesRetail, setSeriesRetail] = useState('ΑΠΥ');
   const [seriesInvoice, setSeriesInvoice] = useState('ΤΠΥ');
+  const [seriesCreditRetail, setSeriesCreditRetail] = useState('');
+  const [seriesCreditInvoice, setSeriesCreditInvoice] = useState('');
   const [busy, setBusy] = useState(false);
   const [checks, setChecks] = useState([]);
   const [verified, setVerified] = useState(false);
   const [hadStoredKey, setHadStoredKey] = useState(false);
+  const [replaceProsvasis, setReplaceProsvasis] = useState(false);
+  const [activatedSettings, setActivatedSettings] = useState(null);
+
+  const prosvasisConfigured = isProsvasisConfigured(initialSettings);
 
   const providerMeta = useMemo(
     () => YPAHES_PROVIDERS.find((p) => p.id === providerId) || YPAHES_PROVIDERS[0],
@@ -132,24 +141,28 @@ export default function FiscalProviderActivateWizard({
     setChecks([]);
     setApiKey('');
     setApiKeyVisible(false);
+    setReplaceProsvasis(false);
+    setActivatedSettings(null);
 
     const s = initialSettings || {};
     const preferred =
       s.provider === 'impact' || s.provider === 'softone' ? s.provider : 'softone';
     setProviderId(preferred);
-    setIssuerVat(String(s.issuer_vat || '').trim());
+    setIssuerVat(normalizeGreekAfm(s.issuer_vat || '').slice(0, 9));
     setSeriesRetail(s.series_retail || 'ΑΠΥ');
     setSeriesInvoice(s.series_invoice || 'ΤΠΥ');
+    setSeriesCreditRetail(String(s.series_credit_retail || '').trim());
+    setSeriesCreditInvoice(String(s.series_credit_invoice || '').trim());
 
     const block = s[preferred] || {};
-    setIssuerName(String(block.issuer_name || '').trim());
+    setIssuerName(String(block.issuer_name || officeLegalName || '').trim());
     setApiUrl(
       String(block.api_url || PROVIDER_DEFAULT_URLS[preferred]?.prod || '').trim(),
     );
     setBranchCode(Number(block.branch_code) || 0);
     setItemCode(String(block.item_code || 'TRAVEL').trim() || 'TRAVEL');
     setHadStoredKey(Boolean(block.api_key_configured));
-  }, [open, initialSettings]);
+  }, [open, initialSettings, officeLegalName]);
 
   useEffect(() => {
     const defaults = PROVIDER_DEFAULT_URLS[providerId];
@@ -161,16 +174,19 @@ export default function FiscalProviderActivateWizard({
     });
     const block = initialSettings?.[providerId];
     if (block) {
-      setIssuerName(String(block.issuer_name || '').trim());
+      setIssuerName(String(block.issuer_name || officeLegalName || '').trim());
       setBranchCode(Number(block.branch_code) || 0);
       setItemCode(String(block.item_code || 'TRAVEL').trim() || 'TRAVEL');
       setHadStoredKey(Boolean(block.api_key_configured));
       if (block.api_url) setApiUrl(String(block.api_url).trim());
     }
-  }, [providerId, initialSettings]);
+  }, [providerId, initialSettings, officeLegalName]);
 
+  const issuerVatNormalized = normalizeGreekAfm(issuerVat);
+  const issuerVatOk = isValidGreekAfm(issuerVatNormalized);
   const canCredentials =
-    Boolean(issuerVat.trim()) &&
+    issuerVatOk &&
+    Boolean(issuerName.trim()) &&
     Boolean(apiUrl.trim()) &&
     (Boolean(apiKey.trim()) || hadStoredKey);
 
@@ -180,6 +196,14 @@ export default function FiscalProviderActivateWizard({
   };
 
   const runVerify = async () => {
+    if (!issuerVatOk) {
+      toast.error('Συμπληρώστε έγκυρο ΑΦΜ εκδότη (9 ψηφία)');
+      return false;
+    }
+    if (!issuerName.trim()) {
+      toast.error('Συμπληρώστε την επωνυμία εκδότη');
+      return false;
+    }
     if (!canCredentials) {
       toast.error('Συμπληρώστε ΑΦΜ και API key');
       return false;
@@ -195,7 +219,7 @@ export default function FiscalProviderActivateWizard({
       },
       {
         id: 'login',
-        label: `Authentication · ΑΦΜ ${issuerVat.trim()}`,
+        label: `Authentication · ΑΦΜ ${issuerVatNormalized}`,
         status: 'pending',
         detail: '',
       },
@@ -211,7 +235,7 @@ export default function FiscalProviderActivateWizard({
       setChecks((rows) =>
         rows.map((r, i) =>
           i === 0
-            ? { ...r, detail: 'Σύνδεση με EliseCore…' }
+            ? { ...r, detail: `Σύνδεση με ${ypahesProviderLabel(providerId)}…` }
             : i === 1
               ? { ...r, status: 'running', detail: 'Login με API key…' }
               : r,
@@ -222,7 +246,7 @@ export default function FiscalProviderActivateWizard({
     try {
       const body = {
         provider: providerId,
-        issuer_vat: issuerVat.trim(),
+        issuer_vat: issuerVatNormalized,
         api_url: apiUrl.trim(),
       };
       if (apiKey.trim()) body.api_key = apiKey.trim();
@@ -240,7 +264,7 @@ export default function FiscalProviderActivateWizard({
           },
           {
             id: 'login',
-            label: `Authentication · ΑΦΜ ${issuerVat.trim()}`,
+            label: `Authentication · ΑΦΜ ${issuerVatNormalized}`,
             status: 'fail',
             detail: result?.message || 'Αποτυχία login',
           },
@@ -264,7 +288,7 @@ export default function FiscalProviderActivateWizard({
         },
         {
           id: 'login',
-          label: `Authentication · ΑΦΜ ${issuerVat.trim()}`,
+          label: `Authentication · ΑΦΜ ${issuerVatNormalized}`,
           status: 'ok',
           detail: 'Επιτυχές login',
         },
@@ -296,14 +320,20 @@ export default function FiscalProviderActivateWizard({
   };
 
   const activate = async () => {
+    if (prosvasisConfigured && !replaceProsvasis) {
+      toast.error('Επιβεβαιώστε ότι η ενεργοποίηση θα αντικαταστήσει το Prosvasis GO');
+      return;
+    }
     if (!verified && !(await runVerify())) return;
     setBusy(true);
     try {
       const patch = {
         provider: providerId,
-        issuer_vat: issuerVat.trim(),
+        issuer_vat: issuerVatNormalized,
         series_retail: seriesRetail.trim() || 'ΑΠΥ',
         series_invoice: seriesInvoice.trim() || 'ΤΠΥ',
+        series_credit_retail: seriesCreditRetail.trim(),
+        series_credit_invoice: seriesCreditInvoice.trim(),
         [providerId]: {
           api_url: apiUrl.trim(),
           issuer_name: issuerName.trim(),
@@ -315,13 +345,17 @@ export default function FiscalProviderActivateWizard({
 
       const data = await updateFiscalSettings(patch);
       toast.success(`${providerMeta.label} ενεργοποιήθηκε για το γραφείο`);
+      setActivatedSettings(data);
       setStep(4);
-      onActivated?.(data);
     } catch (err) {
       toast.error(err.message || 'Αποτυχία ενεργοποίησης');
     } finally {
       setBusy(false);
     }
+  };
+
+  const finish = () => {
+    onActivated?.(activatedSettings);
   };
 
   if (!open) return null;
@@ -388,6 +422,13 @@ export default function FiscalProviderActivateWizard({
                 </div>
               </div>
             </div>
+            {prosvasisConfigured ? (
+              <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950 leading-relaxed">
+                Το γραφείο είναι ήδη ρυθμισμένο με <strong>Prosvasis GO</strong>. Η ενεργοποίηση
+                SoftOne ή Impact θα αντικαταστήσει τον τρέχοντα πάροχο. Η αλλαγή δεν γίνεται
+                αυτόματα — απαιτείται ρητή επιβεβαίωση στο βήμα ελέγχου.
+              </div>
+            ) : null}
             <ul className="grid gap-2 sm:grid-cols-3">
               {[
                 { icon: 'key', t: 'API key', d: 'Από το portal SoftOne / Impact' },
@@ -485,10 +526,16 @@ export default function FiscalProviderActivateWizard({
                 <input
                   className={fieldClass}
                   value={issuerVat}
-                  onChange={(e) => setIssuerVat(e.target.value.replace(/\D/g, '').slice(0, 12))}
+                  onChange={(e) => setIssuerVat(e.target.value.replace(/\D/g, '').slice(0, 9))}
                   placeholder="123456789"
                   inputMode="numeric"
+                  maxLength={9}
                 />
+                {issuerVat && !issuerVatOk ? (
+                  <span className="mt-1 block text-xs font-semibold text-rose-600">
+                    Απαιτείται έγκυρο ελληνικό ΑΦΜ 9 ψηφίων
+                  </span>
+                ) : null}
               </label>
               <label className="block">
                 <span className="text-xs font-semibold text-gray-500">
@@ -516,7 +563,7 @@ export default function FiscalProviderActivateWizard({
                 </div>
               </label>
               <label className="block">
-                <span className="text-xs font-semibold text-gray-500">Επωνυμία εκδότη</span>
+                <span className="text-xs font-semibold text-gray-500">Επωνυμία εκδότη *</span>
                 <input
                   className={fieldClass}
                   value={issuerName}
@@ -558,7 +605,33 @@ export default function FiscalProviderActivateWizard({
                   onChange={(e) => setSeriesInvoice(e.target.value)}
                 />
               </label>
+              <label className="block">
+                <span className="text-xs font-semibold text-gray-500">
+                  Σειρά πιστωτικού λιανικής
+                </span>
+                <input
+                  className={fieldClass}
+                  value={seriesCreditRetail}
+                  onChange={(e) => setSeriesCreditRetail(e.target.value)}
+                  placeholder="ΠΛΣ"
+                />
+              </label>
+              <label className="block">
+                <span className="text-xs font-semibold text-gray-500">
+                  Σειρά πιστωτικού τιμολογίου
+                </span>
+                <input
+                  className={fieldClass}
+                  value={seriesCreditInvoice}
+                  onChange={(e) => setSeriesCreditInvoice(e.target.value)}
+                  placeholder="ΠΛΤ"
+                />
+              </label>
             </div>
+            <p className="text-xs text-gray-500 leading-relaxed">
+              Οι σειρές πιστωτικού είναι προαιρετικές στο wizard. Αν λείπουν, η έκδοση πιστωτικού
+              SoftOne/Impact αποτυγχάνει με σαφές μήνυμα — δεν χρησιμοποιείται η σειρά πώλησης.
+            </p>
           </div>
         ) : null}
 
@@ -584,6 +657,20 @@ export default function FiscalProviderActivateWizard({
                 <span className="material-symbols-outlined text-[20px]">verified</span>
                 Έτοιμο για ενεργοποίηση στο γραφείο
               </div>
+            ) : null}
+            {prosvasisConfigured ? (
+              <label className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
+                <input
+                  type="checkbox"
+                  className="mt-1"
+                  checked={replaceProsvasis}
+                  onChange={(e) => setReplaceProsvasis(e.target.checked)}
+                />
+                <span>
+                  Επιβεβαιώνω ότι η ενεργοποίηση <strong>{providerMeta.label}</strong> θα
+                  αντικαταστήσει το τρέχον κανάλι Prosvasis GO του γραφείου.
+                </span>
+              </label>
             ) : null}
           </div>
         ) : null}
@@ -645,7 +732,11 @@ export default function FiscalProviderActivateWizard({
           {STEPS[step].id === 'verify' ? (
             <button
               type="button"
-              disabled={busy || (!verified && !canCredentials)}
+              disabled={
+                busy ||
+                (!verified && !canCredentials) ||
+                (prosvasisConfigured && !replaceProsvasis)
+              }
               onClick={activate}
               className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-teal-700 text-white text-sm font-bold shadow-lg shadow-teal-700/20 disabled:opacity-50 hover:bg-teal-800"
             >
@@ -655,7 +746,7 @@ export default function FiscalProviderActivateWizard({
           ) : STEPS[step].id === 'done' ? (
             <button
               type="button"
-              onClick={() => (onCancel ? onCancel() : onActivated?.(null))}
+              onClick={finish}
               className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-teal-700 text-white text-sm font-bold shadow-lg shadow-teal-700/20"
             >
               Ολοκλήρωση

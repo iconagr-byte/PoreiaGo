@@ -24,9 +24,12 @@ Admin: **Ρυθμίσεις → Φορολογία**
 Admin → Φορολογία → **Ενεργοποίηση παρόχου**, ή βήμα «Πάροχος» στο Office setup μετά την αγορά συμβολαίου.
 
 1. Επιλογή SoftOne ή Impact  
-2. API URL · API Key · ΑΦΜ  
+2. API URL · API Key · ΑΦΜ (9 ψηφία) · επωνυμία εκδότη · προαιρετικές σειρές πιστωτικού  
 3. `POST /api/v1/settings/fiscal/test-connection` (login μόνο)  
-4. Ενεργοποίηση = `PATCH /settings/fiscal` με `provider=softone|impact`
+4. Ενεργοποίηση = `PATCH /settings/fiscal` με `provider=softone|impact`  
+5. Βήμα «Έτοιμο» πριν το κλείσιμο του οδηγού  
+
+Αν το γραφείο είναι ήδη σε Prosvasis GO, ο οδηγός ζητά ρητή επιβεβαίωση πριν αντικαταστήσει τον πάροχο.
 
 ---
 
@@ -45,7 +48,11 @@ Shared API ([developers.s1ecos.com](https://developers.s1ecos.com/)):
 - Prod: `https://einvoiceapi.impact.gr`
 - UAT: `https://einvoiceapiuat.impact.gr`
 
-Fields: API URL · API Key · Επωνυμία εκδότη · Branch · Κωδικός είδους · ΑΦΜ εκδότη
+Fields: API URL · API Key · Επωνυμία εκδότη · Branch · Κωδικός είδους · ΑΦΜ εκδότη · σειρές πιστωτικού (`series_credit_retail` / `series_credit_invoice`)
+
+API URL allowlist (HTTPS only): SoftOne `einvoice.s1ecos.gr` / `einvoice-demo.s1ecos.gr` · Impact `einvoiceapi.impact.gr` / `einvoiceapiuat.impact.gr`.
+
+Πιστωτικά: χωρίς σειρά πιστωτικού η έκδοση SoftOne/Impact αποτυγχάνει (δεν γίνεται fallback στη σειρά πώλησης). Όταν υπάρχει αριθμητικό MARK του αρχικού παραστατικού, το payload στέλνει `CorrelatedInvoices: [<MARK>]`.
 
 ---
 

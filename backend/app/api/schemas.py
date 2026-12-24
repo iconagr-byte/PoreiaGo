@@ -8,7 +8,8 @@ from typing import Literal
 
 from pydantic import BaseModel, EmailStr, Field, field_validator, model_validator
 
-from travel_platform.compliance.greek_afm import is_valid_greek_afm
+from travel_platform.compliance.greek_afm import is_valid_greek_afm, normalize_greek_afm
+from travel_platform.compliance.softone_impact_strategy import validate_einvoicing_api_url
 
 
 class LoginRequest(BaseModel):
@@ -844,6 +845,8 @@ class TenantFiscalSettingsResponse(BaseModel):
     issuer_vat: str = ""
     series_retail: str = "ΑΠΥ"
     series_invoice: str = "ΤΠΥ"
+    series_credit_retail: str = "ΠΛΣ"
+    series_credit_invoice: str = "ΠΛΤ"
     prosvasis: ProsvasisFiscalSettingsPublic = Field(default_factory=ProsvasisFiscalSettingsPublic)
     epsilon: EpsilonFiscalSettingsPublic = Field(default_factory=EpsilonFiscalSettingsPublic)
     softone: EinvoicingFiscalSettingsPublic = Field(
@@ -911,10 +914,33 @@ class TenantFiscalSettingsUpdate(BaseModel):
     issuer_vat: str | None = None
     series_retail: str | None = None
     series_invoice: str | None = None
+    series_credit_retail: str | None = None
+    series_credit_invoice: str | None = None
     prosvasis: ProsvasisFiscalSettingsUpdate | None = None
     epsilon: EpsilonFiscalSettingsUpdate | None = None
     softone: EinvoicingFiscalSettingsUpdate | None = None
     impact: EinvoicingFiscalSettingsUpdate | None = None
+
+    @field_validator("issuer_vat")
+    @classmethod
+    def _issuer_vat_greek_afm(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        text = str(value).strip()
+        if not text:
+            return ""
+        vat = normalize_greek_afm(text)
+        if not is_valid_greek_afm(vat):
+            raise ValueError("Μη έγκυρο ΑΦΜ εκδότη (απαιτούνται 9 ψηφία με σωστό ψηφίο ελέγχου)")
+        return vat
+
+    @model_validator(mode="after")
+    def _einvoicing_api_urls(self):
+        if self.softone and self.softone.api_url:
+            self.softone.api_url = validate_einvoicing_api_url("softone", self.softone.api_url)
+        if self.impact and self.impact.api_url:
+            self.impact.api_url = validate_einvoicing_api_url("impact", self.impact.api_url)
+        return self
 
 
 class FiscalTestConnectionRequest(BaseModel):
@@ -922,6 +948,20 @@ class FiscalTestConnectionRequest(BaseModel):
     issuer_vat: str
     api_url: str | None = None
     api_key: str | None = None
+
+    @field_validator("issuer_vat")
+    @classmethod
+    def _issuer_vat_greek_afm(cls, value: str) -> str:
+        vat = normalize_greek_afm(value)
+        if not is_valid_greek_afm(vat):
+            raise ValueError("Μη έγκυρο ΑΦΜ εκδότη (απαιτούνται 9 ψηφία με σωστό ψηφίο ελέγχου)")
+        return vat
+
+    @model_validator(mode="after")
+    def _einvoicing_api_url(self):
+        if self.api_url:
+            self.api_url = validate_einvoicing_api_url(self.provider, self.api_url)
+        return self
 
 
 class FiscalTestConnectionResponse(BaseModel):

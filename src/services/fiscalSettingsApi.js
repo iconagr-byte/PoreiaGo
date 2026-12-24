@@ -76,6 +76,8 @@ export const DEFAULT_FISCAL_SETTINGS = {
   issuer_vat: '',
   series_retail: 'ΑΠΥ',
   series_invoice: 'ΤΠΥ',
+  series_credit_retail: 'ΠΛΣ',
+  series_credit_invoice: 'ΠΛΤ',
   prosvasis: {
     api_url: 'https://go.s1cloud.net',
     app_id: '',

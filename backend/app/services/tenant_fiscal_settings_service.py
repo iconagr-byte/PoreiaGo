@@ -158,7 +158,13 @@ class TenantFiscalSettingsService:
 
         if patch.get("provider") is not None:
             merged["provider"] = str(patch["provider"])
-        for key in ("issuer_vat", "series_retail", "series_invoice"):
+        for key in (
+            "issuer_vat",
+            "series_retail",
+            "series_invoice",
+            "series_credit_retail",
+            "series_credit_invoice",
+        ):
             if patch.get(key) is not None:
                 merged[key] = patch[key]
 

@@ -23,7 +23,10 @@ from travel_platform.compliance.fiscal_models import (
 )
 from travel_platform.compliance.fiscal_tenant_config import load_tenant_fiscal_config
 from travel_platform.compliance.prosvasis_strategy import ProsvasisStrategy
-from travel_platform.compliance.softone_impact_strategy import SoftOneImpactStrategy
+from travel_platform.compliance.softone_impact_strategy import (
+    SoftOneImpactStrategy,
+    validate_einvoicing_api_url,
+)
 from travel_platform.compliance.fiscal_tenant_config import EinvoicingTenantConfig
 
 
@@ -159,6 +162,65 @@ class SoftOneImpactPayloadTests(unittest.TestCase):
         self.assertEqual(payload["Issuer"]["Vat"], "EL123456789")
         self.assertEqual(payload["Details"][0]["Code"], "TRAVEL")
         self.assertEqual(payload["PaymentDetails"]["PaymentMethods"][0]["PaymentMethodTypeCode"], 7)
+        self.assertEqual(payload["Issuer"]["RegisteredName"], "Demo Travel SA")
+        self.assertNotIn("CorrelatedInvoices", payload)
+
+    def test_issuer_name_never_falls_back_to_customer_name(self):
+        config = EinvoicingTenantConfig(
+            api_url="https://einvoice.s1ecos.gr",
+            api_key="key-1",
+            issuer_name="",
+        )
+        with self.assertRaises(FiscalAPIError) as ctx:
+            self.strategy.build_json_payload(_sample_data(customer_name="Maria Papadopoulou"), config)
+        self.assertIn("επωνυμία εκδότη", str(ctx.exception).lower())
+
+        payload = self.strategy.build_json_payload(
+            _sample_data(customer_name="Maria Papadopoulou", issuer_name="Office Legal Name"),
+            config,
+        )
+        self.assertEqual(payload["Issuer"]["RegisteredName"], "Office Legal Name")
+        self.assertNotEqual(payload["Issuer"]["RegisteredName"], "Maria Papadopoulou")
+
+    def test_credit_note_payload_includes_correlated_mark(self):
+        payload = self.strategy.build_json_payload(
+            _sample_data(
+                document_category=FiscalDocumentCategory.CREDIT_NOTE_RETAIL,
+                series="ΠΛΣ",
+                credited_mark="400001234567890",
+                line_description="Πιστωτικό — Μετέωρα (BK-007) · MARK 400001234567890",
+            ),
+            self.config,
+        )
+        self.assertEqual(payload["InvoiceTypeCode"], "11.4")
+        self.assertEqual(payload["DocumentTypeCode"], "CREDIT")
+        self.assertEqual(payload["Series"], "ΠΛΣ")
+        self.assertEqual(payload["CorrelatedInvoices"], [400001234567890])
+
+    def test_api_url_allowlist(self):
+        self.assertEqual(
+            validate_einvoicing_api_url("softone", "https://einvoice.s1ecos.gr/"),
+            "https://einvoice.s1ecos.gr",
+        )
+        self.assertEqual(
+            validate_einvoicing_api_url("softone", "https://einvoice-demo.s1ecos.gr"),
+            "https://einvoice-demo.s1ecos.gr",
+        )
+        self.assertEqual(
+            validate_einvoicing_api_url("impact", "https://einvoiceapiuat.impact.gr"),
+            "https://einvoiceapiuat.impact.gr",
+        )
+        for provider, bad in (
+            ("softone", "http://einvoice.s1ecos.gr"),
+            ("softone", "https://einvoice.s1ecos.gr.evil.com"),
+            ("softone", "https://user:pw@einvoice.s1ecos.gr"),
+            ("softone", "https://169.254.169.254"),
+            ("softone", "https://einvoiceapi.impact.gr"),
+            ("impact", "https://einvoice.s1ecos.gr"),
+            ("impact", "https://evil.example.com"),
+        ):
+            with self.assertRaises(ValueError, msg=f"{provider} {bad}"):
+                validate_einvoicing_api_url(provider, bad)
 
     def test_parse_success_response(self):
         result = SoftOneImpactStrategy.parse_response_json(
@@ -261,7 +323,7 @@ class ProviderTransmitTests(unittest.IsolatedAsyncioTestCase):
         mock_client.post = AsyncMock(side_effect=[login_response, invoice_response])
 
         config = EinvoicingTenantConfig(
-            api_url="https://einvoice.example",
+            api_url="https://einvoice.s1ecos.gr",
             api_key="api-key-1",
             issuer_name="Issuer",
             branch_code=0,
@@ -290,7 +352,7 @@ class ProviderTransmitTests(unittest.IsolatedAsyncioTestCase):
         mock_client.post = AsyncMock(return_value=login_response)
 
         config = EinvoicingTenantConfig(
-            api_url="https://einvoice.example",
+            api_url="https://einvoice.s1ecos.gr",
             api_key="api-key-1",
         )
         result = await SoftOneImpactStrategy(

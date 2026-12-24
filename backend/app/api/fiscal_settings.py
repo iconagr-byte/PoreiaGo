@@ -23,7 +23,12 @@ from travel_platform.compliance.fiscal_tenant_config import (
     EinvoicingTenantConfig,
     load_tenant_fiscal_config,
 )
-from travel_platform.compliance.softone_impact_strategy import SoftOneImpactStrategy
+from travel_platform.compliance.greek_afm import is_valid_greek_afm, normalize_greek_afm
+from travel_platform.compliance.softone_impact_strategy import (
+    SoftOneImpactStrategy,
+    default_einvoicing_api_url,
+    validate_einvoicing_api_url,
+)
 
 router = APIRouter(prefix="/settings", tags=["Tenant Settings"])
 
@@ -93,29 +98,35 @@ async def test_fiscal_connection(
     if stored:
         stored_block = stored.softone if provider == FiscalProvider.SOFTONE else stored.impact
 
-    default_url = (
-        "https://einvoice.s1ecos.gr"
-        if provider == FiscalProvider.SOFTONE
-        else "https://einvoiceapi.impact.gr"
-    )
+    default_url = default_einvoicing_api_url(provider.value)
     api_key = (body.api_key or "").strip()
     if not api_key and stored_block:
         api_key = stored_block.api_key or ""
     api_url = (body.api_url or "").strip() or (stored_block.api_url if stored_block else "") or default_url
+    try:
+        api_url = validate_einvoicing_api_url(provider.value, api_url)
+    except ValueError as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
 
     if not api_key:
         raise HTTPException(
             status.HTTP_400_BAD_REQUEST,
             detail="Απαιτείται API key (ή αποθηκευμένο κλειδί στο γραφείο)",
         )
-    if not str(body.issuer_vat or "").strip():
+    issuer_vat = normalize_greek_afm(body.issuer_vat)
+    if not issuer_vat:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, detail="Απαιτείται ΑΦΜ εκδότη")
+    if not is_valid_greek_afm(issuer_vat):
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            detail="Μη έγκυρο ΑΦΜ εκδότη (απαιτούνται 9 ψηφία με σωστό ψηφίο ελέγχου)",
+        )
 
     config = EinvoicingTenantConfig(api_url=api_url, api_key=api_key)
     try:
         result = await SoftOneImpactStrategy(provider=provider).test_login(
             config,
-            str(body.issuer_vat).strip(),
+            issuer_vat,
         )
     except FiscalAPIError as exc:
         raise HTTPException(

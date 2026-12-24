@@ -87,7 +87,7 @@ class TenantFiscalSettingsServiceTests(unittest.IsolatedAsyncioTestCase):
             tenant_id,
             {
                 "provider": "prosvasis",
-                "issuer_vat": "123456789",
+                "issuer_vat": "094259216",
                 "prosvasis": {
                     "app_id": "703",
                     "s1code": "my-s1",
@@ -100,7 +100,7 @@ class TenantFiscalSettingsServiceTests(unittest.IsolatedAsyncioTestCase):
         prosvasis = stored["fiscal"]["prosvasis"]
         self.assertTrue(prosvasis["s1code_enc"].startswith("enc:"))
         self.assertTrue(prosvasis["bearer_token_enc"].startswith("enc:"))
-        self.assertEqual(updated["issuer_vat"], "123456789")
+        self.assertEqual(updated["issuer_vat"], "094259216")
         self.assertTrue(updated["prosvasis"]["s1code_configured"])
         audit.record.assert_awaited_once()
 
@@ -123,7 +123,7 @@ class TenantFiscalSettingsServiceTests(unittest.IsolatedAsyncioTestCase):
             tenant_id,
             {
                 "provider": "softone",
-                "issuer_vat": "999999999",
+                "issuer_vat": "099999999",
                 "softone": {
                     "api_url": "https://einvoice.s1ecos.gr",
                     "api_key": "so-secret",
@@ -138,6 +138,38 @@ class TenantFiscalSettingsServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("api_key", softone)
         self.assertTrue(updated["softone"]["api_key_configured"])
         self.assertEqual(updated["provider"], "softone")
+
+    async def test_update_persists_softone_credit_series(self):
+        tenant_id = uuid4()
+        tenant = MagicMock()
+        tenant.id = tenant_id
+        tenant.slug = "demo"
+        tenant.settings_json = None
+
+        session = AsyncMock()
+        result = MagicMock()
+        result.scalar_one_or_none.return_value = tenant
+        session.execute.return_value = result
+
+        service = TenantFiscalSettingsService(session)
+        service._audit = AsyncMock()
+
+        updated = await service.update_settings(
+            tenant_id,
+            {
+                "provider": "softone",
+                "issuer_vat": "094259216",
+                "series_credit_retail": "ΠΛΣ",
+                "series_credit_invoice": "ΠΛΤ",
+                "softone": {
+                    "api_url": "https://einvoice.s1ecos.gr",
+                    "api_key": "so-secret",
+                    "issuer_name": "Demo Travel SA",
+                },
+            },
+        )
+        self.assertEqual(updated["series_credit_retail"], "ΠΛΣ")
+        self.assertEqual(updated["series_credit_invoice"], "ΠΛΤ")
 
 
 if __name__ == "__main__":

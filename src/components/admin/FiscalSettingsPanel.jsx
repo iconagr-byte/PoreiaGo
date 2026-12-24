@@ -10,6 +10,7 @@ import {
 import FiscalPipelineHelp from './FiscalPipelineHelp.jsx';
 import FiscalProviderActivateWizard from './FiscalProviderActivateWizard.jsx';
 import { API_BASE } from '../../config/api.js';
+import { shouldShowYpahesActivationBanner } from '../../lib/fiscal/fiscalWizardGuards.js';
 
 const INPUT_CLASS =
   'mt-1.5 w-full rounded-xl border border-gray-200/90 bg-gray-50/50 px-4 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 transition focus:border-primary/40 focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary/20';
@@ -223,6 +224,8 @@ export default function FiscalSettingsPanel() {
         issuer_vat: form.issuer_vat,
         series_retail: form.series_retail,
         series_invoice: form.series_invoice,
+        series_credit_retail: form.series_credit_retail,
+        series_credit_invoice: form.series_credit_invoice,
       };
 
       if (form.provider === 'prosvasis') {
@@ -325,7 +328,7 @@ export default function FiscalSettingsPanel() {
         </div>
       </div>
 
-      {!providerReady || (form.provider !== 'softone' && form.provider !== 'impact') ? (
+      {shouldShowYpahesActivationBanner({ provider: form.provider, providerReady }) ? (
         <div className="mx-6 mt-6 rounded-2xl border border-teal-200/80 bg-gradient-to-br from-teal-50 via-white to-emerald-50/50 p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center gap-4">
           <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-teal-600 text-white shadow-md shadow-teal-600/25">
             <span className="material-symbols-outlined text-[26px]">verified</span>
@@ -441,6 +444,20 @@ export default function FiscalSettingsPanel() {
               value={form.series_invoice}
               onChange={(v) => setForm((prev) => ({ ...prev, series_invoice: v }))}
             />
+            {form.provider === 'softone' || form.provider === 'impact' ? (
+              <>
+                <TextField
+                  label="Σειρά πιστωτικού λιανικής"
+                  value={form.series_credit_retail}
+                  onChange={(v) => setForm((prev) => ({ ...prev, series_credit_retail: v }))}
+                />
+                <TextField
+                  label="Σειρά πιστωτικού τιμολογίου"
+                  value={form.series_credit_invoice}
+                  onChange={(v) => setForm((prev) => ({ ...prev, series_credit_invoice: v }))}
+                />
+              </>
+            ) : null}
           </div>
           {form.provider === 'native_aade' ? (
             <div className="mt-5 flex gap-3 rounded-2xl border border-amber-200/80 bg-gradient-to-r from-amber-50 to-orange-50/50 p-4">
@@ -641,7 +658,10 @@ export default function FiscalSettingsPanel() {
       <FiscalProviderActivateWizard
         open={wizardOpen}
         initialSettings={form}
-        onCancel={() => setWizardOpen(false)}
+        onCancel={async () => {
+          setWizardOpen(false);
+          await load();
+        }}
         onActivated={async () => {
           setWizardOpen(false);
           await load();

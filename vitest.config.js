@@ -10,6 +10,7 @@ export default defineConfig({
       'src/lib/ticketing/**/*.test.js',
       'src/lib/trips/tripBookingExtras.test.js',
       'src/lib/rental/rentPayment.test.js',
+      'src/lib/fiscal/**/*.test.js',
     ],
   },
 });
