@@ -59,6 +59,9 @@ export function computeDashboardKpis({ bookings = [], trips = [], fleetVehicles 
     })}`,
     activeBookings,
     fleetStatus,
+    fleetActive,
+    fleetTotal,
     todayDepartures,
+    bookingCount: nonCancelled.length,
   };
 }

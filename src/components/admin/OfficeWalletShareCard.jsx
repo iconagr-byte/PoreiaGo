@@ -92,7 +92,7 @@ export default function OfficeWalletShareCard() {
   };
 
   return (
-    <section className="dash-apple-panel h-full">
+    <section className="dash-apple-panel">
       <div className="dash-apple-panel__head">
         <div>
           <h3 className="dash-apple-panel__title">My Wallet — QR</h3>
@@ -103,30 +103,25 @@ export default function OfficeWalletShareCard() {
         </div>
       </div>
 
-      <div className="flex flex-col sm:flex-row gap-5 items-center sm:items-start flex-1 p-5 sm:p-6">
-        <div
-          ref={qrRef}
-          className="rounded-[16px] bg-white p-3.5 border border-black/[0.06] shrink-0 min-h-[148px] min-w-[148px] flex items-center justify-center shadow-[0_1px_0_rgba(255,255,255,0.8)_inset]"
-        >
+      <div className="dash-apple-wallet">
+        <div ref={qrRef} className="dash-apple-wallet__qr">
           {loading || !walletUrl ? (
-            <span className="text-xs font-semibold text-[#86868b]">Φόρτωση…</span>
+            <span className="text-xs font-semibold text-[#94a3b8]">Φόρτωση…</span>
           ) : (
-            <QRCode value={walletUrl} size={120} bgColor="transparent" />
+            <QRCode value={walletUrl} size={88} bgColor="transparent" />
           )}
         </div>
-        <div className="flex-1 w-full min-w-0 space-y-3">
-          <div className="rounded-[14px] bg-[#f5f5f7] px-3.5 py-3 border border-black/[0.04]">
-            <p className="text-[11px] font-semibold text-[#86868b] mb-1 tracking-tight">Σύνδεσμος</p>
-            <code className="text-[12px] break-all text-[#1d1d1f] leading-snug tracking-tight">
-              {loading ? '…' : walletUrl || '—'}
-            </code>
+        <div className="dash-apple-wallet__body">
+          <div className="dash-apple-wallet__url">
+            <p className="dash-apple-wallet__url-label">Σύνδεσμος</p>
+            <code>{loading ? '…' : walletUrl || '—'}</code>
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="dash-apple-wallet__actions">
             <button type="button" onClick={copyLink} disabled={!walletUrl} className="dash-apple-btn dash-apple-btn--primary">
               <span className="material-symbols-outlined">content_copy</span>
               Αντιγραφή
             </button>
-            <button type="button" onClick={openLink} disabled={!walletUrl} className="dash-apple-btn dash-apple-btn--accent">
+            <button type="button" onClick={openLink} disabled={!walletUrl} className="dash-apple-btn dash-apple-btn--secondary">
               <span className="material-symbols-outlined">open_in_new</span>
               Άνοιγμα
             </button>

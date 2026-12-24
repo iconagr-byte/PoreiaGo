@@ -67,18 +67,10 @@ const SHARED_NAV_ACCENTS = {
   email_templates: 'violet',
 };
 
-function ZoneHeader({ tone, icon, title, subtitle }) {
+function ZoneHeader({ tone, title }) {
   return (
     <div className={`admin-nav-zone-head admin-nav-zone-head--${tone}`}>
-      <span className="admin-nav-zone-icon" aria-hidden>
-        <span className="material-symbols-outlined" style={{ fontVariationSettings: "'FILL' 1" }}>
-          {icon}
-        </span>
-      </span>
-      <div className="min-w-0">
-        <p className="admin-nav-zone-title">{title}</p>
-        {subtitle ? <p className="admin-nav-zone-sub">{subtitle}</p> : null}
-      </div>
+      <p className="admin-nav-zone-title">{title}</p>
     </div>
   );
 }
@@ -531,32 +523,20 @@ export default function SortableSidebarNav({
               );
             })}
           </div>
-        ) : (
-          <p className="admin-nav-hint">
-            {rentOnly ? 'Μενού Rent — χωρίς εκδρομές / λεωφορεία' : 'Σύρετε ⋮⋮ σε οποιαδήποτε ενότητα'}
-          </p>
-        )}
+        ) : rentOnly ? (
+          <p className="admin-nav-hint">Μενού Rent — χωρίς εκδρομές / λεωφορεία</p>
+        ) : null}
 
         {rentOnly ? (
           <div className="admin-nav-zone admin-nav-zone--shared">
-            <ZoneHeader
-              tone="shared"
-              icon="apartment"
-              title={officeLabel}
-              subtitle={t('hub_settings_sub_office')}
-            />
+            <ZoneHeader tone="shared" title={officeLabel} />
             {renderItemList(mainItems, 'main', { cardStyle: true })}
           </div>
         ) : (
           <>
             {showSharedZone ? (
               <div className="admin-nav-zone admin-nav-zone--shared admin-nav-zone--shared-cards">
-                <ZoneHeader
-                  tone="shared"
-                  icon="hub"
-                  title={officeLabel}
-                  subtitle={t('hub_settings_sub_office')}
-                />
+                <ZoneHeader tone="shared" title={officeLabel} />
                 {renderItemList(sharedItems, 'main', { cardStyle: true })}
               </div>
             ) : null}
@@ -600,7 +580,7 @@ export default function SortableSidebarNav({
       </div>
 
       {/* Pinned hubs — Εκδρομές · Ενοικιάσεις · Ρυθμίσεις */}
-      <div className="shrink-0 border-t border-black/[0.06] px-2.5 py-2.5 bg-white/80 backdrop-blur-sm space-y-2">
+      <div className="admin-nav-pins shrink-0">
         {showBusesPin ? (
           <button
             type="button"
@@ -613,9 +593,7 @@ export default function SortableSidebarNav({
             aria-current={busesHubActive ? 'page' : undefined}
           >
             <span className="admin-nav-service-card-icon" aria-hidden>
-              <span className="material-symbols-outlined" style={{ fontVariationSettings: "'FILL' 1" }}>
-                directions_bus
-              </span>
+              <span className="material-symbols-outlined">directions_bus</span>
             </span>
             <span className="admin-nav-service-card-copy">
               <span className="admin-nav-service-card-title">{t('hub_buses')}</span>
@@ -636,16 +614,11 @@ export default function SortableSidebarNav({
             title={t('hub_rent_title')}
             aria-current={rentDeskActive ? 'page' : undefined}
           >
-            <span className="admin-nav-service-card-glow" aria-hidden />
             <span className="admin-nav-service-card-icon" aria-hidden>
-              <span className="material-symbols-outlined" style={{ fontVariationSettings: "'FILL' 1" }}>
-                directions_car
-              </span>
+              <span className="material-symbols-outlined">directions_car</span>
             </span>
             <span className="admin-nav-service-card-copy">
-              <span className="admin-nav-service-card-kicker">{t('hub_rent_kicker')}</span>
               <span className="admin-nav-service-card-title">{t('hub_rent')}</span>
-              <span className="admin-nav-service-card-sub">{t('hub_rent_sub')}</span>
             </span>
             <span className="material-symbols-outlined admin-nav-service-card-chevron" aria-hidden>
               chevron_right
@@ -663,16 +636,10 @@ export default function SortableSidebarNav({
           aria-current={settingsActive ? 'page' : undefined}
         >
           <span className="admin-nav-service-card-icon" aria-hidden>
-            <span className="material-symbols-outlined" style={{ fontVariationSettings: "'FILL' 1" }}>
-              settings
-            </span>
+            <span className="material-symbols-outlined">settings</span>
           </span>
           <span className="admin-nav-service-card-copy">
-            <span className="admin-nav-service-card-kicker">{t('hub_settings_kicker')}</span>
             <span className="admin-nav-service-card-title">{t('hub_settings')}</span>
-            <span className="admin-nav-service-card-sub">
-              {showServiceSwitch ? t('hub_settings_sub_both') : t('hub_settings_sub_office')}
-            </span>
           </span>
           <span className="material-symbols-outlined admin-nav-service-card-chevron" aria-hidden>
             chevron_right

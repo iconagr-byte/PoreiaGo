@@ -56,8 +56,8 @@ export default function AdminMobileNavDrawer({
         aria-label="Κλείσιμο μενού"
         onClick={onClose}
       />
-      <aside className="absolute inset-y-0 left-0 w-[min(100%,22rem)] bg-surface-container-lowest shadow-2xl border-r border-black/[0.06] flex flex-col animate-in slide-in-from-left duration-200">
-        <div className="flex items-center justify-between gap-3 px-5 pt-6 pb-5 border-b border-black/[0.05]">
+      <aside className="admin-shell-aside absolute inset-y-0 left-0 w-[min(100%,22rem)] flex flex-col animate-in slide-in-from-left duration-200">
+        <div className="admin-shell-brand flex items-center justify-between gap-3">
           <button
             type="button"
             className="group flex items-center gap-3 min-w-0 text-left rounded-xl hover:bg-slate-50 p-2 -m-1"
@@ -81,7 +81,7 @@ export default function AdminMobileNavDrawer({
           <button
             type="button"
             onClick={onClose}
-            className="w-10 h-10 rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center"
+            className="w-9 h-9 rounded-lg border border-[#e5e7eb] bg-white hover:bg-[#f8fafc] flex items-center justify-center text-[#334155]"
             aria-label="Κλείσιμο"
           >
             <span className="material-symbols-outlined">close</span>
