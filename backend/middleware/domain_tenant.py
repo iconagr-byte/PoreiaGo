@@ -40,6 +40,8 @@ PUBLIC_HOST_PATHS = (
     "/api/v1/platform/tls/",
     "/api/v1/billing/webhook",
     "/api/v1/payments/webhook",
+    "/api/v1/payments/ticket-config",
+    "/api/v1/payments/ticket-intent",
     "/api/v1/billing/signup-checkout",
     "/api/v1/billing/config",
     "/api/v1/aade/webhook",

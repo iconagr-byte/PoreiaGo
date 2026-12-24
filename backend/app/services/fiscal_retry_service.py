@@ -76,6 +76,10 @@ class FiscalRetryService:
         if invoice.status == FiscalInvoiceStatus.ISSUED:
             return invoice
 
+        meta_existing = dict(invoice.metadata_json or {})
+        if meta_existing.get("cancelled_before_issue"):
+            raise ValueError("Cannot retry a fiscal invoice suppressed on booking cancel")
+
         if invoice.status not in (
             FiscalInvoiceStatus.FAILED,
             FiscalInvoiceStatus.PENDING,

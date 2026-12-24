@@ -113,6 +113,10 @@ class FiscalInvoiceService:
             raise ValueError(f"FiscalInvoice not found: {fiscal_invoice_id}")
 
         invoice, booking = row
+        meta = invoice.metadata_json if isinstance(invoice.metadata_json, dict) else {}
+        if meta.get("cancelled_before_issue"):
+            logger.info("Skip AADE enqueue for invoice suppressed on cancel invoice=%s", invoice.id)
+            return invoice
         if invoice.status in (FiscalInvoiceStatus.ISSUED, FiscalInvoiceStatus.QUEUED):
             return invoice
 

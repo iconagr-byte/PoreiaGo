@@ -100,7 +100,11 @@ class FiscalAutoRetryService:
         for invoice in invoices:
             meta = dict(invoice.metadata_json or {})
             auto_retries = int(meta.get("auto_retry_count") or 0)
-            if meta.get("retryable") is False or meta.get("fiscal_terminal_failure"):
+            if (
+                meta.get("retryable") is False
+                or meta.get("fiscal_terminal_failure")
+                or meta.get("cancelled_before_issue")
+            ):
                 stats["skipped"] += 1
                 logger.error(
                     "ALERT fiscal auto-retry skipped terminal failure tenant=%s invoice=%s error=%s",

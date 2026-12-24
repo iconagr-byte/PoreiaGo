@@ -214,6 +214,24 @@ async def apply_transmission_result(
         invoice.id,
     )
 
+    try:
+        from app.services.fiscal_credit_note_service import FiscalCreditNoteService
+
+        credit_ids = await FiscalCreditNoteService(session).issue_credit_if_cancelled_after_late_issue(
+            invoice
+        )
+        if credit_ids:
+            from app.services.payment_dispatch import dispatch_fiscal_receipt
+
+            for credit_id in credit_ids:
+                dispatch_fiscal_receipt(str(credit_id))
+    except Exception:
+        logger.exception(
+            "ALERT credit note after late fiscal issue failed invoice=%s booking=%s",
+            invoice.id,
+            booking.id,
+        )
+
 
 async def _remember_provider_document_id(tenant_id: UUID, submission_id: UUID, document_id: str) -> None:
     """Persist the provider's document id in its own transaction, so a retry after a failure
