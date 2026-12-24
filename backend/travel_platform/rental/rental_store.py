@@ -1235,12 +1235,14 @@ def looks_like_airport(pickup_location: str | None) -> bool:
 
 
 def validate_client_afm(value: Any) -> str | None:
-    """Optional AFM — empty ok; if present must be exactly 9 digits."""
-    raw = str(value or "").strip()
+    """Optional AFM — empty ok; if present must be a valid Greek mod-11 ΑΦΜ."""
+    from travel_platform.compliance.greek_afm import is_valid_greek_afm, normalize_greek_afm
+
+    raw = normalize_greek_afm(str(value or ""))
     if not raw:
         return None
-    if not _AFM_RE.fullmatch(raw):
-        raise ValueError("Το ΑΦΜ πρέπει να έχει ακριβώς 9 ψηφία")
+    if not is_valid_greek_afm(raw):
+        raise ValueError("Μη έγκυρο ΑΦΜ")
     return raw
 
 
@@ -2177,7 +2179,7 @@ def create_booking(tenant_id: str | None, body: dict[str, Any]) -> dict[str, Any
     except Exception:
         logger.debug("rental pg sync after create_booking skipped", exc_info=True)
 
-    # Auto fiscal mark for instant card-like payments — prefer AADE, LOCAL-* fallback.
+    # Auto fiscal mark for instant card-like payments — AADE/myDATA only; never LOCAL-* as issued.
     try:
         method = str(created.get("payment_method") or "")
         paid = float(created.get("amount_paid") or 0)

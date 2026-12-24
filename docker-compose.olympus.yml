@@ -112,21 +112,6 @@ services:
     networks:
       - olympus_internal
 
-  aade-worker:
-    build:
-      context: ./backend
-      dockerfile: Dockerfile
-    restart: unless-stopped
-    command: ["python", "-m", "app.workers.aade_consumer"]
-    environment:
-      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-olympus_user}:${POSTGRES_PASSWORD:-olympus_dev_pass}@db:5432/${POSTGRES_DB:-olympus_master}
-      REDIS_URL: redis://redis:6379/0
-    depends_on:
-      - redis
-      - db
-    networks:
-      - olympus_internal
-
   telemetry-consumer:
     build:
       context: ./backend

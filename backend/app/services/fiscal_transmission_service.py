@@ -242,8 +242,12 @@ class FiscalTransmissionService:
         self._queue = AadeQueueService(session)
 
     async def transmit_submission(self, submission_id: UUID) -> dict[str, Any]:
+        # Row lock so Celery + any leftover transmitter cannot double-issue the
+        # same Prosvasis / AADE document before provider_document_id is saved.
         submission_row = await self._session.execute(
-            select(AadeSubmission).where(AadeSubmission.id == submission_id),
+            select(AadeSubmission)
+            .where(AadeSubmission.id == submission_id)
+            .with_for_update(),
         )
         submission = submission_row.scalar_one_or_none()
         if not submission:
@@ -299,6 +303,8 @@ class FiscalTransmissionService:
                 tenant_settings_json=tenant_settings,
             )
 
+        submission.status = AadeSubmissionStatus.PROCESSING
+        await self._session.flush()
         await self._queue.mark_processing(submission_id)
         native_credentials = await load_native_aade_credentials(submission.tenant_id)
         factory = FiscalFactory.from_tenant_settings(

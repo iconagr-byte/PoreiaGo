@@ -75,9 +75,11 @@ class RentalOpsCompleteTests(unittest.TestCase):
 
     def test_afm_validation(self) -> None:
         self.assertIsNone(store.validate_client_afm(""))
-        self.assertEqual(store.validate_client_afm("123456789"), "123456789")
+        self.assertEqual(store.validate_client_afm("094259216"), "094259216")
         with self.assertRaises(ValueError):
             store.validate_client_afm("12345")
+        with self.assertRaises(ValueError):
+            store.validate_client_afm("123456789")
         with self.assertRaises(ValueError):
             store.validate_client_afm("abcdefghı")
 
@@ -88,13 +90,13 @@ class RentalOpsCompleteTests(unittest.TestCase):
                 "vehicle_id": v["id"],
                 "client_name": "Νίκος",
                 "client_email": "nikos@example.com",
-                "client_afm": "987654321",
+                "client_afm": "094259216",
                 "start_time": "2026-09-01T10:00:00+00:00",
                 "end_time": "2026-09-02T10:00:00+00:00",
                 "pickup_location": "Γραφείο",
             },
         )
-        self.assertEqual(booking["client_afm"], "987654321")
+        self.assertEqual(booking["client_afm"], "094259216")
 
         with self.assertRaises(ValueError):
             store.create_booking(
@@ -190,7 +192,7 @@ class RentalOpsCompleteTests(unittest.TestCase):
         # bank transfer → unpaid; no auto fiscal
         self.assertIsNone(booking.get("fiscal_mark"))
         marked = mark_rental_receipt(booking, kind="local_receipt", amount=40.0)
-        self.assertEqual(marked["fiscal_status"], "issued")
+        self.assertEqual(marked["fiscal_status"], "local")
         self.assertTrue(str(marked["fiscal_mark"]).startswith("LOCAL-"))
         self.assertEqual(marked["fiscal_kind"], "local_receipt")
         self.assertEqual(marked["fiscal_amount"], 40.0)

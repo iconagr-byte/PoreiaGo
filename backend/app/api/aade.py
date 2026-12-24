@@ -38,6 +38,21 @@ async def enqueue_aade(
         payload=body.payload,
         idempotency_key=body.idempotency_key,
     )
+    try:
+        from workers.tasks import transmit_aade_document
+
+        transmit_aade_document.delay(
+            {
+                "tenant_id": str(tenant_id),
+                "booking_id": str(body.booking_id),
+                "idempotency_key": submission.idempotency_key,
+                "payload": body.payload,
+            }
+        )
+    except Exception:
+        from app.services.fiscal_transmission_service import FiscalTransmissionService
+
+        await FiscalTransmissionService(db).transmit_submission(submission.id)
     await AuditService(db).record(
         tenant_id=tenant_id,
         actor_id=actor_id,

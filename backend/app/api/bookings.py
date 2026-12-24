@@ -208,36 +208,8 @@ async def _guest_booking_side_effects(
                 magic_exc,
             )
 
-    if paid_now > 0:
-        try:
-            async with AsyncSessionLocal() as aade_db:
-                from app.services.aade_queue_service import AadeQueueService
-
-                vat_base = float(paid_now) / 1.24
-                await AadeQueueService(aade_db).enqueue_invoice(
-                    tenant_id=tid,
-                    booking_id=UUID(str(booking_snapshot["id"])),
-                    payload={
-                        "amount_eur": float(paid_now),
-                        "vat_rate": 24.0,
-                        "customer_country": "GR",
-                        "line_items": [
-                            {
-                                "description": trip_title or "Εισιτήριο εκδρομής",
-                                "amount": round(vat_base, 2),
-                            }
-                        ],
-                    },
-                    idempotency_key=f"guest-{booking_snapshot['id']}",
-                )
-                await aade_db.commit()
-        except Exception as aade_exc:
-            logger.warning(
-                "Guest booking AADE enqueue skipped ref=%s: %s",
-                ref,
-                aade_exc,
-            )
-
+    # Ticket fiscal issuance happens only after verified capture:
+    # BookingPaymentService → FiscalInvoice → Celery process_fiscal_receipt.
     try:
         async with AsyncSessionLocal() as audit_db:
             from app.services.ensure_audit_logs_schema import ensure_audit_logs_schema
