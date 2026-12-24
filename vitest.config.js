@@ -14,6 +14,7 @@ export default defineConfig({
       'src/lib/admin/adminTabAliases.test.js',
       'src/lib/admin/driverChatInboxLoad.test.js',
       'src/lib/admin/adminTelemetryWs.test.js',
+      'src/lib/admin/excursionsTableLayout.test.js',
     ],
   },
 });

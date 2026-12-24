@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
-import { connectAdminTelemetryWs, nextWsBackoffMs } from '../lib/admin/adminTelemetryWs.js';
+import { maintainAdminTelemetryWs } from '../lib/admin/adminTelemetryWs.js';
 import { LIVE_REFRESH_MS } from '../lib/liveRefresh.js';
 import {
   armNotificationAudioUnlock,
@@ -393,61 +393,40 @@ export function useAdminNotifications({ tenantId, enabled = true } = {}) {
     if (!enabled || !resolvedTenantId) return undefined;
     const token = getSaasToken() || '';
     if (!token) return undefined;
-    let closed = false;
-    let reconnectTimer;
-    let attempt = 0;
-
-    const connect = () => {
-      if (closed) return;
-      try {
-        const ws = connectAdminTelemetryWs(
-          '/ws/admin/telemetry/alerts',
-          { tenant_id: resolvedTenantId },
-          {
-            onOpen: () => {
-              attempt = 0;
-            },
-            onMessage: (ev) => {
-              try {
-                const data = JSON.parse(ev.data);
-                if (data.type === 'authenticated') return;
-                if (data.type === 'telemetry_alert') {
-                  if (isDemoFleetMockAlert(data) && resolvedTenantId !== DEMO_TENANT) return;
-                  if (!alertBelongsToTenant(data, resolvedTenantId)) return;
-                  pushItem(alertToItem(data));
-                } else if (data.type === 'alerts_snapshot' && Array.isArray(data.alerts)) {
-                  data.alerts
-                    .slice()
-                    .reverse()
-                    .forEach((row) => {
-                      if (isDemoFleetMockAlert(row) && resolvedTenantId !== DEMO_TENANT) return;
-                      if (!alertBelongsToTenant(row, resolvedTenantId)) return;
-                      pushItem(alertToItem(row), { silent: true });
-                    });
-                }
-              } catch {
-                /* ignore */
-              }
-            },
-            onClose: () => {
-              if (!closed) {
-                reconnectTimer = setTimeout(connect, nextWsBackoffMs(attempt));
-                attempt += 1;
-              }
-            },
-          },
-        );
-        wsRef.current = ws;
-      } catch {
-        reconnectTimer = setTimeout(connect, nextWsBackoffMs(attempt));
-        attempt += 1;
-      }
-    };
-    connect();
+    const session = maintainAdminTelemetryWs({
+      path: '/ws/admin/telemetry/alerts',
+      query: { tenant_id: resolvedTenantId },
+      handlers: {
+        onOpen: (ws) => {
+          wsRef.current = ws;
+        },
+        onMessage: (ev) => {
+          try {
+            const data = JSON.parse(ev.data);
+            if (data.type === 'authenticated') return;
+            if (data.type === 'telemetry_alert') {
+              if (isDemoFleetMockAlert(data) && resolvedTenantId !== DEMO_TENANT) return;
+              if (!alertBelongsToTenant(data, resolvedTenantId)) return;
+              pushItem(alertToItem(data));
+            } else if (data.type === 'alerts_snapshot' && Array.isArray(data.alerts)) {
+              data.alerts
+                .slice()
+                .reverse()
+                .forEach((row) => {
+                  if (isDemoFleetMockAlert(row) && resolvedTenantId !== DEMO_TENANT) return;
+                  if (!alertBelongsToTenant(row, resolvedTenantId)) return;
+                  pushItem(alertToItem(row), { silent: true });
+                });
+            }
+          } catch {
+            /* ignore */
+          }
+        },
+      },
+    });
     return () => {
-      closed = true;
-      if (reconnectTimer) clearTimeout(reconnectTimer);
-      wsRef.current?.close();
+      session.stop();
+      wsRef.current = null;
     };
   }, [enabled, resolvedTenantId, pushItem]);
 
