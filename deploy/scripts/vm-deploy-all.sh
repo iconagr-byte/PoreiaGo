@@ -25,6 +25,9 @@ if ! flock -w 2400 200; then
 fi
 echo "==> Deploy lock acquired"
 
+# shellcheck source=frontend-nginx-sync.sh
+source "$DEPLOY_DIR/scripts/frontend-nginx-sync.sh"
+
 # Edge proxy: Traefik (default) or Nginx Proxy Manager (Contabo / shared VPS).
 # Prefer explicit .env.prod (USE_NPM=1 / EDGE_PROXY=npm); else auto-detect NPM.
 detect_edge_proxy() {
@@ -64,7 +67,7 @@ detect_edge_proxy() {
   echo "traefik"
 }
 
-# True when host TCP port is already bound (e.g. legacy poreiago-frontend on 8003).
+# True when host TCP port is already bound (compose frontend or legacy poreiago-frontend on 8003).
 host_port_in_use() {
   local port="$1"
   if command -v ss >/dev/null 2>&1; then
@@ -99,56 +102,42 @@ refresh_external_frontend_dist() {
   fi
 }
 
+# Recreate our compose frontend so bind-mounts pick up new nginx files
+# (security-headers.inc, updated frontend.conf). Bind-mounted single files can
+# also stay on a stale inode after git reset --hard.
+recreate_compose_frontend() {
+  echo "==> Recreating compose frontend so nginx mounts pick up current config"
+  $COMPOSE --profile bundled-db up -d --force-recreate --no-deps frontend
+  FE_CID="$($COMPOSE ps -q frontend)"
+  if [[ -n "${FE_CID:-}" ]]; then
+    docker network connect aerostride-prod_edge "$FE_CID" 2>/dev/null || true
+    if docker exec "$FE_CID" nginx -t >/dev/null 2>&1; then
+      echo "  compose frontend nginx -t OK"
+    else
+      echo "  ERROR: compose frontend nginx -t failed after recreate"
+      docker exec "$FE_CID" nginx -t 2>&1 | sed 's/^/  /' || true
+    fi
+  fi
+}
+
 # Contabo poreiago-frontend often only serves static files — POST /api → 405.
 # Install repo frontend.conf so /api + /ws + /health proxy to api-blue,
 # default index.html stays PoreiaGo, and Achillio Host/XFH → index.achillio.html.
 repair_external_frontend_nginx() {
   local cid="$1"
   local conf="$DEPLOY_DIR/nginx/frontend.conf"
-  local shared="$DEPLOY_DIR/nginx/frontend-shared.inc"
-  local security_headers="$DEPLOY_DIR/nginx/security-headers.inc"
-  local apex_map="$DEPLOY_DIR/nginx/apex-www-redirect.map"
   [[ -n "$cid" && -f "$conf" ]] || return 0
-  echo "==> Repair external frontend nginx (/api → api-blue + custom-domain apex→www)"
-  docker network connect aerostride-prod_edge "$cid" 2>/dev/null || true
-
-  local conf_src=""
-  conf_src="$(docker inspect -f '{{range .Mounts}}{{if eq .Destination "/etc/nginx/conf.d/default.conf"}}{{.Source}}{{end}}{{end}}' "$cid" 2>/dev/null || true)"
-  if [[ -n "$conf_src" && -d "$(dirname "$conf_src")" ]]; then
-    echo "  force-sync frontend.conf → $conf_src"
-    cp "$conf" "$conf_src" || echo "  WARN: could not write $conf_src"
-    conf_dir="$(dirname "$conf_src")"
-    if [[ -f "$shared" ]]; then
-      cp "$shared" "$conf_dir/frontend-shared.inc" 2>/dev/null || true
-      echo "  docker cp frontend-shared.inc → container conf.d"
-      docker cp "$shared" "$cid:/etc/nginx/conf.d/frontend-shared.inc" 2>/dev/null \
-        || echo "  WARN: could not docker cp frontend-shared.inc"
-    fi
-    if [[ -f "$security_headers" ]]; then
-      cp "$security_headers" "$conf_dir/security-headers.inc" 2>/dev/null || true
-      docker cp "$security_headers" "$cid:/etc/nginx/conf.d/security-headers.inc" 2>/dev/null \
-        || echo "  WARN: could not docker cp security-headers.inc"
-    fi
-    if [[ -f "$apex_map" ]]; then
-      cp "$apex_map" "$conf_dir/apex-www-redirect.map" 2>/dev/null || true
-      docker cp "$apex_map" "$cid:/etc/nginx/conf.d/apex-www-redirect.map" 2>/dev/null \
-        || echo "  WARN: could not docker cp apex-www-redirect.map"
-    fi
+  if is_our_compose_frontend_container "$cid"; then
+    echo "==> Frontend on :${NPM_APP_PORT} is our compose service — recreate instead of conf sync"
+    recreate_compose_frontend
+    cid="${FE_CID:-$cid}"
   else
-    if ! docker cp "$conf" "$cid:/etc/nginx/conf.d/default.conf" 2>/dev/null; then
-      echo "  WARN: could not copy frontend.conf into container — reload anyway"
-    fi
-    [[ -f "$shared" ]] && docker cp "$shared" "$cid:/etc/nginx/conf.d/frontend-shared.inc" 2>/dev/null || true
-    [[ -f "$security_headers" ]] && docker cp "$security_headers" "$cid:/etc/nginx/conf.d/security-headers.inc" 2>/dev/null || true
-    [[ -f "$apex_map" ]] && docker cp "$apex_map" "$cid:/etc/nginx/conf.d/apex-www-redirect.map" 2>/dev/null || true
-  fi
+    echo "==> Repair external frontend nginx (/api → api-blue + custom-domain apex→www)"
+    docker network connect aerostride-prod_edge "$cid" 2>/dev/null || true
 
-  if docker exec "$cid" nginx -t 2>/dev/null; then
-    docker exec "$cid" nginx -s reload 2>/dev/null || true
-    echo "  nginx reloaded with same-origin /api proxy"
-  else
-    echo "  WARN: nginx -t failed after conf sync — check container image"
-    docker exec "$cid" nginx -t 2>&1 | sed 's/^/  /' || true
+    local conf_src=""
+    conf_src="$(docker inspect -f '{{range .Mounts}}{{if eq .Destination "/etc/nginx/conf.d/default.conf"}}{{.Source}}{{end}}{{end}}' "$cid" 2>/dev/null || true)"
+    sync_external_frontend_nginx_configs "$cid" "$DEPLOY_DIR/nginx" "$conf_src" || true
   fi
 
   # Ensure frontend can resolve api-blue (homepage seo-shell proxy).
@@ -332,7 +321,9 @@ if [[ -d .git ]]; then
     -e deploy/docker-compose.npm-ports.yml || true
 fi
 
-# After git sync so docker-compose.npm.yml from origin/main is present.
+# After git sync so docker-compose.npm.yml + helper scripts from origin/main are present.
+# shellcheck source=frontend-nginx-sync.sh
+source "$DEPLOY_DIR/scripts/frontend-nginx-sync.sh"
 configure_compose_for_edge
 echo "==> Edge proxy: $EDGE_PROXY"
 
@@ -464,14 +455,22 @@ $COMPOSE --profile bundled-db up -d --force-recreate --no-deps worker celery-bea
 
 FE_CID=""
 if [[ "$EDGE_PROXY" == "npm" ]]; then
-  # Prefer existing host frontend on NPM_APP_PORT (e.g. poreiago-frontend); refresh dist into it.
+  # Port 8003 may be our compose frontend (aerostride-prod-frontend-1) or a
+  # truly external container (legacy poreiago-frontend). Recreate ours so new
+  # nginx mounts (security-headers.inc) and HTTPS/HSTS config take effect.
   if host_port_in_use "$NPM_APP_PORT"; then
-    echo "==> Port ${NPM_APP_PORT} already in use — keep existing frontend"
     FE_CID="$(docker ps --filter "publish=${NPM_APP_PORT}" --format '{{.ID}}' | head -1 || true)"
-    if [[ -n "$FE_CID" ]]; then
+    if [[ -n "$FE_CID" ]] && is_our_compose_frontend_container "$FE_CID"; then
+      echo "==> Port ${NPM_APP_PORT} held by compose frontend — force-recreate"
       echo "  frontend container: $(docker inspect -f '{{.Name}}' "$FE_CID" | sed 's#^/##')"
-      refresh_external_frontend_dist "$FE_CID"
-      repair_external_frontend_nginx "$FE_CID"
+      recreate_compose_frontend
+    else
+      echo "==> Port ${NPM_APP_PORT} already in use — keep existing frontend"
+      if [[ -n "$FE_CID" ]]; then
+        echo "  frontend container: $(docker inspect -f '{{.Name}}' "$FE_CID" | sed 's#^/##')"
+        refresh_external_frontend_dist "$FE_CID"
+        repair_external_frontend_nginx "$FE_CID"
+      fi
     fi
   else
     echo "==> Starting compose frontend on :${NPM_APP_PORT}"
