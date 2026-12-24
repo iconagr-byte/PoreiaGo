@@ -147,14 +147,16 @@ class GuestBookingCreate(BaseModel):
     agent_name: str | None = None
     departure_at: str | None = None
     billing: GuestBillingDetails | None = None
+    # Selected extras by id/formKey only — prices are recomputed server-side.
+    extras: list[dict] | None = None
 
     @model_validator(mode="after")
     def _validate_amounts(self):
+        # Client amounts are ignored at settlement; keep a cheap shape check so
+        # obviously empty payloads still 422 before fare lookup.
         total = self.total_eur if self.total_eur is not None else self.amount_eur
         if total is None or total <= 0:
             raise ValueError("Το σύνολο κράτησης πρέπει να είναι μεγαλύτερο από 0.")
-        if self.amount_eur > total:
-            raise ValueError("Το ποσό πληρωμής δεν μπορεί να υπερβαίνει το σύνολο.")
         return self
 
 

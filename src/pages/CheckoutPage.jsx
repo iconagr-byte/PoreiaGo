@@ -53,6 +53,15 @@ import {
 } from '../lib/payments/bankTransfer.js';
 import { maskIban } from '../lib/payments/ibanValidation.js';
 import { fetchCheckoutSettings, DEFAULT_CHECKOUT_SETTINGS } from '../services/checkoutSettingsApi.js';
+import {
+  createTicketPaymentIntent,
+  fetchTicketCheckoutConfig,
+} from '../services/ticketStripeApi.js';
+import {
+  filterTicketPaymentMethods,
+  ticketCardCheckoutEnabled,
+} from '../lib/payments/ticketCheckout.js';
+import { getSaasTenantId } from '../services/saasApi.js';
 import { validateCheckoutEmail } from '../services/emailSpamApi.js';
 import { completeAbandonedCart, getStoredResumeToken } from '../services/abandonedApi.js';
 import { usePublicOfficeTrip } from '../hooks/usePublicOfficeTrip.js';
@@ -92,15 +101,16 @@ export default function CheckoutPage() {
   const [paymentPlan, setPaymentPlan] = useState(PAYMENT_PLAN_FULL);
   const [paymentMethod, setPaymentMethod] = useState('card');
   const [checkoutSettings, setCheckoutSettings] = useState({ ...DEFAULT_CHECKOUT_SETTINGS });
+  const [ticketPayConfig, setTicketPayConfig] = useState({
+    checkout_ready: false,
+    publishable_key: '',
+  });
   const [selectedBankAccountId, setSelectedBankAccountId] = useState('');
   const [ibanRevealed, setIbanRevealed] = useState(false);
   const [form, setForm] = useState({
     name: getCustomerName() || '',
     email: getCustomerEmail() || '',
     phone: getCustomerPhone() || '',
-    cardNumber: '',
-    expiry: '',
-    cvv: '',
   });
   const [companionNames, setCompanionNames] = useState([]);
   // Τιμολόγιο ή απόδειξη: issued automatically after the payment is confirmed by the server.
@@ -195,9 +205,13 @@ export default function CheckoutPage() {
   );
   const isDepositPlan = depositEnabled && paymentPlan === PAYMENT_PLAN_DEPOSIT;
   const paymentSettings = checkoutSettings.paymentSettings;
+  const cardCheckoutReady = ticketCardCheckoutEnabled(ticketPayConfig);
   const paymentMethods = useMemo(
-    () => getCheckoutPaymentMethods(paymentSettings || checkoutSettings),
-    [paymentSettings, checkoutSettings],
+    () =>
+      filterTicketPaymentMethods(getCheckoutPaymentMethods(paymentSettings || checkoutSettings), {
+        cardReady: cardCheckoutReady,
+      }),
+    [paymentSettings, checkoutSettings, cardCheckoutReady],
   );
   const bankAccounts = useMemo(
     () => getEnabledBankAccountsForCheckout(paymentSettings || checkoutSettings),
@@ -216,6 +230,7 @@ export default function CheckoutPage() {
 
   useEffect(() => {
     fetchCheckoutSettings().then(setCheckoutSettings);
+    fetchTicketCheckoutConfig().then(setTicketPayConfig);
   }, []);
 
   useEffect(() => {
@@ -229,7 +244,7 @@ export default function CheckoutPage() {
 
   useEffect(() => {
     if (!paymentMethods.some((m) => m.id === paymentMethod)) {
-      setPaymentMethod(paymentMethods[0]?.id || 'card');
+      setPaymentMethod(paymentMethods[0]?.id || 'bank_transfer');
     }
   }, [paymentMethods, paymentMethod]);
 
@@ -357,30 +372,12 @@ export default function CheckoutPage() {
       return false;
     }
     if (paymentMethod === 'card') {
-      const card = cardFieldsRef.current?.getValues?.() || {
-        cardNumber: form.cardNumber,
-        expiry: form.expiry,
-        cvv: form.cvv,
-      };
-      // Keep form in sync for any downstream readers (demo / analytics).
-      setForm((prev) => ({
-        ...prev,
-        cardNumber: card.cardNumber || '',
-        expiry: card.expiry || '',
-        cvv: card.cvv || '',
-      }));
-      const digits = String(card.cardNumber || '').replace(/\s/g, '');
-      if (digits.length < 16) {
-        toast.error('Συμπληρώστε τον αριθμό κάρτας');
+      if (!cardCheckoutReady) {
+        toast.error('Οι πληρωμές με κάρτα δεν είναι διαθέσιμες. Επιλέξτε τραπεζική κατάθεση.');
         return false;
       }
-      const expDigits = String(card.expiry || '').replace(/\D/g, '');
-      if (expDigits.length !== 4) {
-        toast.error('Μη έγκυρη λήξη (MM/YY)');
-        return false;
-      }
-      if (String(card.cvv || '').replace(/\D/g, '').length < 3) {
-        toast.error('Συμπληρώστε CVV');
+      if (!cardFieldsRef.current?.isReady?.()) {
+        toast.error('Η ασφαλής φόρμα κάρτας δεν είναι έτοιμη');
         return false;
       }
     }
@@ -439,7 +436,6 @@ export default function CheckoutPage() {
     }
 
     setProcessing(true);
-    await new Promise((r) => setTimeout(r, 1200));
 
     try {
       const passengers = buildBookingPassengers({
@@ -472,6 +468,18 @@ export default function CheckoutPage() {
         bookingSource: fromWallet ? 'My Wallet' : undefined,
         agentName: fromWallet ? 'Wallet Auto' : undefined,
       });
+      if (paymentMethod === 'card') {
+        const intent = await createTicketPaymentIntent({
+          bookingId: booking.saasBookingId,
+          referenceCode: booking.pnr,
+          passengerEmail: form.email,
+          tenantId: getSaasTenantId() || undefined,
+        });
+        const paymentIntent = await cardFieldsRef.current.confirmPayment(intent.client_secret);
+        if (paymentIntent?.status !== 'succeeded' && paymentIntent?.status !== 'processing') {
+          throw new Error('Η πληρωμή με κάρτα δεν ολοκληρώθηκε');
+        }
+      }
       clearPendingCheckout();
       const resumeToken = getStoredResumeToken();
       if (resumeToken) await completeAbandonedCart(resumeToken);
@@ -481,10 +489,10 @@ export default function CheckoutPage() {
       if (hasWalletSession) {
         toast.success(
           isBankTransfer
-            ? 'Η κράτηση καταχωρήθηκε — εμφανίζεται στο My Wallet'
-            : isDepositPlan
-              ? 'Προκαταβολή OK — η κράτηση είναι στο My Wallet'
-              : 'Πληρωμή OK — ανοίγει το My Wallet με το εισιτήριό σας',
+            ? 'Η κράτηση καταχωρήθηκε — εκκρεμεί επιβεβαίωση κατάθεσης'
+            : paymentMethod === 'card'
+              ? 'Πληρωμή κάρτας υποβλήθηκε — η κράτηση ενημερώνεται μετά την επιβεβαίωση'
+              : 'Η κράτηση καταχωρήθηκε ως εκκρεμής πληρωμή',
         );
         navigate('/wallet', {
           state: walletHomeNavState({
@@ -523,8 +531,10 @@ export default function CheckoutPage() {
           }
           toast.success(
             isBankTransfer
-              ? 'Κράτηση OK — δημιουργήθηκε My Wallet με το εισιτήριό σας'
-              : 'Πληρωμή OK — ανοίγει το My Wallet με το εισιτήριό σας',
+              ? 'Κράτηση OK — εκκρεμεί κατάθεση. Δημιουργήθηκε My Wallet'
+              : paymentMethod === 'card'
+                ? 'Πληρωμή κάρτας υποβλήθηκε — ανοίγει το My Wallet'
+                : 'Κράτηση OK — εκκρεμεί πληρωμή. Δημιουργήθηκε My Wallet',
           );
           navigate('/wallet', {
             replace: true,
@@ -550,8 +560,10 @@ export default function CheckoutPage() {
       });
       toast.success(
         isBankTransfer
-          ? 'Κράτηση OK — ολοκληρώστε My Wallet για το εισιτήριο'
-          : 'Πληρωμή OK — ολοκληρώστε My Wallet για το εισιτήριο',
+          ? 'Κράτηση OK — εκκρεμεί κατάθεση. Ολοκληρώστε My Wallet'
+          : paymentMethod === 'card'
+            ? 'Πληρωμή κάρτας υποβλήθηκε — ολοκληρώστε My Wallet'
+            : 'Κράτηση OK — εκκρεμεί πληρωμή. Ολοκληρώστε My Wallet',
       );
       navigate(walletClaimAuthPath({ preferLogin: false }), {
         replace: true,
@@ -952,18 +964,19 @@ export default function CheckoutPage() {
                 ))}
               </div>
 
-              {paymentMethod === 'card' ? <CheckoutCardPaymentFields ref={cardFieldsRef} /> : null}
+              {paymentMethod === 'card' && cardCheckoutReady ? (
+                <CheckoutCardPaymentFields
+                  ref={cardFieldsRef}
+                  publishableKey={ticketPayConfig.publishable_key}
+                  amountCents={Math.round(Number(chargeNow) * 100)}
+                  disabled={processing}
+                />
+              ) : null}
 
-              {paymentMethod === 'paypal' && (
-                <p className="text-sm text-on-surface-variant p-4 rounded-xl bg-[#0070ba]/10 border border-[#0070ba]/20">
-                  Θα ανακατευθυνθείτε στο PayPal (demo — πληρωμή τοπική).
-                </p>
-              )}
-
-              {paymentMethod === 'apple' && (
-                <p className="text-sm text-on-surface-variant p-4 rounded-xl bg-black/[0.04] border border-black/[0.08] flex items-center gap-2">
-                  <span className="material-symbols-outlined">contactless</span>
-                  Apple Pay — γρήγορη ασφαλής πληρωμή (demo).
+              {!cardCheckoutReady && (
+                <p className="text-sm text-amber-950 p-4 rounded-xl bg-amber-50 border border-amber-200">
+                  Οι πληρωμές με κάρτα δεν είναι διαθέσιμες αυτή τη στιγμή. Μπορείτε να ολοκληρώσετε
+                  την κράτηση με τραπεζική κατάθεση — παραμένει εκκρεμής μέχρι επιβεβαίωση από το γραφείο.
                 </p>
               )}
 
@@ -1163,7 +1176,7 @@ export default function CheckoutPage() {
 
               <button
                 type="submit"
-                disabled={processing}
+                disabled={processing || (paymentMethod === 'card' && !cardCheckoutReady)}
                 className="mt-6 w-full py-3.5 rounded-full bg-primary text-on-primary font-bold text-sm flex items-center justify-center gap-2 hover:opacity-90 transition-opacity disabled:opacity-60"
               >
                 {processing ? (
@@ -1183,6 +1196,8 @@ export default function CheckoutPage() {
                       : 'Ολοκλήρωση κράτησης (τραπεζική κατάθεση)'}
                     <span className="material-symbols-outlined text-[20px]">arrow_forward</span>
                   </>
+                ) : paymentMethod === 'card' && !cardCheckoutReady ? (
+                  <>Κάρτα μη διαθέσιμη</>
                 ) : isDepositPlan ? (
                   <>
                     Πληρωμή προκαταβολής €{chargeNow.toFixed(2)}

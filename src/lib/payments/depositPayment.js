@@ -66,23 +66,19 @@ export function buildPaymentStatusLabel(plan, methodId, depositPercent = DEFAULT
     return 'PENDING (Bank Transfer)';
   }
   if (methodId === 'cash_office') {
-    return plan === PAYMENT_PLAN_DEPOSIT ? `DEPOSIT ${pct}% (Μετρητά — γκισέ)` : 'PAID (Μετρητά — γκισέ γραφείου)';
+    return plan === PAYMENT_PLAN_DEPOSIT
+      ? `PENDING · Προκαταβολή ${pct}% (Μετρητά — γκισέ)`
+      : 'PENDING (Μετρητά — γκισέ)';
   }
   if (methodId === 'cash_on_bus') {
     return plan === PAYMENT_PLAN_DEPOSIT
-      ? `DEPOSIT ${pct}% (Μετρητά στο λεωφορείο)`
+      ? `PENDING · Προκαταβολή ${pct}% (Μετρητά στο λεωφορείο)`
       : 'PENDING (Μετρητά στο λεωφορείο)';
   }
-  const method =
-    methodId === 'card'
-      ? 'Credit Card'
-      : methodId === 'paypal'
-        ? 'PayPal'
-        : 'Apple Pay';
   if (plan === PAYMENT_PLAN_DEPOSIT) {
-    return `DEPOSIT ${pct}% (${method})`;
+    return `PENDING · Προκαταβολή ${pct}% (Κάρτα)`;
   }
-  return `PAID (${method})`;
+  return 'PENDING (Κάρτα)';
 }
 
 /** @param {'full'|'deposit'} plan @param {string} methodId @param {number} [depositPercent] */

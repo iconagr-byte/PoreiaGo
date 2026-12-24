@@ -37,6 +37,7 @@ import {
   roundMoney,
 } from '../payments/depositPayment.js';
 import { PAYMENT_METHOD_BANK } from '../payments/bankTransfer.js';
+import { isPendingTicketMethod, pendingCheckoutStatusLabel } from '../payments/ticketCheckout.js';
 import {
   isAuthenticatedOfficeSession,
   officeStorageKey,
@@ -307,19 +308,21 @@ function buildLocalBooking({
   const seatList = seats.split(',').map((s) => s.trim()).filter(Boolean);
   const pct = normalizeDepositPercent(depositPercent);
   const split = computeDepositSplit(total, pct);
-  const paidNow = roundMoney(amountPaid ?? (paymentPlan === PAYMENT_PLAN_DEPOSIT ? split.depositAmount : total));
-  const remaining = roundMoney(
-    balanceDue ?? (paymentPlan === PAYMENT_PLAN_DEPOSIT ? split.balanceDue : 0),
-  );
+  const unpaidHold = isPendingTicketMethod(paymentMethod);
+  const paidNow = unpaidHold
+    ? 0
+    : roundMoney(amountPaid ?? (paymentPlan === PAYMENT_PLAN_DEPOSIT ? split.depositAmount : total));
+  const remaining = unpaidHold
+    ? roundMoney(total)
+    : roundMoney(
+        balanceDue ?? (paymentPlan === PAYMENT_PLAN_DEPOSIT ? split.balanceDue : 0),
+      );
   const taxes = Math.round(total * 0.24 * 100) / 100;
   const basePrice = Math.round((total - taxes) * 100) / 100;
   const now = new Date();
-  let paymentLabel = buildPaymentStatusLabel(paymentPlan, paymentMethod, pct);
-  // Unpaid office / bus cash reservations must not look PAID.
-  if (paidNow <= 0 && remaining > 0) {
-    if (paymentMethod === 'cash_on_bus') paymentLabel = 'PENDING (Μετρητά στο λεωφορείο)';
-    else if (paymentMethod === 'cash_office') paymentLabel = 'PENDING (Μετρητά — γκισέ)';
-  }
+  let paymentLabel = unpaidHold
+    ? pendingCheckoutStatusLabel(paymentMethod)
+    : buildPaymentStatusLabel(paymentPlan, paymentMethod, pct);
   const paymentMethodLabel = buildPaymentMethodLabel(paymentPlan, paymentMethod, pct);
   const extrasList = Array.isArray(extras) ? extras : [];
   const extrasSum = roundMoney(extrasTotal || extrasList.reduce((s, x) => s + (Number(x.lineTotalEur) || 0), 0));
@@ -364,7 +367,7 @@ function buildLocalBooking({
     paymentPlan,
     depositPercent: pct,
     balanceDueMethod: remaining > 0 ? 'cash_on_bus' : null,
-    status: 'Επιβεβαιωμένη',
+    status: unpaidHold ? 'Εκκρεμής' : 'Επιβεβαιωμένη',
     checkInStatus: CHECK_IN.NONE,
     checkedIn: false,
     phone: passenger.phone.trim(),
@@ -377,7 +380,7 @@ function buildLocalBooking({
     notes: [saasMeta?.syncedToSaas ? 'Συγχρονισμένο με SaaS API' : '', depositNote, extrasNote]
       .filter(Boolean)
       .join(' '),
-    boardingPassIssued: true,
+    boardingPassIssued: !unpaidHold,
     pnr: ref,
     ticketRef: saasMeta?.ticketRef || saasMeta?.referenceCode || null,
     transactionId: saasMeta?.saasBookingId
@@ -396,6 +399,16 @@ function applyBankTransferPending(
   booking,
   { paymentMethod, amountDue, paymentPlan, depositPercent, busBalanceDue = 0, bankAccountId = null },
 ) {
+  if (isPendingTicketMethod(paymentMethod) && paymentMethod !== PAYMENT_METHOD_BANK) {
+    return {
+      ...booking,
+      status: 'Εκκρεμής',
+      amountPaid: 0,
+      balanceDue: roundMoney(booking.price || amountDue),
+      paymentStatus: pendingCheckoutStatusLabel(paymentMethod),
+      boardingPassIssued: false,
+    };
+  }
   if (paymentMethod !== PAYMENT_METHOD_BANK) return booking;
   const pct = normalizeDepositPercent(depositPercent);
   const bankDue = roundMoney(amountDue);
@@ -477,7 +490,8 @@ export async function createBookingFromCheckout({
         passengerName: passenger.name.trim(),
         passengerEmail: passenger.email.trim(),
         seatLabel: seatList.join(', '),
-        amountEur: paidNow,
+        amountEur: 0,
+        extras: extrasList,
         externalTripId,
         tripTitle: trip.title,
         paymentMethod: paymentMethod || paymentMethodMeta,
@@ -501,8 +515,8 @@ export async function createBookingFromCheckout({
           passenger,
           paymentMethod,
           paymentPlan,
-          amountPaid: paidNow,
-          balanceDue: remaining,
+          amountPaid: Number(api.amount_paid) || 0,
+          balanceDue: Math.max(0, roundMoney((Number(api.total_price) || total) - (Number(api.amount_paid) || 0))),
           depositPercent: pct,
           extras: extrasList,
           extrasTotal: extrasSum,
@@ -517,7 +531,7 @@ export async function createBookingFromCheckout({
         }),
         {
           paymentMethod,
-          amountDue: paidNow,
+          amountDue: paidNow || remaining || total,
           paymentPlan,
           depositPercent: pct,
           busBalanceDue: paymentPlan === PAYMENT_PLAN_DEPOSIT ? remaining : 0,
@@ -596,7 +610,7 @@ export async function createBookingFromCheckout({
       }),
       {
         paymentMethod,
-        amountDue: paidNow,
+        amountDue: paidNow || remaining || total,
         paymentPlan,
         depositPercent: pct,
         busBalanceDue: paymentPlan === PAYMENT_PLAN_DEPOSIT ? remaining : 0,

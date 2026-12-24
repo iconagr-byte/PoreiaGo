@@ -13,8 +13,6 @@ export const DEFAULT_BANK_TRANSFER_SETTINGS = {
 
 const METHOD_META = {
   card: { id: 'card', icon: 'credit_card' },
-  paypal: { id: 'paypal', icon: 'account_balance_wallet' },
-  apple: { id: 'apple', icon: 'phone_iphone' },
   bank_transfer: { id: PAYMENT_METHOD_BANK, icon: 'account_balance' },
 };
 
@@ -70,11 +68,7 @@ export function getCheckoutPaymentMethods(settings) {
   }
   if (settings?.checkout_deposit_enabled !== undefined || settings?.checkout_bank_iban) {
     const legacy = normalizeBankTransferSettings(settings);
-    methods.push(
-      { id: 'card', label: 'Πιστωτική / Χρεωστική', icon: 'credit_card' },
-      { id: 'paypal', label: 'PayPal', icon: 'account_balance_wallet' },
-      { id: 'apple', label: 'Apple Pay', icon: 'phone_iphone' },
-    );
+    methods.push({ id: 'card', label: 'Πιστωτική / Χρεωστική', icon: 'credit_card' });
     if (isBankTransferAvailable(legacy)) {
       methods.push({
         id: PAYMENT_METHOD_BANK,
@@ -84,11 +78,7 @@ export function getCheckoutPaymentMethods(settings) {
     }
     return methods;
   }
-  return [
-    { id: 'card', label: 'Πιστωτική / Χρεωστική', icon: 'credit_card' },
-    { id: 'paypal', label: 'PayPal', icon: 'account_balance_wallet' },
-    { id: 'apple', label: 'Apple Pay', icon: 'phone_iphone' },
-  ];
+  return [{ id: 'card', label: 'Πιστωτική / Χρεωστική', icon: 'credit_card' }];
 }
 
 export function resolveBankAccount(settings, accountId) {
