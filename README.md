@@ -1,4 +1,27 @@
-# React + Vite
+# PoreiaGo
+
+Travel operations platform (storefront, Back Office, Wallet, Rent, Driver).
+
+## Playwright E2E QA crawl
+
+Mocked / CI (no database):
+
+```bash
+npm ci
+npx playwright install --with-deps chromium
+npm run test:e2e
+```
+
+Live read-only crawl (credentials from env only):
+
+```bash
+E2E_BASE_URL=https://www.poreiago.com npm run test:e2e
+E2E_BASE_URL=https://www.achilliotravel.com E2E_ADMIN_EMAIL=... E2E_ADMIN_PASSWORD=... npm run test:e2e
+```
+
+See [docs/E2E-QA.md](docs/E2E-QA.md) for covered menus and report output.
+
+## React + Vite
 
 This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
 
