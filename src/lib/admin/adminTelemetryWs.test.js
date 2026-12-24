@@ -8,6 +8,16 @@ globalThis.localStorage = {
   setItem: () => {},
   removeItem: () => {},
 };
+const sessionStore = new Map();
+globalThis.sessionStorage = {
+  getItem: (k) => (sessionStore.has(k) ? sessionStore.get(k) : null),
+  setItem: (k, v) => {
+    sessionStore.set(k, String(v));
+  },
+  removeItem: (k) => {
+    sessionStore.delete(k);
+  },
+};
 
 const {
   adminWsUrlContainsToken,
@@ -63,6 +73,7 @@ describe('admin telemetry websocket URLs', () => {
 describe('admin telemetry websocket reconnect cap', () => {
   afterEach(() => {
     vi.useRealTimers();
+    sessionStore.clear();
   });
 
   it('stops after 3 consecutive handshake failures and retries on online', () => {

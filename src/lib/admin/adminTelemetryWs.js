@@ -77,6 +77,32 @@ function defaultOnlineTarget() {
   return null;
 }
 
+const WS_UNAVAILABLE_KEY = 'poreiago_admin_ws_unavailable_v1';
+
+export function adminTelemetryWsMarkedUnavailable() {
+  try {
+    return sessionStorage.getItem(WS_UNAVAILABLE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function markAdminTelemetryWsUnavailable() {
+  try {
+    sessionStorage.setItem(WS_UNAVAILABLE_KEY, '1');
+  } catch {
+    /* ignore */
+  }
+}
+
+function clearAdminTelemetryWsUnavailable() {
+  try {
+    sessionStorage.removeItem(WS_UNAVAILABLE_KEY);
+  } catch {
+    /* ignore */
+  }
+}
+
 /**
  * Keep an admin telemetry socket alive without flooding the console.
  * Handshake failures (close before `open`) back off, then stop after
@@ -136,6 +162,7 @@ export function maintainAdminTelemetryWs({
     handshakeFails += 1;
     if (handshakeFails >= WS_HANDSHAKE_FAILURE_LIMIT) {
       gaveUp = true;
+      markAdminTelemetryWsUnavailable();
       onGiveUp?.();
       return;
     }
@@ -154,6 +181,7 @@ export function maintainAdminTelemetryWs({
           opened = true;
           handshakeFails = 0;
           delayIndex = 0;
+          clearAdminTelemetryWsUnavailable();
           handlers.onOpen?.(ws);
         },
         onMessage: handlers.onMessage,
@@ -194,7 +222,12 @@ export function maintainAdminTelemetryWs({
     onlineTarget.addEventListener('online', onOnline);
   }
 
-  openSocket();
+  if (adminTelemetryWsMarkedUnavailable()) {
+    gaveUp = true;
+    onGiveUp?.();
+  } else {
+    openSocket();
+  }
 
   return {
     get socket() {

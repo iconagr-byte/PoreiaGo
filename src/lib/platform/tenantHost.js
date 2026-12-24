@@ -16,7 +16,7 @@ export function currentHostname() {
   return String(window.location.hostname || '').toLowerCase().split(':')[0];
 }
 
-/** Achillio Travel custom domain — bus-only, never Rent storefront. */
+/** Achillio Travel custom domain. */
 export function isAchillioTravelHost(hostname = currentHostname()) {
   const host = String(hostname || '').toLowerCase().split(':')[0];
   const apex = host.replace(/^www\./, '');

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Eye } from 'lucide-react';
 import {
   STITCH_TEMPLATE_CATEGORIES,
@@ -15,13 +15,37 @@ const PREVIEW_BASE =
   typeof window !== 'undefined' ? window.location.origin : '';
 
 function TemplatePreviewFrame({ html, label, scrollable = false }) {
+  const hostRef = useRef(null);
+  const [visible, setVisible] = useState(() => typeof IntersectionObserver === 'undefined');
+
+  useEffect(() => {
+    const node = hostRef.current;
+    if (!node || typeof IntersectionObserver === 'undefined') {
+      return undefined;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setVisible(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: '240px 0px' },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+
   return (
     <div
+      ref={hostRef}
       className={`emh-tpl-preview-frame ${scrollable ? 'emh-tpl-preview-frame--scroll' : ''}`}
       aria-hidden={!label}
     >
       <div className="emh-tpl-preview-scaler">
-        <iframe title={label ? `Προεπισκόπηση: ${label}` : 'Προεπισκόπηση'} srcDoc={html} referrerPolicy="no-referrer" />
+        {visible ? (
+          <iframe title={label ? `Προεπισκόπηση: ${label}` : 'Προεπισκόπηση'} srcDoc={html} referrerPolicy="no-referrer" />
+        ) : null}
       </div>
     </div>
   );

@@ -8,6 +8,8 @@ import { extractBookingSeats, seatsTakenForTrip } from '../seats/occupiedSeats.j
  */
 export function getTripSeatCapacity(trip) {
   if (!trip) return 45;
+  const total = Number(trip.totalSeats ?? trip.total_seats);
+  if (Number.isFinite(total) && total > 0) return total;
   const { seats } = generateSeatMap(trip);
   return seats.length || trip.availableSeats || 45;
 }

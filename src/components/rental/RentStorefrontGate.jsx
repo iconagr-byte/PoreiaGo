@@ -68,7 +68,8 @@ export default function RentStorefrontGate({ children }) {
 
   if (!state.allowed) {
     // Native unified app: never bounce to marketing `/` (role boot would re-enter /rent).
-    return <Navigate to={isNativeApp() ? '/wallet' : '/'} replace />;
+    if (isNativeApp()) return <Navigate to="/wallet" replace />;
+    return <RentUnavailableNotice />;
   }
 
   return children;

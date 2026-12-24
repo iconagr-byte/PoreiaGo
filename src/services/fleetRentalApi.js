@@ -3,14 +3,27 @@ import { getSaasToken, saasAuthHeaders } from './saasApi.js';
 import { adminBearerHeaders, adminFetch } from './adminApi.js';
 
 async function rentalFetch(path, options = {}) {
-  const res = await fetch(`${API_BASE}/api/admin/platform/fleet-rental${path}`, {
-    ...options,
-    headers: {
-      ...saasAuthHeaders(),
-      ...(options.body ? { 'Content-Type': 'application/json' } : {}),
-      ...options.headers,
-    },
-  });
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), 15000) : null;
+  let res;
+  try {
+    res = await fetch(`${API_BASE}/api/admin/platform/fleet-rental${path}`, {
+      ...options,
+      ...(controller ? { signal: controller.signal } : {}),
+      headers: {
+        ...saasAuthHeaders(),
+        ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+        ...options.headers,
+      },
+    });
+  } catch (err) {
+    if (err?.name === 'AbortError') {
+      throw new Error('Η φόρτωση ενοικιάσεων άργησε — δοκιμάστε Ανανέωση', { cause: err });
+    }
+    throw err;
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     const detail = data?.detail;

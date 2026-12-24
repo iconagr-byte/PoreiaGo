@@ -139,9 +139,18 @@ function healLocalCheckout(data) {
   return next;
 }
 
+async function fetchPublicPlatformSettings() {
+  const res = await fetch(`${API_BASE}/api/site/platform-settings`, {
+    headers: { Accept: 'application/json' },
+  });
+  if (!res.ok) return null;
+  return healLocalCheckout(await res.json());
+}
+
 export async function fetchPlatformSettings(options = {}) {
   const preferPublic = Boolean(options.preferPublic);
-  if (!preferPublic && getSaasToken()) {
+  const hasAdminToken = Boolean(getSaasToken());
+  if (!preferPublic && hasAdminToken) {
     try {
       const data = healLocalCheckout(await saasFetch('/api/v1/settings/platform'));
       saveSettingsLocally(data);
@@ -149,11 +158,20 @@ export async function fetchPlatformSettings(options = {}) {
     } catch {
       /* fall through to file store */
     }
+    try {
+      const res = await adminFetch('/api/admin/platform/settings');
+      if (res.ok) {
+        const data = healLocalCheckout(await res.json());
+        saveSettingsLocally(data);
+        return data;
+      }
+    } catch {
+      /* offline */
+    }
   }
   try {
-    const res = await adminFetch('/api/admin/platform/settings');
-    if (res.ok) {
-      const data = healLocalCheckout(await res.json());
+    const data = await fetchPublicPlatformSettings();
+    if (data) {
       saveSettingsLocally(data);
       return data;
     }

@@ -10,7 +10,7 @@ export default function StorefrontBrand({ siteAppearance, variant = 'dark', clas
   const logoUrl = brand.hasLogo ? resolveSiteAssetUrl(brand.logoUrl) : '';
   const logoStyle = officeLogoImageStyle(siteAppearance);
   const isGeneric = !brand.displayName;
-  const name = brand.displayName || brand.name;
+  const name = brand.displayName || brand.name || '';
 
   return (
     <Link
@@ -57,7 +57,7 @@ export default function StorefrontBrand({ siteAppearance, variant = 'dark', clas
             aria-hidden
           >
             <span className="absolute inset-0 bg-[radial-gradient(circle_at_30%_20%,rgba(255,255,255,0.35),transparent_55%)]" />
-            <span className="relative">{name.charAt(0).toUpperCase()}</span>
+            <span className="relative">{(name || ' ').charAt(0).toUpperCase()}</span>
           </span>
           <span className="min-w-0">
             <span
@@ -65,9 +65,9 @@ export default function StorefrontBrand({ siteAppearance, variant = 'dark', clas
                 isDark ? 'text-white' : 'text-slate-900'
               }`}
             >
-              {name}
+              {name || '\u00a0'}
             </span>
-            {isGeneric ? (
+            {isGeneric && name ? (
               <span
                 className={`sf-brand-subtitle mt-1 block text-[10px] font-semibold uppercase tracking-[0.08em] ${
                   isDark ? 'text-white/55' : 'text-slate-500'

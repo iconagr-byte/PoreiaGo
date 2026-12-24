@@ -31,7 +31,11 @@ export function generateSeatMap(trip, options = {}) {
     }
   }
 
-  const availableCount = seats.filter((s) => s.status === 'AVAILABLE').length;
+  const cap = Number(trip?.totalSeats ?? trip?.total_seats);
+  const limited =
+    Number.isFinite(cap) && cap > 0 && cap < seats.length ? seats.slice(0, cap) : seats;
 
-  return { layout, seats, availableCount };
+  const availableCount = limited.filter((s) => s.status === 'AVAILABLE').length;
+
+  return { layout, seats: limited, availableCount };
 }

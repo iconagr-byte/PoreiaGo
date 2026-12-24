@@ -19,6 +19,7 @@ import {
 import {
   DEFAULT_SITE_APPEARANCE,
   fetchSiteAppearance,
+  loadCachedSiteAppearance,
 } from '../services/siteAppearanceApi.js';
 import {
   isStorefrontPreviewMode,
@@ -111,7 +112,9 @@ export default function StorefrontDemoPage() {
     date: '',
   });
   const [pricingSettings, setPricingSettings] = useState(DEFAULT_PLATFORM_SETTINGS);
-  const [siteAppearance, setSiteAppearance] = useState(DEFAULT_SITE_APPEARANCE);
+  const [siteAppearance, setSiteAppearance] = useState(
+    () => loadCachedSiteAppearance() || DEFAULT_SITE_APPEARANCE,
+  );
   const [fleetShowcase, setFleetShowcase] = useState([]);
   const [fleetLoading, setFleetLoading] = useState(true);
   const [modules, setModules] = useState(DEFAULT_OFFICE_MODULES);
@@ -185,7 +188,7 @@ export default function StorefrontDemoPage() {
           setModulesReady(true);
         })
         .catch(() => setModulesReady(true));
-      fetchPlatformSettings().then(setPricingSettings);
+      fetchPlatformSettings({ preferPublic: true }).then(setPricingSettings);
     };
 
     if (isStorefrontPreviewMode()) {

@@ -1158,6 +1158,64 @@ class OfficeModulesResponse(BaseModel):
     office_kind: str = "customer"
 
 
+_PUBLIC_PLATFORM_SETTING_KEYS = (
+    "company_name",
+    "support_email",
+    "default_locale",
+    "timezone",
+    "pricing_high_occupancy_threshold",
+    "pricing_high_occupancy_markup_pct",
+    "pricing_low_occupancy_threshold",
+    "pricing_low_occupancy_discount_pct",
+    "maintenance_mode",
+    "checkout_base_url",
+    "checkout_deposit_enabled",
+    "checkout_deposit_percent",
+    "checkout_bank_transfer_enabled",
+    "checkout_bank_name",
+    "checkout_bank_beneficiary",
+    "checkout_bank_iban",
+    "checkout_bank_bic",
+    "checkout_bank_instructions",
+    "checkout_bank_reference_template",
+)
+
+
+def _public_platform_settings_payload() -> dict:
+    """Unauthenticated storefront subset — never requires an admin bearer token."""
+    data: dict = {}
+    try:
+        from api.wallet_compat_router import _settings_dict
+
+        data = dict(_settings_dict() or {})
+    except Exception:
+        try:
+            from travel_platform.settings.platform_store import get_platform_config
+
+            from dataclasses import asdict, is_dataclass
+
+            cfg = get_platform_config()
+            if is_dataclass(cfg):
+                data = asdict(cfg)
+            elif hasattr(cfg, "model_dump"):
+                data = cfg.model_dump()
+            else:
+                data = dict(cfg or {})
+        except Exception:
+            data = {}
+    out = {key: data[key] for key in _PUBLIC_PLATFORM_SETTING_KEYS if key in data}
+    out.setdefault("maintenance_mode", False)
+    out.setdefault("timezone", "Europe/Athens")
+    out.setdefault("default_locale", "el-GR")
+    return out
+
+
+@router.get("/api/site/platform-settings")
+async def get_public_platform_settings():
+    """Public platform flags for marketing + tenant storefronts (no admin JWT)."""
+    return _public_platform_settings_payload()
+
+
 @router.get("/api/site/modules", response_model=OfficeModulesResponse)
 async def get_public_office_modules(
     request: Request,
@@ -1521,6 +1579,72 @@ class PublicTripResponse(BaseModel):
     catalogSource: str = ""
 
 
+def _parse_trip_departure(raw: object):
+    text = str(raw or "").strip()
+    if not text:
+        return None
+    try:
+        if text.endswith("Z"):
+            text = text[:-1] + "+00:00"
+        dt = datetime.fromisoformat(text)
+    except ValueError:
+        return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)
+
+
+def _trip_is_past(row: dict, now: datetime | None = None) -> bool:
+    dep = _parse_trip_departure(row.get("departureTime") or row.get("departure_time"))
+    if dep is None:
+        return False
+    current = now or datetime.now(timezone.utc)
+    return dep < current
+
+
+async def _public_upcoming_trips(tenant_id: str, rows: list[dict]) -> list[PublicTripResponse]:
+    """Published upcoming trips with live available-seat counts."""
+    now = datetime.now(timezone.utc)
+    upcoming = [dict(row) for row in rows if not _trip_is_past(row, now)]
+    occupied_by_trip: dict[int, int] = {}
+    try:
+        from uuid import UUID
+
+        from app.core.database import AsyncSessionLocal
+        from app.services.seat_occupancy import load_occupied_seats_for_trip
+
+        tenant_uuid = UUID(str(tenant_id))
+        async with AsyncSessionLocal() as db:
+            for row in upcoming:
+                try:
+                    trip_id = int(row.get("id"))
+                except (TypeError, ValueError):
+                    continue
+                taken = await load_occupied_seats_for_trip(
+                    db,
+                    tenant_id=tenant_uuid,
+                    external_trip_id=trip_id,
+                )
+                occupied_by_trip[trip_id] = len(taken)
+    except Exception:
+        logger.debug("public trip occupancy lookup skipped for tenant=%s", tenant_id, exc_info=True)
+
+    out: list[PublicTripResponse] = []
+    for row in upcoming:
+        cap = int(row.get("totalSeats") or 0)
+        try:
+            trip_id = int(row.get("id"))
+        except (TypeError, ValueError):
+            trip_id = None
+        if cap > 0 and trip_id is not None and trip_id in occupied_by_trip:
+            row["availableSeats"] = max(0, cap - occupied_by_trip[trip_id])
+        elif cap > 0:
+            stored = int(row.get("availableSeats") or 0)
+            row["availableSeats"] = max(0, min(stored, cap))
+        out.append(PublicTripResponse(**row))
+    return out
+
+
 @router.get("/api/site/trips", response_model=list[PublicTripResponse])
 async def get_public_office_trips(
     request: Request,
@@ -1555,7 +1679,7 @@ async def get_public_office_trips(
         except Exception:
             logger.debug("achillio seed refresh skipped", exc_info=True)
         rows = list_tenant_trips(explicit_tid, published_only=True)
-        return [PublicTripResponse(**row) for row in rows]
+        return await _public_upcoming_trips(explicit_tid, rows)
 
     effective_host = host or request.headers.get("x-forwarded-host") or request.headers.get("host")
     if effective_host and "," in effective_host:
@@ -1606,4 +1730,4 @@ async def get_public_office_trips(
     except Exception:
         logger.debug("achillio seed refresh skipped", exc_info=True)
     rows = list_tenant_trips(tid, published_only=True)
-    return [PublicTripResponse(**row) for row in rows]
+    return await _public_upcoming_trips(tid, rows)

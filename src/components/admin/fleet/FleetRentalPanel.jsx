@@ -888,7 +888,11 @@ export default function FleetRentalPanel({
             </button>
           </div>
 
-          {vehicles.length === 0 ? (
+          {loading && vehicles.length === 0 ? (
+            <div className="bg-white rounded-2xl border border-black/[0.06] p-8 text-center">
+              <p className="text-sm text-gray-500">Φόρτωση οχημάτων…</p>
+            </div>
+          ) : vehicles.length === 0 ? (
             <div className="bg-white rounded-2xl border border-black/[0.06] p-8 text-center space-y-3">
               <p className="text-sm text-gray-500">Δεν υπάρχουν οχήματα ενοικίασης ακόμα.</p>
               <button
