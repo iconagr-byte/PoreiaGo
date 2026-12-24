@@ -153,6 +153,60 @@ export async function createCustomerRentalBooking(body) {
   });
 }
 
+function viteStripePublishableKey() {
+  try {
+    return String(
+      import.meta.env?.VITE_STRIPE_PUBLISHABLE_KEY || import.meta.env?.VITE_STRIPE_PUBLISHABLE || '',
+    ).trim();
+  } catch {
+    return '';
+  }
+}
+
+export async function fetchRentalCheckoutConfig() {
+  const fallbackKey = viteStripePublishableKey();
+  try {
+    const officeHeaders = await sealedOfficeHeaders();
+    const res = await fetch(
+      `${getApiBase()}/api/customer/rentals${withTenantQuery('/payment-config')}`,
+      { headers: { ...officeHeaders } },
+    );
+    if (!res.ok) {
+      return {
+        checkout_ready: Boolean(fallbackKey),
+        publishable_key: fallbackKey,
+        currency: 'eur',
+      };
+    }
+    const data = await res.json();
+    const key = String(data.publishable_key || fallbackKey || '').trim();
+    return {
+      checkout_ready: Boolean(data.checkout_ready && key),
+      publishable_key: key,
+      currency: data.currency || 'eur',
+    };
+  } catch {
+    return {
+      checkout_ready: Boolean(fallbackKey),
+      publishable_key: fallbackKey,
+      currency: 'eur',
+    };
+  }
+}
+
+export async function createRentalPaymentIntent(bookingId) {
+  return customerRentalFetch(`/bookings/${encodeURIComponent(bookingId)}/payment-intent`, {
+    method: 'POST',
+  });
+}
+
+export async function confirmRentalPayment(bookingId, paymentIntentId) {
+  return customerRentalFetch(`/bookings/${encodeURIComponent(bookingId)}/confirm-payment`, {
+    method: 'POST',
+    body: JSON.stringify({ payment_intent_id: paymentIntentId || undefined }),
+  });
+}
+
 export async function cancelCustomerRentalBooking(bookingId) {
   return customerRentalFetch(`/bookings/${encodeURIComponent(bookingId)}/cancel`, {
     method: 'POST',

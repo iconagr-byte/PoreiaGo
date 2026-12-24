@@ -19,12 +19,34 @@ export { PAYMENT_PLAN_FULL, PAYMENT_PLAN_DEPOSIT, amountDueAtCheckout, computeDe
 
 export const RENT_PAYMENT_CASH = 'cash_office';
 
+const DEMO_WALLET_METHODS = new Set(['paypal', 'apple']);
+
+function viteStripePublishableKey() {
+  try {
+    return String(
+      import.meta.env?.VITE_STRIPE_PUBLISHABLE_KEY || import.meta.env?.VITE_STRIPE_PUBLISHABLE || '',
+    ).trim();
+  } catch {
+    return '';
+  }
+}
+
 /** Card checkout only when Stripe is configured for rent (no fake card PAID). */
 export function rentCardPaymentsEnabled() {
-  if (import.meta.env.VITE_RENT_STRIPE_ENABLED === 'true') return true;
-  return Boolean(
-    import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY || import.meta.env.VITE_STRIPE_PUBLISHABLE,
-  );
+  try {
+    if (import.meta.env?.VITE_RENT_STRIPE_ENABLED === 'true') return true;
+  } catch {
+    /* import.meta.env missing under plain Node */
+  }
+  return Boolean(viteStripePublishableKey());
+}
+
+export function rentCardCheckoutEnabled(config) {
+  const key = String(config?.publishable_key || config?.publishableKey || viteStripePublishableKey()).trim();
+  if (config && typeof config.checkout_ready === 'boolean') {
+    return Boolean(config.checkout_ready && key);
+  }
+  return Boolean(key) || rentCardPaymentsEnabled();
 }
 
 export function getRentPaymentPlans(depositPercent = 30, depositEnabled = true) {
@@ -49,9 +71,11 @@ export function getRentPaymentPlans(depositPercent = 30, depositEnabled = true) 
 }
 
 /** Checkout methods for /rent — includes μετρητά στην παραλαβή when enabled. */
-export function getRentPaymentMethods(settings) {
+export function getRentPaymentMethods(settings, { cardReady } = {}) {
   let methods = getCheckoutPaymentMethods(settings).filter(Boolean);
-  if (!rentCardPaymentsEnabled()) {
+  methods = methods.filter((m) => !DEMO_WALLET_METHODS.has(String(m?.id || '')));
+  const cardEnabled = cardReady === undefined ? rentCardPaymentsEnabled() : Boolean(cardReady);
+  if (!cardEnabled) {
     methods = methods.filter((m) => m.id !== 'card');
   }
   const cashEnabled = !settings?.methods || settings.methods.cash_office?.enabled !== false;
@@ -93,14 +117,7 @@ export function buildRentPaymentStatusLabel(plan, methodId, depositPercent = 30)
       ? `PENDING · Προκαταβολή ${pct}% (Τράπεζα)`
       : 'PENDING (Bank Transfer)';
   }
-  const method =
-    methodId === 'card'
-      ? 'Credit Card'
-      : methodId === 'paypal'
-        ? 'PayPal'
-        : methodId === 'apple'
-          ? 'Apple Pay'
-          : String(methodId || 'Online');
+  const method = methodId === 'card' ? 'Credit Card' : String(methodId || 'Online');
   if (plan === PAYMENT_PLAN_DEPOSIT) {
     return `DEPOSIT ${pct}% (${method})`;
   }
@@ -115,14 +132,7 @@ export function buildRentPaymentMethodLabel(plan, methodId, depositPercent = 30)
       ? `Τραπεζική μεταφορά · προκαταβολή ${pct}%`
       : 'Τραπεζική μεταφορά';
   }
-  const method =
-    methodId === 'card'
-      ? 'Πιστωτική / χρεωστική'
-      : methodId === 'paypal'
-        ? 'PayPal'
-        : methodId === 'apple'
-          ? 'Apple Pay'
-          : String(methodId || 'Online');
+  const method = methodId === 'card' ? 'Πιστωτική / χρεωστική' : String(methodId || 'Online');
   if (plan === PAYMENT_PLAN_DEPOSIT) return `Προκαταβολή ${pct}% · ${method}`;
   return method;
 }

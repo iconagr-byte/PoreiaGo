@@ -145,6 +145,10 @@ class ModifyBookingBody(BaseModel):
     dropoff_location: str | None = None
 
 
+class ConfirmRentalPaymentBody(BaseModel):
+    payment_intent_id: str | None = Field(default=None, max_length=128)
+
+
 class ReviewBody(BaseModel):
     rating: int = Field(ge=1, le=5)
     comment: str | None = Field(default=None, max_length=2000)
@@ -801,6 +805,14 @@ async def scan_rental_reminders(
     return await scan_and_notify_upcoming_rentals(within_hours=within_hours)
 
 
+@router.get("/payment-config")
+async def rental_payment_config():
+    """Public — whether rental card checkout can run, plus the publishable key when ready."""
+    from travel_platform.rental.rental_stripe import rental_checkout_config
+
+    return rental_checkout_config()
+
+
 @router.post("/bookings/{booking_id}/payment-intent")
 async def rental_payment_intent(
     booking_id: str,
@@ -824,6 +836,7 @@ async def rental_confirm_payment(
     booking_id: str,
     request: Request,
     account: dict = Depends(get_current_customer),
+    body: ConfirmRentalPaymentBody | None = None,
 ):
     """Mark rental paid/partial from Stripe PaymentIntent.retrieve (metadata rental_booking_id)."""
     tid = await _tenant_id(request)
@@ -833,8 +846,9 @@ async def rental_confirm_payment(
     owner = str(row.get("client_email") or "").strip().lower()
     if owner != str(account.get("email") or "").strip().lower():
         raise HTTPException(status_code=403, detail="Δεν έχετε δικαίωμα σε αυτή την κράτηση")
+    pi_id = str((body.payment_intent_id if body else None) or row.get("payment_intent_id") or "").strip() or None
     try:
-        updated = store.confirm_payment_from_intent(tid, booking_id)
+        updated = store.confirm_payment_from_intent(tid, booking_id, payment_intent_id=pi_id)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     return _public_booking(updated)

@@ -2129,7 +2129,14 @@ def create_booking(tenant_id: str | None, body: dict[str, Any]) -> dict[str, Any
             "amount_due_now": (
                 float(amount_paid)
                 if amount_paid not in (None, 0, 0.0) and not pending_pay
-                else (float(balance_due) if balance_due is not None else float(total))
+                else float(
+                    compute_payment_split(
+                        total,
+                        payment_plan=payment_plan or "full",
+                        payment_method=payment_method or "card",
+                        deposit_percent=deposit_percent,
+                    )["amount_due_now"]
+                )
             ),
             "payment_status": payment_status,
             "provider_payment_id": provider_ref,
@@ -2350,6 +2357,8 @@ def patch_booking_fields(
     bid = str(booking_id or "").strip()
     allowed = {
         "payment_intent_id",
+        "payment_intent_ids",
+        "captured_payment_intents",
         "fiscal_status",
         "fiscal_mark",
         "fiscal_kind",
@@ -3727,27 +3736,29 @@ def cancel_booking_for_customer(
         booking["updated_at"] = _now()
 
         paid = float(booking.get("amount_paid") or 0)
-        pi_id = str(booking.get("payment_intent_id") or "").strip()
+        pi_ids = _captured_rental_payment_intent_ids(booking)
         secret = (os.getenv("STRIPE_SECRET_KEY") or "").strip()
-        if paid > 0 and pi_id and secret:
-            try:
-                import stripe
-
-                stripe.api_key = secret
-                refund = stripe.Refund.create(payment_intent=pi_id)
-                refund_id = getattr(refund, "id", None) or (
-                    refund.get("id") if isinstance(refund, dict) else None
-                )
+        if paid > 0 and pi_ids and secret:
+            refund_ids, refund_errors = _refund_rental_payment_intents(
+                booking_id=bid,
+                payment_intent_ids=pi_ids,
+                secret=secret,
+            )
+            if refund_ids and not refund_errors:
                 booking["payment_status"] = "refunded"
                 booking["refunded_at"] = stamp
-                booking["refund_id"] = refund_id
+                booking["refund_id"] = refund_ids[-1]
+                booking["refund_ids"] = refund_ids
                 booking["amount_paid"] = 0.0
                 booking["balance_due"] = round(float(booking.get("total_cost") or 0), 2)
                 booking["payment_label"] = "REFUNDED"
-            except Exception as exc:
-                logger.warning("stripe refund failed booking=%s: %s", bid, exc)
+            else:
                 booking["payment_status"] = "refund_pending"
-                booking["refund_note"] = f"Stripe refund failed — desk: {exc}"
+                if refund_ids:
+                    booking["refund_ids"] = refund_ids
+                    booking["refund_id"] = refund_ids[-1]
+                detail = "; ".join(refund_errors) or "partial refund"
+                booking["refund_note"] = f"Stripe refund failed — desk: {detail}"
                 note = str(booking.get("notes") or "").strip()
                 booking["notes"] = f"{note} [refund_pending desk]".strip()
         elif paid > 0:
@@ -3954,61 +3965,276 @@ def confirm_bank_deposit_for_rental(
     return updated
 
 
-def confirm_payment_from_intent(
-    tenant_id: str | None,
+def _stripe_intent_value(intent: Any, name: str, default: Any = None) -> Any:
+    if intent is None:
+        return default
+    if isinstance(intent, dict):
+        return intent.get(name, default)
+    return getattr(intent, name, default)
+
+
+def _stripe_intent_metadata(intent: Any) -> dict[str, Any]:
+    meta = _stripe_intent_value(intent, "metadata") or {}
+    if isinstance(meta, dict):
+        return meta
+    try:
+        return dict(meta)
+    except Exception:
+        return {}
+
+
+def _intent_amount_eur(intent: Any) -> float:
+    amount_cents = _stripe_intent_value(intent, "amount_received")
+    if amount_cents in (None, 0, 0.0):
+        amount_cents = _stripe_intent_value(intent, "amount") or 0
+    return round(float(amount_cents or 0) / 100.0, 2)
+
+
+def _captured_rental_payment_intent_ids(booking: dict[str, Any]) -> list[str]:
+    ids: list[str] = []
+    for row in booking.get("captured_payment_intents") or []:
+        if isinstance(row, dict):
+            pid = str(row.get("id") or "").strip()
+        else:
+            pid = str(row or "").strip()
+        if pid and pid not in ids:
+            ids.append(pid)
+    last = str(booking.get("payment_intent_id") or "").strip()
+    if last and last not in ids and float(booking.get("amount_paid") or 0) > 0:
+        ids.append(last)
+    return ids
+
+
+def _refund_already_done(exc: Exception) -> bool:
+    text = str(exc or "").lower()
+    return "already been refunded" in text or "already refunded" in text or "charge_already_refunded" in text
+
+
+def _refund_rental_payment_intents(
+    *,
     booking_id: str,
-) -> dict[str, Any]:
-    """Patch rental payment from Stripe PaymentIntent status (metadata rental_booking_id)."""
-    import os
-
-    booking = get_booking(tenant_id, booking_id)
-    if not booking:
-        raise ValueError("Η κράτηση δεν βρέθηκε")
-    pi_id = str(booking.get("payment_intent_id") or "").strip()
-    secret = (os.getenv("STRIPE_SECRET_KEY") or "").strip()
-    if not pi_id or not secret:
-        raise ValueError("Δεν υπάρχει PaymentIntent / Stripe")
-
+    payment_intent_ids: list[str],
+    secret: str,
+) -> tuple[list[str], list[str]]:
     import stripe
 
     stripe.api_key = secret
-    intent = stripe.PaymentIntent.retrieve(pi_id)
-    status = getattr(intent, "status", None) or (intent.get("status") if isinstance(intent, dict) else None)
-    amount_cents = getattr(intent, "amount_received", None)
-    if amount_cents is None:
-        amount_cents = getattr(intent, "amount", None) or (
-            intent.get("amount_received") if isinstance(intent, dict) else None
-        ) or (intent.get("amount") if isinstance(intent, dict) else 0)
-    amount = round(float(amount_cents or 0) / 100.0, 2)
+    refund_ids: list[str] = []
+    errors: list[str] = []
+    for pi_id in payment_intent_ids:
+        try:
+            refund = stripe.Refund.create(
+                payment_intent=pi_id,
+                idempotency_key=f"rental-refund:{booking_id}:{pi_id}",
+            )
+            refund_id = _stripe_intent_value(refund, "id")
+            if refund_id:
+                refund_ids.append(str(refund_id))
+        except Exception as exc:
+            if _refund_already_done(exc):
+                refund_ids.append(f"already-refunded:{pi_id}")
+                continue
+            logger.warning("stripe refund failed booking=%s pi=%s: %s", booking_id, pi_id, exc)
+            errors.append(f"{pi_id}: {exc}")
+    return refund_ids, errors
+
+
+def record_rental_payment_intent(
+    tenant_id: str | None,
+    booking_id: str,
+    payment_intent_id: str,
+) -> dict[str, Any]:
+    """Remember a created PI without dropping earlier deposit/balance intents."""
+    pi_id = str(payment_intent_id or "").strip()
+    if not pi_id:
+        raise ValueError("Λείπει PaymentIntent")
+    booking = get_booking(tenant_id, booking_id)
+    if not booking:
+        raise ValueError("Η κράτηση δεν βρέθηκε")
+    ids = [str(x).strip() for x in (booking.get("payment_intent_ids") or []) if str(x).strip()]
+    if pi_id not in ids:
+        ids.append(pi_id)
+    return patch_booking_fields(
+        tenant_id,
+        booking_id,
+        {"payment_intent_id": pi_id, "payment_intent_ids": ids},
+    )
+
+
+def _rental_confirmation_met(booking: dict[str, Any], amount_paid: float) -> bool:
+    total = round(float(booking.get("total_cost") or 0), 2)
+    paid = round(float(amount_paid or 0), 2)
+    if paid <= 0:
+        return False
+    plan = str(booking.get("payment_plan") or "full").strip().lower() or "full"
+    if plan == "deposit":
+        try:
+            pct = int(booking.get("deposit_percent") or 30)
+        except (TypeError, ValueError):
+            pct = 30
+        pct = max(1, min(pct, 99))
+        due = round(total * (pct / 100.0), 2)
+        return paid + 0.001 >= due
+    return paid + 0.001 >= total
+
+
+def _retrieve_stripe_intent(payment_intent_id: str) -> Any:
+    import os
+
+    secret = (os.getenv("STRIPE_SECRET_KEY") or "").strip()
+    if not secret:
+        raise ValueError("Δεν υπάρχει PaymentIntent / Stripe")
+    import stripe
+
+    stripe.api_key = secret
+    return stripe.PaymentIntent.retrieve(payment_intent_id)
+
+
+def confirm_payment_from_intent(
+    tenant_id: str | None,
+    booking_id: str,
+    payment_intent_id: str | None = None,
+) -> dict[str, Any]:
+    """Patch rental payment from the exact Stripe PaymentIntent id (webhook or client)."""
+    booking = get_booking(tenant_id, booking_id)
+    if not booking:
+        raise ValueError("Η κράτηση δεν βρέθηκε")
+    pi_id = str(payment_intent_id or booking.get("payment_intent_id") or "").strip()
+    if not pi_id:
+        raise ValueError("Δεν υπάρχει PaymentIntent / Stripe")
+
+    intent = _retrieve_stripe_intent(pi_id)
+    retrieved_id = str(_stripe_intent_value(intent, "id") or pi_id).strip()
+    if retrieved_id != pi_id:
+        raise ValueError("PaymentIntent id mismatch")
+
+    status = str(_stripe_intent_value(intent, "status") or "")
+    currency = str(_stripe_intent_value(intent, "currency") or "").strip().lower()
+    meta = _stripe_intent_metadata(intent)
+    amount = _intent_amount_eur(intent)
     if status != "succeeded":
         raise ValueError(f"PaymentIntent status={status}")
+    if currency and currency != "eur":
+        raise ValueError(f"PaymentIntent currency={currency}")
+    meta_booking = str(meta.get("rental_booking_id") or "").strip()
+    if meta_booking and meta_booking != str(booking_id):
+        raise ValueError("PaymentIntent metadata does not match rental booking")
+    purpose = str(meta.get("purpose") or "").strip()
+    if purpose == "damage_deposit":
+        raise ValueError("Damage deposit PaymentIntent cannot settle rental fare")
+    if amount <= 0:
+        raise ValueError("PaymentIntent amount is empty")
 
-    total = round(float(booking.get("total_cost") or 0), 2)
-    paid = amount
-    balance = round(max(0.0, total - paid), 2)
-    pay_status = "paid" if balance <= 0 else "partial"
-    fields: dict[str, Any] = {
-        "amount_paid": paid,
-        "balance_due": balance,
-        "payment_status": pay_status,
-        "payment_label": "PAID (Card)" if pay_status == "paid" else f"PARTIAL (Card) · υπόλοιπο €{balance:.2f}",
-    }
-    if str(booking.get("damage_deposit_status") or "") == "pending_hold":
-        fields["damage_deposit_status"] = "held"
-    updated = patch_booking_fields(tenant_id, booking_id, fields)
-    try:
-        from travel_platform.rental.rental_fiscal import mark_rental_receipt
+    tid = _normalize_tenant(tenant_id)
+    bid = str(booking_id or "").strip()
+    captured_now = False
+    with _LOCK:
+        data = _read()
+        row = next(
+            (b for b in data["bookings"] if b.get("tenant_id") == tid and b.get("id") == bid),
+            None,
+        )
+        if not row:
+            raise ValueError("Η κράτηση δεν βρέθηκε")
+        ledger = list(row.get("captured_payment_intents") or [])
+        already = any(
+            str((item.get("id") if isinstance(item, dict) else item) or "") == pi_id
+            for item in ledger
+        )
+        if already:
+            updated = deepcopy(row)
+        else:
+            total = round(float(row.get("total_cost") or 0), 2)
+            prev_paid = round(float(row.get("amount_paid") or 0), 2)
+            new_paid = round(min(total, prev_paid + amount), 2)
+            balance = round(max(0.0, total - new_paid), 2)
+            pay_status = "paid" if balance <= 0 else "partial"
+            ledger.append(
+                {
+                    "id": pi_id,
+                    "amount": amount,
+                    "currency": "eur",
+                    "captured_at": _now(),
+                }
+            )
+            ids = [str(x).strip() for x in (row.get("payment_intent_ids") or []) if str(x).strip()]
+            if pi_id not in ids:
+                ids.append(pi_id)
+            row["captured_payment_intents"] = ledger
+            row["payment_intent_ids"] = ids
+            row["payment_intent_id"] = pi_id
+            row["amount_paid"] = new_paid
+            row["balance_due"] = balance
+            row["payment_status"] = pay_status
+            row["payment_label"] = (
+                "PAID (Card)" if pay_status == "paid" else f"PARTIAL (Card) · υπόλοιπο €{balance:.2f}"
+            )
+            row["amount_due_now"] = balance
+            current_status = str(row.get("rental_status") or "").upper()
+            if current_status in ("RESERVED", "CONFIRMED") and _rental_confirmation_met(row, new_paid):
+                row["rental_status"] = "CONFIRMED"
+            row["updated_at"] = _now()
+            _write(data)
+            updated = deepcopy(row)
+            captured_now = True
 
-        updated = mark_rental_receipt(updated, kind="aade_receipt", amount=paid)
-    except Exception:
-        logger.debug("confirm-payment fiscal skipped", exc_info=True)
-    try:
-        from travel_platform.rental.rental_pg_sync import sync_booking_to_pg
+    if captured_now:
+        try:
+            from travel_platform.rental.rental_fiscal import mark_rental_receipt
 
-        sync_booking_to_pg(updated)
-    except Exception:
-        pass
+            updated = mark_rental_receipt(updated, kind="aade_receipt", amount=amount)
+        except Exception:
+            logger.debug("confirm-payment fiscal skipped", exc_info=True)
+        try:
+            from travel_platform.rental.rental_pg_sync import sync_booking_to_pg
+
+            sync_booking_to_pg(updated)
+        except Exception:
+            pass
     return updated
+
+
+def hold_damage_deposit_from_intent(
+    tenant_id: str | None,
+    booking_id: str,
+    payment_intent_id: str,
+) -> dict[str, Any]:
+    """Verify the Stripe hold PaymentIntent before marking the damage deposit held."""
+    booking = get_booking(tenant_id, booking_id)
+    if not booking:
+        raise ValueError("Η κράτηση δεν βρέθηκε")
+    pi_id = str(payment_intent_id or "").strip()
+    if not pi_id:
+        raise ValueError("Λείπει PaymentIntent εγγύησης")
+
+    intent = _retrieve_stripe_intent(pi_id)
+    retrieved_id = str(_stripe_intent_value(intent, "id") or pi_id).strip()
+    if retrieved_id != pi_id:
+        raise ValueError("PaymentIntent id mismatch")
+
+    status = str(_stripe_intent_value(intent, "status") or "")
+    currency = str(_stripe_intent_value(intent, "currency") or "").strip().lower()
+    meta = _stripe_intent_metadata(intent)
+    amount = _intent_amount_eur(intent)
+    expected = round(float(booking.get("damage_deposit_eur") or DEFAULT_DAMAGE_DEPOSIT_EUR), 2)
+    stored_pi = str(booking.get("damage_deposit_intent_id") or "").strip()
+
+    if status not in ("requires_capture", "succeeded"):
+        raise ValueError(f"Damage deposit PaymentIntent status={status}")
+    if currency != "eur":
+        raise ValueError(f"Damage deposit currency={currency}")
+    if str(meta.get("rental_booking_id") or "").strip() != str(booking_id):
+        raise ValueError("Damage deposit metadata does not match rental booking")
+    if str(meta.get("purpose") or "").strip() != "damage_deposit":
+        raise ValueError("PaymentIntent is not a damage deposit")
+    if abs(amount - expected) > 0.009:
+        raise ValueError("Damage deposit amount mismatch")
+    if stored_pi and stored_pi != pi_id:
+        raise ValueError("Damage deposit PaymentIntent does not match booking")
+
+    if str(booking.get("damage_deposit_status") or "") == "held" and stored_pi == pi_id:
+        return booking
+    return set_damage_deposit_status(tenant_id, booking_id, action="hold")
 
 
 def set_damage_deposit_status(

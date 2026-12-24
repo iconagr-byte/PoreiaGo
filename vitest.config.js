@@ -9,7 +9,7 @@ export default defineConfig({
       'src/lib/payments/**/*.test.js',
       'src/lib/ticketing/**/*.test.js',
       'src/lib/trips/tripBookingExtras.test.js',
+      'src/lib/rental/rentPayment.test.js',
     ],
-    exclude: ['src/lib/rental/rentPayment.test.js'],
   },
 });
