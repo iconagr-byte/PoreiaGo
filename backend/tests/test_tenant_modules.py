@@ -126,6 +126,18 @@ def test_rent_addon_eligibility_requires_bus_plan():
     assert ok is True
     assert err == ""
 
+    achillio = SimpleNamespace(
+        plan=TenantPlan.PROFESSIONAL,
+        is_active=True,
+        settings_json="{}",
+        slug="admin-achillio-gr",
+        custom_domain="achilliotravel.com",
+        subdomain="admin-achillio-gr",
+    )
+    ok, err = rent_addon_eligibility(achillio, subscription_status="active")
+    assert ok is True
+    assert err == ""
+
     rent = SimpleNamespace(
         plan=TenantPlan.RENT,
         is_active=True,
@@ -252,7 +264,7 @@ def test_poreiago_platform_detected_by_domain():
     assert is_achillio_travel_office(tenant) is False
 
 
-def test_achillio_policy_disables_rent_only_for_that_office():
+def test_achillio_policy_does_not_force_disable_rent():
     tenant = SimpleNamespace(
         slug="admin-achillio-gr",
         custom_domain="achilliotravel.com",
@@ -262,9 +274,7 @@ def test_achillio_policy_disables_rent_only_for_that_office():
         settings_json='{"addons":{"rent":true},"modules":{"rent_enabled":true,"trips_enabled":true}}',
     )
     updated = apply_known_office_rent_policy(tenant)
-    assert updated is not None
-    assert updated["modules"]["rent_enabled"] is False
-    assert updated["modules"]["trips_enabled"] is True
+    assert updated is None
 
 
 def test_unrelated_customer_office_untouched():

@@ -21,10 +21,10 @@ function FooterBrandBlock({ siteAppearance, tone = 'light', tagline = '' }) {
   return (
     <div>
       {logoSrc ? (
-        <img src={logoSrc} alt={brand.name} style={logoStyle} className="mb-3 object-contain" />
-      ) : (
-        <p className={nameClass}>{brand.name}</p>
-      )}
+        <img src={logoSrc} alt={brand.displayName || brand.name || 'Logo'} style={logoStyle} className="mb-3 object-contain" />
+      ) : brand.displayName ? (
+        <p className={nameClass}>{brand.displayName}</p>
+      ) : null}
       {brand.displayName && logoSrc ? <p className={nameClass}>{brand.displayName}</p> : null}
       {tagline ? <p className="sf-footer__tagline">{tagline}</p> : null}
     </div>
@@ -277,7 +277,8 @@ export default function StorefrontFooter({
 
           <div className="sf-footer__bottom">
             <p className="sf-footer__copy">
-              {brand.copyright || `© ${new Date().getFullYear()} ${brand.name}`}
+              {brand.copyright ||
+                (brand.displayName ? `© ${new Date().getFullYear()} ${brand.displayName}` : '')}
             </p>
             <div className="sf-footer__bottom-links">
               <Link to="/contact">Φόρμα επικοινωνίας</Link>
@@ -346,7 +347,8 @@ export default function StorefrontFooter({
           </div>
           <div className="mt-10 pt-4 border-t border-white/10 flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm text-white/55">
-              {brand.copyright || `© ${new Date().getFullYear()} ${brand.name}`}
+              {brand.copyright ||
+                (brand.displayName ? `© ${new Date().getFullYear()} ${brand.displayName}` : '')}
             </p>
             <FooterOfficeLogin tone="dark" />
           </div>
@@ -405,10 +407,10 @@ export default function StorefrontFooter({
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-sm text-secondary">
             <div className="flex items-center gap-3 min-w-0">
               {logoSrc ? (
-                <img src={logoSrc} alt={brand.name} style={logoStyle} className="object-contain" />
-              ) : (
-                <span className="font-bold text-on-surface">{brand.name}</span>
-              )}
+                <img src={logoSrc} alt={brand.displayName || 'Logo'} style={logoStyle} className="object-contain" />
+              ) : brand.displayName ? (
+                <span className="font-bold text-on-surface">{brand.displayName}</span>
+              ) : null}
               {brand.copyright ? <span className="truncate">· {brand.copyright}</span> : null}
             </div>
             <div className="flex flex-wrap items-center gap-4">
@@ -446,7 +448,8 @@ export default function StorefrontFooter({
         </div>
         <div className="sf-footer__bottom">
           <p className="sf-footer__copy">
-            {brand.copyright || `© ${new Date().getFullYear()} ${brand.name}`}
+            {brand.copyright ||
+              (brand.displayName ? `© ${new Date().getFullYear()} ${brand.displayName}` : '')}
           </p>
           <FooterOfficeLogin />
         </div>

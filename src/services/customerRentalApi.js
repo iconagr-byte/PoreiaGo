@@ -5,6 +5,49 @@ import {
   NATIVE_RENT_DEMO_OFFICE_HOST,
 } from '../lib/rental/nativeRentDemo.js';
 
+function hasPublicRentalOfficeContext() {
+  try {
+    if (isNativeRentDemo()) return true;
+  } catch {
+    /* ignore */
+  }
+  try {
+    const tid =
+      typeof localStorage !== 'undefined'
+        ? String(localStorage.getItem('wallet_tenant_id') || '').trim()
+        : '';
+    if (tid) return true;
+  } catch {
+    /* ignore */
+  }
+  try {
+    const host = String(window.location?.hostname || '').toLowerCase();
+    if (!host) return false;
+    // Platform marketing host has no office catalog unless a wallet seal is present.
+    if (
+      host === 'localhost' ||
+      host === '127.0.0.1' ||
+      host === 'poreiago.com' ||
+      host === 'www.poreiago.com'
+    ) {
+      return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function fetchWithTimeout(url, options = {}, ms = 12000) {
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), ms) : null;
+  try {
+    return await fetch(url, controller ? { ...options, signal: controller.signal } : options);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
 async function sealedOfficeHeaders() {
   const headers = {};
   try {
@@ -67,8 +110,17 @@ export async function fetchCustomerRentalCatalog(category) {
 }
 
 async function publicRentalFetch(path, options = {}) {
+  if (!hasPublicRentalOfficeContext()) {
+    if (path.startsWith('/public/catalog') || path.startsWith('/public/availability')) {
+      return { vehicles: [], count: 0, missing_office: true };
+    }
+    const err = new Error('Δεν βρέθηκε γραφείο για αυτό το Wallet. Ανοίξτε από το site του γραφείου.');
+    err.status = 404;
+    err.code = 'missing_office';
+    throw err;
+  }
   const officeHeaders = await sealedOfficeHeaders();
-  const res = await fetch(`${getApiBase()}/api/customer/rentals${withTenantQuery(path)}`, {
+  const res = await fetchWithTimeout(`${getApiBase()}/api/customer/rentals${withTenantQuery(path)}`, {
     ...options,
     headers: {
       ...officeHeaders,

@@ -4,6 +4,7 @@ vi.mock('../config/api.js', () => ({ API_BASE: '' }));
 vi.mock('./saasApi.js', () => ({
   getSaasTenantId: vi.fn(() => null),
   getSaasToken: vi.fn(() => null),
+  fetchOccupiedSeats: vi.fn(async () => ({ seats: [] })),
 }));
 vi.mock('../lib/trips/tripMarket.js', () => ({
   normalizeTrip: (t) => t,
@@ -32,7 +33,7 @@ describe('fetchPublicOfficeTrips', () => {
     });
 
     expect(list).toHaveLength(1);
-    expect(global.fetch).toHaveBeenCalledTimes(1);
+    expect(global.fetch).toHaveBeenCalled();
     const url = String(global.fetch.mock.calls[0][0]);
     expect(url).toContain('tenant_id=achillio-tenant-uuid');
     expect(url).toContain('host=www.achilliotravel.com');

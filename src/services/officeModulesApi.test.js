@@ -32,10 +32,19 @@ describe('shouldShowRentMenu', () => {
     vi.clearAllMocks();
   });
 
-  it('hides Rent for Achillio Travel on its office context', () => {
+  it('shows Rent for Achillio Travel when rent_enabled', () => {
     expect(
       shouldShowRentMenu({
         rent_enabled: true,
+        office_kind: 'achillio_travel',
+      }),
+    ).toBe(true);
+  });
+
+  it('hides Rent for Achillio Travel when rent_enabled is off', () => {
+    expect(
+      shouldShowRentMenu({
+        rent_enabled: false,
         office_kind: 'achillio_travel',
       }),
     ).toBe(false);
@@ -64,7 +73,7 @@ describe('shouldShowRentMenu', () => {
     ).toBe(true);
   });
 
-  it('hides Rent while impersonating Achillio even on poreiago.com', () => {
+  it('hides Rent while impersonating Achillio when rent_enabled is off', () => {
     isImpersonating.mockReturnValue(true);
     isPlatformMarketingHost.mockReturnValue(true);
     expect(
@@ -73,6 +82,17 @@ describe('shouldShowRentMenu', () => {
         office_kind: 'achillio_travel',
       }),
     ).toBe(false);
+  });
+
+  it('shows Rent while impersonating Achillio when rent_enabled is on', () => {
+    isImpersonating.mockReturnValue(true);
+    isPlatformMarketingHost.mockReturnValue(true);
+    expect(
+      shouldShowRentMenu({
+        rent_enabled: true,
+        office_kind: 'achillio_travel',
+      }),
+    ).toBe(true);
   });
 
   it('shows Rent when office has rent_enabled', () => {
@@ -161,22 +181,31 @@ describe('shouldShowRentStorefront', () => {
     ).toBe(true);
   });
 
-  it('hides Rent for Achillio Travel even if rent_enabled is set', () => {
+  it('shows Rent for Achillio Travel when rent_enabled is set', () => {
     expect(
       shouldShowRentStorefront({
         rent_enabled: true,
         office_kind: 'achillio_travel',
       }),
+    ).toBe(true);
+  });
+
+  it('hides Rent for Achillio Travel when rent_enabled is off', () => {
+    expect(
+      shouldShowRentStorefront({
+        rent_enabled: false,
+        office_kind: 'achillio_travel',
+      }),
     ).toBe(false);
   });
 
-  it('hides Rent on achilliotravel.com hostname even if rent_enabled is set', () => {
+  it('shows Rent on achilliotravel.com hostname when rent_enabled is set', () => {
     expect(
       shouldShowRentStorefront(
-        { rent_enabled: true, office_kind: 'customer' },
+        { rent_enabled: true, office_kind: 'achillio_travel' },
         { hostname: 'www.achilliotravel.com' },
       ),
-    ).toBe(false);
+    ).toBe(true);
   });
 
   it('hides Rent on native Achillio even when hostname is localhost (marketing)', () => {

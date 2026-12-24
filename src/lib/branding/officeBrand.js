@@ -39,7 +39,8 @@ export function resolveOfficeBrand(siteAppearance = {}) {
     siteAppearance.display_name ||
     ''
   ).trim();
-  const name = isPlatformPlaceholderBrand(rawName) ? '' : rawName;
+  const name =
+    isPlatformPlaceholderBrand(rawName) || rawName === 'Γραφείο' ? '' : rawName;
   const rawCopy = (siteAppearance.footer_copyright || '').trim();
   const year = new Date().getFullYear();
   const copyright = isPlatformPlaceholderCopyright(rawCopy)
@@ -50,7 +51,7 @@ export function resolveOfficeBrand(siteAppearance = {}) {
 
   return {
     logoUrl,
-    name: name || 'Γραφείο',
+    name: name || '',
     displayName: name,
     copyright,
     hasLogo: Boolean(logoUrl),

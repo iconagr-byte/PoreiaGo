@@ -19,7 +19,7 @@ export function useTripPricing(trip, { fetchServer = true } = {}) {
   const [serverQuote, setServerQuote] = useState(null);
 
   useEffect(() => {
-    fetchPlatformSettings().then(setSettings);
+    fetchPlatformSettings({ preferPublic: true }).then(setSettings);
   }, []);
 
   const localQuote = useMemo(

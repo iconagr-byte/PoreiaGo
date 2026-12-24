@@ -7,7 +7,7 @@ import {
   resolveDesignPageForModules,
 } from '../lib/admin/officeDesignPages.js';
 import { isNativeApp } from '../lib/capacitor/isNativeApp.js';
-import { isAchillioTravelHost, isPlatformMarketingHost } from '../lib/platform/tenantHost.js';
+import { isPlatformMarketingHost } from '../lib/platform/tenantHost.js';
 import { isNativeRentDemo } from '../lib/rental/nativeRentDemo.js';
 import { canAccessPlatformOperatorUi, isImpersonating } from '../lib/saasJwt.js';
 import {
@@ -127,7 +127,6 @@ function isPoreiagoPlatformModules(modules) {
  *
  * - PoreiaGo Super Admin (not impersonating) → always yes
  * - PoreiaGo marketing host (poreiago.com / localhost) → always yes
- * - Achillio Travel office → no (bus-only policy)
  * - Office with rent_enabled → yes
  * - PoreiaGo platform office (incl. seed slug achillio) → yes
  */
@@ -144,8 +143,7 @@ function _isNativeShell(opts = {}) {
  * Public storefront /rent + Wallet «Ενοικιάσεις» — only with an active Rent contract.
  *
  * Policy (agreed):
- * - Achillio Travel → never (bus-only), even if rent_enabled drifts
- * - Other offices → only when rent_enabled
+ * - Offices (including Achillio Travel) → only when rent_enabled
  * - PoreiaGo marketing web (poreiago.com) → product demo (Rent on)
  * - Native Capacitor uses hostname localhost — must NOT treat that as marketing
  *   demo when the sealed office has no Rent contract (Achillio bug).
@@ -154,15 +152,10 @@ export function shouldShowRentStorefront(modules, opts = {}) {
   const hostname =
     opts.hostname ||
     (typeof window !== 'undefined' ? window.location.hostname : '');
-  // Achillio Travel domain is bus-only even if modules API drifts.
-  if (isAchillioTravelHost(hostname)) return false;
 
   const native = _isNativeShell(opts);
   // Explicit native demo (login «Δες demo ενοικιάσεις») — no office required.
   if (native && isNativeRentDemo()) return true;
-
-  // Sealed Achillio office (native wallet /tenant_id) — bus-only.
-  if (modules?.office_kind === 'achillio_travel') return false;
 
   if (native) {
     // Capacitor serves from localhost — ignore marketing-host shortcut.
@@ -176,9 +169,8 @@ export function shouldShowRentStorefront(modules, opts = {}) {
 }
 
 export function shouldShowRentMenu(modules, opts = {}) {
-  // Impersonating a tenant office → match that office (Achillio stays Rent-off).
+  // Impersonating a tenant office → match that office contract.
   if (isImpersonating()) {
-    if (modules?.office_kind === 'achillio_travel') return false;
     return (
       Boolean(modules?.rent_enabled) || isPoreiagoPlatformModules(modules)
     );
@@ -194,7 +186,6 @@ export function shouldShowRentMenu(modules, opts = {}) {
   // returns a bus-only / mis-tagged office payload.
   if (isPlatformMarketingHost(hostname)) return true;
 
-  if (modules?.office_kind === 'achillio_travel') return false;
   if (modules?.rent_enabled) return true;
   if (isPoreiagoPlatformModules(modules)) return true;
   return false;

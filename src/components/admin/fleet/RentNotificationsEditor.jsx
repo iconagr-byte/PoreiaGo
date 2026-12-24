@@ -233,7 +233,7 @@ export default function RentNotificationsEditor() {
         </p>
         <p className="text-xs mt-2">
           Το SMS χρειάζεται ρυθμισμένο Twilio (env / server). Χωρίς SMTP/Twilio τα μηνύματα
-          καταγράφονται στο log και η κράτηση ολο ολο.
+          καταγράφονται στο log και η κράτηση ολοκληρώνεται κανονικά.
         </p>
       </div>
 

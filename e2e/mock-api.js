@@ -72,7 +72,11 @@ function mockBody(method, pathname) {
   if (pathname.includes('/billing/modules') || pathname.includes('/site/modules')) return MODULES;
   if (pathname.includes('/branding')) return BRANDING;
   if (pathname.includes('/site/seo')) return { title: 'PoreiaGo — Πλατφόρμα για ταξιδιωτικά γραφεία' };
-  if (pathname.includes('/settings/platform') || pathname.includes('/platform/settings')) {
+  if (
+    pathname.includes('/settings/platform') ||
+    pathname.includes('/platform/settings') ||
+    pathname.includes('/site/platform-settings')
+  ) {
     return PLATFORM_SETTINGS;
   }
   if (pathname.includes('/health')) return { status: 'ok' };

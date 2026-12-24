@@ -1,6 +1,9 @@
 import { API_BASE, getApiBase } from '../config/api.js';
 import { normalizeTrip } from '../lib/trips/tripMarket.js';
-import { getSaasTenantId, getSaasToken } from './saasApi.js';
+import { filterUpcomingTrips } from '../lib/trips/tripSchedule.js';
+import { generateSeatMap } from '../lib/seats/generateSeatMap.js';
+import { fetchOccupiedSeats, getSaasTenantId, getSaasToken } from './saasApi.js';
+import { seatsTakenForTrip } from '../lib/seats/occupiedSeats.js';
 
 function apiBase() {
   try {
@@ -71,7 +74,8 @@ export async function fetchPublicOfficeTrips(hostOrOpts) {
       if (res.ok) {
         const data = await res.json();
         if (Array.isArray(data)) {
-          return data.map((t) => normalizeTrip(t));
+          const upcoming = filterUpcomingTrips(data.map((t) => normalizeTrip(t)));
+          return withLiveSeatCounts(upcoming, tenantId);
         }
       }
     } catch {
@@ -82,4 +86,30 @@ export async function fetchPublicOfficeTrips(hostOrOpts) {
     }
   }
   return [];
+}
+
+async function withLiveSeatCounts(trips, tenantId) {
+  return Promise.all(
+    (trips || []).map(async (trip) => {
+      let occupied = [];
+      try {
+        const data = await fetchOccupiedSeats(trip.id, tenantId);
+        occupied = Array.isArray(data?.seats) ? data.seats : [];
+      } catch {
+        occupied = [];
+      }
+      try {
+        const { loadBookings } = await import('../lib/ticketing/bookingStore.js');
+        occupied = [...occupied, ...seatsTakenForTrip(trip, loadBookings())];
+      } catch {
+        /* local bookings unavailable */
+      }
+      const map = generateSeatMap(trip, { occupiedSeats: occupied });
+      return {
+        ...trip,
+        totalSeats: map.seats.length || trip.totalSeats,
+        availableSeats: map.availableCount,
+      };
+    }),
+  );
 }

@@ -238,12 +238,6 @@ def rent_addon_eligibility(
 
     Returns (ok, greek_error_message).
     """
-    if is_achillio_travel_office(tenant):
-        return (
-            False,
-            "Το γραφείο Achillio Travel είναι μόνο λεωφορεία — χωρίς Rent add-on.",
-        )
-
     plan = tenant.plan
     plan_value = plan.value if isinstance(plan, TenantPlan) else str(plan or "").strip().lower()
     if plan_value == TenantPlan.RENT.value or plan == TenantPlan.RENT:
@@ -358,10 +352,10 @@ def apply_known_office_rent_policy(tenant: Any) -> dict[str, Any] | None:
     current = parse_tenant_settings(getattr(tenant, "settings_json", None))
     mods = modules_for_settings(plan=getattr(tenant, "plan", None), settings=current)
 
+    # Achillio Travel follows the same Rent add-on flag as other bus offices.
+    # Do not force-disable Rent on boot — Admin › Συμβόλαιο is the source of truth.
     if is_achillio_travel_office(tenant):
-        if not mods["rent_enabled"]:
-            return None
-        return disable_rent_addon_in_settings(current)
+        return None
 
     if is_poreiago_platform_office(tenant):
         updated = enable_rent_addon_in_settings(current) if not mods["rent_enabled"] else dict(current)
