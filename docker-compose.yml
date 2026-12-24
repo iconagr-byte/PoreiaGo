@@ -80,22 +80,6 @@ services:
       - saas_edge
       - saas_internal
 
-  aade-worker:
-    build:
-      context: ./backend
-      dockerfile: Dockerfile
-    restart: unless-stopped
-    command: ["python", "-m", "app.workers.aade_consumer"]
-    environment:
-      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-aerostride_user}:${POSTGRES_PASSWORD:-securepassword}@db:5432/${POSTGRES_DB:-aerostride_db}
-      REDIS_URL: redis://redis:6379/0
-      AUTH_JWT_SECRET: ${AUTH_JWT_SECRET:-change-me-in-production}
-    depends_on:
-      - redis
-      - db
-    networks:
-      - saas_internal
-
   celery-worker:
     build:
       context: ./backend

@@ -50,6 +50,7 @@ from travel_platform.compliance.fiscal_models import (
     FiscalProvider,
 )
 from travel_platform.compliance.fiscal_tenant_config import ProsvasisTenantConfig
+from travel_platform.compliance.greek_afm import is_valid_greek_afm, normalize_greek_afm
 
 logger = logging.getLogger(__name__)
 
@@ -298,8 +299,8 @@ class ProsvasisStrategy:
         """Find the business customer by ΑΦΜ, or create it. Retail receipts use default_trdr."""
         if data.document_category not in INVOICE_CATEGORIES:
             return config.default_trdr
-        afm = (data.counterpart_vat or "").strip()
-        if not (afm.isdigit() and len(afm) == 9):
+        afm = normalize_greek_afm(data.counterpart_vat)
+        if not is_valid_greek_afm(afm):
             raise FiscalAPIError(
                 "Τιμολόγιο χωρίς έγκυρο ΑΦΜ πελάτη", details={"retryable": False},
             )

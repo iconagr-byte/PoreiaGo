@@ -8,6 +8,8 @@ from typing import Literal
 
 from pydantic import BaseModel, EmailStr, Field, field_validator, model_validator
 
+from travel_platform.compliance.greek_afm import is_valid_greek_afm
+
 
 class LoginRequest(BaseModel):
     email: EmailStr
@@ -62,14 +64,6 @@ class GuestBookingLookup(BaseModel):
     tenant_id: UUID | None = None
     passenger_email: EmailStr
     reference_code: str = Field(min_length=4, max_length=32)
-
-
-def is_valid_greek_afm(value: str) -> bool:
-    """Greek ΑΦΜ: 9 digits, not all zeros, mod-11 check digit."""
-    if len(value) != 9 or not value.isdigit() or value == "000000000":
-        return False
-    total = sum(int(d) * (2 ** (8 - i)) for i, d in enumerate(value[:8]))
-    return (total % 11) % 10 == int(value[8])
 
 
 class GuestBillingDetails(BaseModel):

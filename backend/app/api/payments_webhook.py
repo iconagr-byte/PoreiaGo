@@ -180,7 +180,7 @@ async def stripe_checkout_webhook(request: Request, background_tasks: Background
         try:
             result = await BookingPaymentService(db).handle_payment_intent_succeeded(payment_intent)
             await db.commit()
-            if result.fiscal_invoice_id:
+            if result.fiscal_invoice_id and result.status != "duplicate":
                 fiscal_invoice_id = str(result.fiscal_invoice_id)
         except Exception as exc:
             await db.rollback()
@@ -212,7 +212,7 @@ async def stripe_checkout_webhook(request: Request, background_tasks: Background
             detail="Payment capture failed",
         )
 
-    if fiscal_invoice_id:
+    if fiscal_invoice_id and result.status != "duplicate":
         background_tasks.add_task(dispatch_fiscal_receipt, fiscal_invoice_id)
 
     return {

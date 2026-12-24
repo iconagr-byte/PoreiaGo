@@ -19,9 +19,12 @@ flowchart LR
 **Τρέχουσα ροή (μετά capture πληρωμής):**
 
 1. `BookingPaymentService` καταγράφει ποσό → δημιουργεί `FiscalInvoice` (είδος: `DOWN_PAYMENT` / `FULL_PAYMENT` / `FINAL_SETTLEMENT`).
-2. `dispatch_fiscal_receipt()` στέλνει Celery task `process_fiscal_receipt` (ή inline fallback αν δεν τρέχει worker).
-3. Worker καλεί provider μέσω `FiscalFactory` → αποθηκεύει MARK / σφάλμα.
-4. Σε επιτυχία: email (`fiscal_receipt_issued`), προαιρετικά SMS + browser push (Wallet) + partner webhook `fiscal.receipt_issued`.
+2. `dispatch_fiscal_receipt()` στέλνει Celery task `process_fiscal_receipt` (ή inline fallback αν δεν τρέχει worker). Duplicate Stripe webhooks (`status=duplicate`) **δεν** ξαναστέλνουν το task.
+3. Ο Celery worker είναι ο **μοναδικός transmitter**. Το `FiscalInvoice` γράφει `AadeSubmission` χωρίς RPUSH στη λίστα Redis. Το `transmit_submission` κλειδώνει τη γραμμή με `SELECT … FOR UPDATE` ώστε δύο workers να μην εκδώσουν το ίδιο παραστατικό Prosvasis / AADE.
+4. Worker καλεί provider μέσω `FiscalFactory` → αποθηκεύει MARK / σφάλμα.
+5. Σε επιτυχία: email (`fiscal_receipt_issued`), προαιρετικά SMS + browser push (Wallet) + partner webhook `fiscal.receipt_issued`.
+
+Guest checkout (`POST /bookings/guest`) **δεν** κάνει enqueue AADE. Η απόδειξη εκδίδεται μόνο μετά από επαληθευμένο capture.
 
 **Triggers έκδοσης:**
 
@@ -105,6 +108,8 @@ make celery-beat
 | `FISCAL_AUTO_RETRY_MAX` | `3` | Μέγιστες αυτόματες προσπάθειες ανά invoice |
 | `FISCAL_AUTO_RETRY_COOLDOWN_MINUTES` | `30` | Αναμονή μεταξύ retries |
 | `FISCAL_AUTO_RETRY_BATCH_LIMIT` | `25` | Batch ανά tenant ανά κύκλο |
+
+Αποτυχίες με `retryable: False` (π.χ. άκυρο ΑΦΜ, λείπει σειρά πιστωτικού) αποθηκεύονται στο `FiscalInvoice.metadata_json` και **δεν** ξαναδοκιμάζονται αυτόματα.
 
 ### Stuck recovery
 
@@ -289,7 +294,7 @@ celery -A workers.celery_app call workers.tasks.recover_stuck_fiscal_receipts
 
 | Σύμπτωμα | Πιθανή αιτία | Έλεγχος |
 |----------|--------------|---------|
-| Πληρωμή OK, χωρίς MARK | Celery worker down ή λάθος queues | Production: worker πρέπει να ακούει `-Q default,aade,sms,celery`. Local: `make celery-worker`, Redis, logs worker |
+| Πληρωμή OK, χωρίς MARK | Celery worker down ή λάθος queues | Production: worker πρέπει να ακούει `-Q default,aade,sms,celery`. Local: `make celery-worker`, Redis, logs worker. Μην σηκώνεις `aade-worker` / `aade_consumer` ως transmitter. |
 | Invoice κολλημένο σε QUEUED > 45 λεπτά | Worker/beat off ή provider timeout | Beat + `recover_stuck_fiscal_receipts` logs |
 | FAILED μετά από πληρωμή | Λάθος credentials / AADE API | Audit log, `error_message` στο invoice |
 | «Χρησιμοποιήστε επανάληψη» στο manual issue | Υπάρχει FAILED | Reconciliation → **Επανάληψη** |
@@ -365,12 +370,27 @@ curl -s http://localhost:8000/metrics | findstr fiscal_
 
 ---
 
-## 12. Σχετικά αρχεία
+## 12. Terminal αποτυχίες (χωρίς DLQ broker)
+
+Δεν υπάρχει ξεχωριστό dead-letter queue. Οι οριστικές αποτυχίες μένουν ορατές ως `FiscalInvoice.status=FAILED`:
+
+| Σήμα | Πού φαίνεται | Τι κάνεις |
+|------|----------------|-----------|
+| `retryable: False` / `fiscal_terminal_failure` | `metadata_json` + log `ALERT fiscal terminal failure` | Διόρθωσε στοιχεία (ΑΦΜ, σειρά, credentials). Μετά **Επανάληψη** από admin. Το auto-retry τις παραλείπει. |
+| Auto-retry εξάντλησε `FISCAL_AUTO_RETRY_MAX` | log `ALERT fiscal auto-retry abandoned` | Έλεγξε provider, μετά χειροκίνητη επανάληψη ή **Abandon**. |
+| Εγκαταλελειμμένο invoice | `abandon_invoice` → `metadata.abandoned=true` | Δεν μετράει ως ανοιχτό στο health. |
+| Rental χωρίς πραγματικό MARK | `fiscal_status=pending` (production) ή `stub` / `local` | Μην θεωρείς `LOCAL-*` ή `MARK-STUB-*` ως εκδοθέν myDATA MARK. |
+
+Logs: Celery worker, `fiscal_receipt_worker`, payment audit `fiscal_receipt_failed`.
+
+## 13. Σχετικά αρχεία
 
 | Περιοχή | Path |
 |---------|------|
 | Dispatch μετά πληρωμή | `backend/app/services/payment_dispatch.py` |
 | Worker έκδοσης | `backend/app/workers/fiscal_receipt_worker.py` |
+| Row lock / transmission | `backend/app/services/fiscal_transmission_service.py` |
+| Legacy Redis consumer (όχι transmitter) | `backend/app/workers/aade_consumer.py` |
 | Celery tasks | `backend/workers/tasks.py`, `celery_app.py` |
 | Providers | `backend/travel_platform/compliance/fiscal_factory.py` |
 | Reconciliation | `backend/app/services/fiscal_reconciliation_service.py` |

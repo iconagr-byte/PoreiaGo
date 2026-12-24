@@ -86,6 +86,11 @@ class FiscalRetryService:
         invoice.status = FiscalInvoiceStatus.PENDING
         invoice.error_message = None
         invoice.aade_submission_id = None
+        meta = dict(invoice.metadata_json or {})
+        meta.pop("retryable", None)
+        meta.pop("fiscal_terminal_failure", None)
+        meta.pop("fiscal_error_details", None)
+        invoice.metadata_json = meta
         await self._session.flush()
 
         from api.admin_booking_mapper import local_id_from_reference

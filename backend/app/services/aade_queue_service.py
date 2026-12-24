@@ -6,7 +6,6 @@ HTTP handlers enqueue only; workers transmit via platform AadeGateway.
 
 from __future__ import annotations
 
-import json
 import logging
 from datetime import datetime, timezone
 from typing import Any
@@ -59,22 +58,23 @@ class AadeQueueService:
         self._session.add(submission)
         await self._session.flush()
 
-        r = await self._redis()
-        message = json.dumps(
-            {
-                "submission_id": str(submission.id),
-                "tenant_id": str(tenant_id),
-                "booking_id": str(booking_id),
-                "idempotency_key": key,
-                "payload": payload,
-            }
-        )
-        await r.rpush(self._settings.aade_queue_key, message)
-        await r.set(
-            f"{self._settings.aade_status_key_prefix}{submission.id}",
-            AadeSubmissionStatus.QUEUED.value,
-            ex=86400 * 7,
-        )
+        # Persist the submission for status polling. Transmission is owned by
+        # Celery (`process_fiscal_receipt` / `transmit_aade_document`), not the
+        # legacy Redis list consumer (`aade_consumer.py`).
+        try:
+            r = await self._redis()
+            await r.set(
+                f"{self._settings.aade_status_key_prefix}{submission.id}",
+                AadeSubmissionStatus.QUEUED.value,
+                ex=86400 * 7,
+            )
+        except Exception:
+            logger.warning(
+                "AADE status cache skipped submission=%s tenant=%s",
+                submission.id,
+                tenant_id,
+                exc_info=True,
+            )
         logger.info("AADE queued submission=%s tenant=%s", submission.id, tenant_id)
         return submission
 

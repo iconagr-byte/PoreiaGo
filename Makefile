@@ -41,7 +41,7 @@ dev: dev-infra migrate seed
 
 # --- Full stack in Docker with API on :8000 (no Traefik) ---
 stack-full:
-	$(COMPOSE_DEV) up -d --build db redis web celery-worker celery-beat aade-worker
+	$(COMPOSE_DEV) up -d --build db redis web celery-worker celery-beat
 	@echo Waiting for services...
 	@powershell -Command "Start-Sleep -Seconds 10" 2>nul || sleep 10
 	$(MAKE) migrate
@@ -67,7 +67,7 @@ dev-api:
 	cd backend && uvicorn main:app --reload --host 0.0.0.0 --port 8000
 
 worker:
-	cd backend && python -m app.workers.aade_consumer
+	cd backend && celery -A workers.celery_app worker --loglevel=info --pool=solo
 
 celery-worker:
 	cd backend && celery -A workers.celery_app worker --loglevel=info --pool=solo

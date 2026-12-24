@@ -95,12 +95,25 @@ async def process_fiscal_receipt(session: AsyncSession, fiscal_invoice_id: UUID)
                 invoice.aade_submission_id,
             )
         except FiscalAPIError as exc:
+            details = dict(getattr(exc, "details", None) or {})
+            retryable = details.get("retryable")
             invoice.status = FiscalInvoiceStatus.FAILED
             invoice.error_message = str(exc.message)[:2000]
-            invoice.metadata_json = {
+            meta = {
                 **(invoice.metadata_json or {}),
                 "fiscal_provider": factory.provider.value,
+                "fiscal_error_details": details,
+                "retryable": False if retryable is False else True,
             }
+            if retryable is False:
+                meta["fiscal_terminal_failure"] = True
+                logger.error(
+                    "ALERT fiscal terminal failure invoice=%s provider=%s retryable=False error=%s",
+                    fiscal_invoice_id,
+                    factory.provider.value,
+                    str(exc.message)[:500],
+                )
+            invoice.metadata_json = meta
             await session.flush()
             from api.admin_booking_mapper import local_id_from_reference
             from travel_platform.payments.fiscal_audit import record_fiscal_audit

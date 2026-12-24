@@ -70,11 +70,11 @@ Public routes (no JWT): `/api/v1/auth/login`, `/api/v1/aade/webhook`, `/api/v1/t
 ## Background workers
 
 ```bash
-make worker
-# or docker compose service `aade-worker`
+make celery-worker
+# or docker compose service `celery-worker`
 ```
 
-Processes Redis list `saas:aade:queue` and calls `platform.compliance.aade_gateway.AadeGateway`.
+Celery `process_fiscal_receipt` is the fiscal transmitter. The legacy Redis list consumer (`aade_consumer.py`) no longer transmits.
 
 ## Backup / DR
 
