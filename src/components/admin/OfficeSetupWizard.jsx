@@ -865,6 +865,7 @@ export default function OfficeSetupWizard({
                 <div className="office-setup-email-wrap">
                   <FiscalProviderActivateWizard
                     compact
+                    officeLegalName={office.company_name}
                     onCancel={() => setStep(stepIndex('fleet'))}
                     onActivated={() => {
                       setFiscalConnected(true);

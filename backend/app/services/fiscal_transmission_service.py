@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import os
@@ -69,23 +70,49 @@ def resolve_issuer_vat(settings_json: str | None) -> str:
     return os.getenv("AADE_VAT_NUMBER", "000000000")
 
 
+_EINVOICING_PROVIDERS = frozenset({"softone", "impact"})
+_CREDIT_NOTE_CATEGORIES = frozenset(
+    {
+        FiscalDocumentCategory.CREDIT_NOTE_INVOICE,
+        FiscalDocumentCategory.CREDIT_NOTE_RETAIL,
+    }
+)
+
+
 def resolve_document_series(settings_json: str | None, *, document_category: FiscalDocumentCategory) -> str:
     fiscal = _parse_settings(settings_json).get("fiscal")
-    if isinstance(fiscal, dict):
-        if document_category == FiscalDocumentCategory.CREDIT_NOTE_INVOICE:
-            return str(fiscal.get("series_credit_invoice") or fiscal.get("series_invoice") or "ΠΛΤ")
-        if document_category == FiscalDocumentCategory.CREDIT_NOTE_RETAIL:
-            return str(fiscal.get("series_credit_retail") or fiscal.get("series_retail") or "ΠΛΣ")
-        if document_category == FiscalDocumentCategory.INVOICE and fiscal.get("series_invoice"):
-            return str(fiscal["series_invoice"])
-        if fiscal.get("series_retail"):
-            return str(fiscal["series_retail"])
-        if fiscal.get("series"):
-            return str(fiscal["series"])
-    if document_category == FiscalDocumentCategory.CREDIT_NOTE_INVOICE:
-        return "ΠΛΤ"
-    if document_category == FiscalDocumentCategory.CREDIT_NOTE_RETAIL:
-        return "ΠΛΣ"
+    fiscal = fiscal if isinstance(fiscal, dict) else {}
+    provider = str(fiscal.get("provider") or "").strip().lower()
+
+    if document_category in _CREDIT_NOTE_CATEGORIES:
+        credit_key = (
+            "series_credit_invoice"
+            if document_category == FiscalDocumentCategory.CREDIT_NOTE_INVOICE
+            else "series_credit_retail"
+        )
+        credit_series = str(fiscal.get(credit_key) or "").strip()
+        if credit_series:
+            return credit_series
+        if provider in _EINVOICING_PROVIDERS:
+            label = (
+                "πιστωτικού τιμολογίου"
+                if document_category == FiscalDocumentCategory.CREDIT_NOTE_INVOICE
+                else "πιστωτικού λιανικής"
+            )
+            raise FiscalAPIError(
+                f"Δεν έχει οριστεί σειρά {label} για SoftOne/Impact. "
+                f"Ορίστε {credit_key} στις ρυθμίσεις φορολογίας πριν την έκδοση πιστωτικού.",
+                details={"provider": provider, "retryable": False, "missing": credit_key},
+            )
+        # Native AADE / other channels: dedicated credit-series defaults, never the sales series.
+        return "ΠΛΤ" if document_category == FiscalDocumentCategory.CREDIT_NOTE_INVOICE else "ΠΛΣ"
+
+    if document_category == FiscalDocumentCategory.INVOICE and fiscal.get("series_invoice"):
+        return str(fiscal["series_invoice"])
+    if fiscal.get("series_retail"):
+        return str(fiscal["series_retail"])
+    if fiscal.get("series"):
+        return str(fiscal["series"])
     return "ΑΠΥ" if document_category == FiscalDocumentCategory.RETAIL_RECEIPT else "ΤΠΥ"
 
 
@@ -103,7 +130,9 @@ def resolve_credit_document_category(
 
 
 def stable_serial_number(invoice_id: UUID) -> int:
-    return abs(hash(str(invoice_id))) % 999_999 + 1
+    """Process-independent document number in 1..999_999 (SHA-256, not Python hash())."""
+    digest = hashlib.sha256(str(invoice_id).encode("utf-8")).hexdigest()
+    return int(digest[:16], 16) % 999_999 + 1
 
 
 def build_booking_fiscal_data(
@@ -112,6 +141,7 @@ def build_booking_fiscal_data(
     invoice: FiscalInvoice,
     payload: dict[str, Any],
     tenant_settings_json: str | None,
+    tenant_legal_name: str | None = None,
 ) -> BookingFiscalData:
     invoice_meta = invoice.metadata_json if isinstance(invoice.metadata_json, dict) else {}
     if invoice.invoice_kind == FiscalInvoiceKind.CREDIT_NOTE:
@@ -161,6 +191,9 @@ def build_booking_fiscal_data(
         customer_name=booking.passenger_name,
         customer_email=booking.passenger_email,
         service_item_code=meta.get("service_item_code"),
+        issuer_name=str(tenant_legal_name or "").strip() or None,
+        credited_mark=str(invoice_meta.get("credited_mark") or payload.get("credited_mark") or "").strip()
+        or None,
     )
 
 
@@ -297,6 +330,7 @@ class FiscalTransmissionService:
         )
         tenant = tenant_row.scalar_one_or_none()
         tenant_settings = tenant.settings_json if tenant else None
+        tenant_legal_name = str(getattr(tenant, "legal_name", "") or "").strip() or None
 
         payload = submission.payload_json if isinstance(submission.payload_json, dict) else {}
         if not invoice:
@@ -312,6 +346,7 @@ class FiscalTransmissionService:
                 booking_reference=payload.get("booking_reference") or str(booking.reference_code),
                 customer_name=booking.passenger_name,
                 customer_email=booking.passenger_email,
+                issuer_name=tenant_legal_name,
             )
         else:
             fiscal_data = build_booking_fiscal_data(
@@ -319,6 +354,7 @@ class FiscalTransmissionService:
                 invoice=invoice,
                 payload=payload,
                 tenant_settings_json=tenant_settings,
+                tenant_legal_name=tenant_legal_name,
             )
 
         submission.status = AadeSubmissionStatus.PROCESSING

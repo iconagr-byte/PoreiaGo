@@ -92,6 +92,11 @@ class BookingFiscalData(BaseModel):
     income_classification_type: str = Field(default="E3_561_003")
     income_classification_category: str = Field(default="category1_1")
 
+    # Office legal name used as issuer RegisteredName when the provider block has none.
+    issuer_name: str | None = None
+    # Original document MARK credited by a credit note (numeric myDATA MARK when issued).
+    credited_mark: str | None = None
+
     @field_validator("gross_amount", "payment_amount", mode="before")
     @classmethod
     def _coerce_decimal(cls, value: object) -> object:

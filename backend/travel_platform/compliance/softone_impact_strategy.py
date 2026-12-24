@@ -12,6 +12,7 @@ from __future__ import annotations
 import logging
 from datetime import datetime
 from typing import Any
+from urllib.parse import urlsplit
 
 import httpx
 
@@ -32,6 +33,11 @@ from travel_platform.compliance.fiscal_tenant_config import EinvoicingTenantConf
 
 logger = logging.getLogger(__name__)
 
+SOFTONE_DEFAULT_API_URL = "https://einvoice.s1ecos.gr"
+IMPACT_DEFAULT_API_URL = "https://einvoiceapi.impact.gr"
+SOFTONE_ALLOWED_HOSTS = frozenset({"einvoice.s1ecos.gr", "einvoice-demo.s1ecos.gr"})
+IMPACT_ALLOWED_HOSTS = frozenset({"einvoiceapi.impact.gr", "einvoiceapiuat.impact.gr"})
+
 _PAYMENT_CODES: dict[PlatformPaymentMethod, tuple[str, int]] = {
     PlatformPaymentMethod.CASH: ("ΜΕΤΡΗΤΑ", 3),
     PlatformPaymentMethod.CREDIT_CARD: ("ΚΑΡΤΑ", 7),
@@ -40,6 +46,59 @@ _PAYMENT_CODES: dict[PlatformPaymentMethod, tuple[str, int]] = {
     PlatformPaymentMethod.ON_CREDIT: ("ΕΠΙ ΠΙΣΤΩΣΕΙ", 5),
     PlatformPaymentMethod.ESHOP: ("WEB BANKING", 5),
 }
+
+
+def default_einvoicing_api_url(provider: str) -> str:
+    return IMPACT_DEFAULT_API_URL if str(provider or "").strip().lower() == "impact" else SOFTONE_DEFAULT_API_URL
+
+
+def allowed_einvoicing_hosts(provider: str) -> frozenset[str]:
+    return IMPACT_ALLOWED_HOSTS if str(provider or "").strip().lower() == "impact" else SOFTONE_ALLOWED_HOSTS
+
+
+def validate_einvoicing_api_url(provider: str, url: str | None) -> str:
+    """HTTPS allowlist for SoftOne / Impact — blocks SSRF and API-key exfiltration."""
+    provider_key = str(provider or "").strip().lower()
+    if provider_key not in ("softone", "impact"):
+        raise ValueError("Υποστηρίζονται μόνο softone και impact για έλεγχο API URL")
+    raw = (url or default_einvoicing_api_url(provider_key)).strip().rstrip("/")
+    parts = urlsplit(raw)
+    host = (parts.hostname or "").lower()
+    allowed = allowed_einvoicing_hosts(provider_key)
+    if (
+        parts.scheme != "https"
+        or parts.username
+        or parts.password
+        or parts.port not in (None, 443)
+        or parts.path not in ("", "/")
+        or parts.query
+        or host not in allowed
+    ):
+        allowed_txt = ", ".join(f"https://{item}" for item in sorted(allowed))
+        raise ValueError(f"Το API URL του {provider_key} πρέπει να είναι ένα από: {allowed_txt}")
+    return f"https://{host}"
+
+
+def _numeric_mark(value: str | None) -> int | None:
+    raw = str(value or "").strip()
+    if raw.isdigit():
+        return int(raw)
+    return None
+
+
+def resolve_einvoicing_issuer_name(
+    config: EinvoicingTenantConfig,
+    data: BookingFiscalData,
+) -> str:
+    """Issuer RegisteredName: provider setting, then office legal name. Never the customer."""
+    issuer_name = str(config.issuer_name or data.issuer_name or "").strip()
+    if not issuer_name:
+        raise FiscalAPIError(
+            "Λείπει η επωνυμία εκδότη για SoftOne/Impact. "
+            "Συμπληρώστε την επωνυμία στις ρυθμίσεις παρόχου ή την επωνυμία του γραφείου.",
+            details={"retryable": False, "missing": "issuer_name"},
+        )
+    return issuer_name
 
 
 class SoftOneImpactStrategy:
@@ -91,8 +150,9 @@ class SoftOneImpactStrategy:
             ("ΜΕΤΡΗΤΑ", 3),
         )
         issued_at = datetime.combine(data.issue_date, datetime.min.time()).strftime("%Y-%m-%dT%H:%M:%S")
-        issuer_name = (config.issuer_name or data.customer_name or "Issuer").strip() or "Issuer"
+        issuer_name = resolve_einvoicing_issuer_name(config, data)
         counterpart_name = (data.counterpart_name or data.customer_name or "Πελάτης").strip()
+        correlated_mark = _numeric_mark(data.credited_mark) if is_credit else None
         item_code = (config.item_code or data.service_item_code or "TRAVEL").strip()
         vat_pct = float(data.vat_rate_percent)
         vat_label = f"{int(vat_pct) if vat_pct == int(vat_pct) else vat_pct}%"
@@ -184,6 +244,9 @@ class SoftOneImpactStrategy:
             ],
             "IsDelayedCode": 0,
         }
+        if correlated_mark is not None:
+            # EliseCore CorrelatedInvoices: list of original myDATA MARKs (int64).
+            payload["CorrelatedInvoices"] = [correlated_mark]
         return payload
 
     @classmethod
@@ -207,8 +270,14 @@ class SoftOneImpactStrategy:
             raw=payload,
         )
 
+    def _validated_api_url(self, config: EinvoicingTenantConfig) -> str:
+        try:
+            return validate_einvoicing_api_url(self._provider.value, config.api_url)
+        except ValueError as exc:
+            raise FiscalAPIError(str(exc), details={"provider": self._provider.value, "retryable": False}) from exc
+
     async def _login(self, client: httpx.AsyncClient, config: EinvoicingTenantConfig, issuer_vat: str) -> str:
-        base = config.api_url.rstrip("/")
+        base = self._validated_api_url(config)
         url = f"{base}/Authentication/login"
         body = {"vat": issuer_vat if issuer_vat.startswith("EL") else f"EL{issuer_vat}", "key": config.api_key}
         # Some tenants store bare AFM without EL — API accepts both; try EL-prefixed first.
@@ -238,6 +307,7 @@ class SoftOneImpactStrategy:
             raise FiscalAPIError(f"{self._provider.value} API key missing")
         if not config.api_url:
             raise FiscalAPIError(f"{self._provider.value} API URL missing")
+        api_url = self._validated_api_url(config)
         vat = str(issuer_vat or "").strip()
         if not vat:
             raise FiscalAPIError("Issuer VAT (ΑΦΜ) required for provider login")
@@ -249,7 +319,7 @@ class SoftOneImpactStrategy:
             return {
                 "ok": True,
                 "provider": self._provider.value,
-                "api_url": config.api_url.rstrip("/"),
+                "api_url": api_url,
                 "token_received": bool(token),
                 "message": "Επιτυχής σύνδεση στον πάροχο",
             }
@@ -266,14 +336,14 @@ class SoftOneImpactStrategy:
             raise FiscalAPIError(f"{self._provider.value} API key missing")
         if not config.api_url:
             raise FiscalAPIError(f"{self._provider.value} API URL missing")
+        api_url = self._validated_api_url(config)
 
         payload = self.build_json_payload(data, config)
         owns_client = self._client is None
         client = self._client or httpx.AsyncClient(timeout=self._timeout)
         try:
             token = await self._login(client, config, data.issuer_vat)
-            base = config.api_url.rstrip("/")
-            url = f"{base}/Invoice/json"
+            url = f"{api_url}/Invoice/json"
             headers = {
                 "Content-Type": "application/json",
                 "Accept": "application/json",
