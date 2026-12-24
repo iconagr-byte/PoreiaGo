@@ -42,7 +42,10 @@ def validate_confirm_request(booking: dict[str, Any], body: dict[str, Any]) -> N
 def build_confirm_patch(booking: dict[str, Any], note: str | None = None) -> dict[str, Any]:
     total = round(float(booking.get("price") or 0), 2)
     bank_due = round(float(booking.get("balanceDue") or 0), 2)
-    new_paid = bank_due if bank_due > 0 else total
+    already_paid = round(float(booking.get("amountPaid") or booking.get("amount_paid") or 0), 2)
+    increment = bank_due if bank_due > 0 else max(0.0, round(total - already_paid, 2))
+    # Cumulative with record_bank_deposit, which adds the confirmed capture to amount_paid.
+    new_paid = round(already_paid + increment, 2)
     payment_plan = booking.get("paymentPlan") or "full"
     deposit_percent = int(booking.get("depositPercent") or 30)
 

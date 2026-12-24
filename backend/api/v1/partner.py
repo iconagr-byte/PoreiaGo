@@ -1,7 +1,7 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 
 from core.dependencies import get_actor_id, get_audit_service, get_tenant_db, get_tenant_id
 from travel_platform.compliance.audit_trail import AuditTrailService
@@ -22,7 +22,10 @@ async def register_webhook(
 ):
     svc = PartnerWebhookService(session, tenant_id, audit=audit, actor_id=actor_id)
     event_types = [WebhookEventType(e) for e in body.event_types]
-    sub = await svc.register_subscription(body.partner_name, str(body.target_url), event_types)
+    try:
+        sub = await svc.register_subscription(body.partner_name, str(body.target_url), event_types)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     return {
         "id": str(sub.id),
         "partner_name": sub.partner_name,

@@ -452,6 +452,17 @@ def apply_patch_to_booking(booking: Booking, patch: dict[str, Any]) -> None:
         current = dict(booking.metadata_json or {})
         current.update(meta_patch)
         booking.metadata_json = current
+    if patch.get("amountPaid") is not None:
+        paid = Decimal(str(patch["amountPaid"])).quantize(Decimal("0.01"))
+        if paid < 0:
+            paid = Decimal("0.00")
+        booking.amount_paid = paid
+        booking.sync_payment_status()
+        current = dict(booking.metadata_json or {})
+        current["amount_paid"] = float(paid)
+        total = Decimal(str(booking.total_price or 0))
+        current["balance_due"] = float(max(total - paid, Decimal("0.00")))
+        booking.metadata_json = current
 
 
 def seed_booking_kwargs(

@@ -10,6 +10,7 @@ from decimal import Decimal
 from uuid import UUID, uuid4
 
 from sqlalchemy import String, cast, func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.auth_deps import apply_tenant_rls
@@ -33,6 +34,9 @@ class PaymentCaptureResult:
     fiscal_invoice_id: UUID | None = None
     amount_captured: Decimal | None = None
     payment_status: str | None = None
+    stripe_payment_intent_id: str | None = None
+    excess_amount: Decimal | None = None
+    excess_refund_status: str | None = None
 
 
 class BookingPaymentService:
@@ -123,6 +127,40 @@ class BookingPaymentService:
             receipt_number=None,
         )
 
+    async def _lookup_duplicate(
+        self,
+        *,
+        stripe_payment_intent_id: str | None,
+        idempotency_key: str,
+    ) -> PaymentCaptureResult | None:
+        if stripe_payment_intent_id:
+            dup_pi = await self._session.execute(
+                select(FiscalInvoice).where(FiscalInvoice.stripe_payment_intent_id == stripe_payment_intent_id),
+            )
+            duplicate = dup_pi.scalar_one_or_none()
+            if duplicate:
+                return PaymentCaptureResult(
+                    status="duplicate",
+                    booking_id=duplicate.booking_id,
+                    fiscal_invoice_id=duplicate.id,
+                    amount_captured=duplicate.amount,
+                    stripe_payment_intent_id=stripe_payment_intent_id,
+                )
+
+        dup_key = await self._session.execute(
+            select(FiscalInvoice).where(FiscalInvoice.idempotency_key == idempotency_key),
+        )
+        duplicate_key = dup_key.scalar_one_or_none()
+        if duplicate_key:
+            return PaymentCaptureResult(
+                status="duplicate",
+                booking_id=duplicate_key.booking_id,
+                fiscal_invoice_id=duplicate_key.id,
+                amount_captured=duplicate_key.amount,
+                stripe_payment_intent_id=stripe_payment_intent_id,
+            )
+        return None
+
     async def _capture_payment(
         self,
         *,
@@ -138,31 +176,6 @@ class BookingPaymentService:
     ) -> PaymentCaptureResult:
         await apply_tenant_rls(self._session, tenant_id)
 
-        if stripe_payment_intent_id:
-            dup_pi = await self._session.execute(
-                select(FiscalInvoice).where(FiscalInvoice.stripe_payment_intent_id == stripe_payment_intent_id),
-            )
-            duplicate = dup_pi.scalar_one_or_none()
-            if duplicate:
-                return PaymentCaptureResult(
-                    status="duplicate",
-                    booking_id=duplicate.booking_id,
-                    fiscal_invoice_id=duplicate.id,
-                    amount_captured=duplicate.amount,
-                )
-
-        dup_key = await self._session.execute(
-            select(FiscalInvoice).where(FiscalInvoice.idempotency_key == idempotency_key),
-        )
-        duplicate_key = dup_key.scalar_one_or_none()
-        if duplicate_key:
-            return PaymentCaptureResult(
-                status="duplicate",
-                booking_id=duplicate_key.booking_id,
-                fiscal_invoice_id=duplicate_key.id,
-                amount_captured=duplicate_key.amount,
-            )
-
         booking_result = await self._session.execute(
             select(Booking)
             .where(_booking_id_eq(booking_id), Booking.tenant_id == tenant_id)
@@ -173,24 +186,54 @@ class BookingPaymentService:
             logger.error("Booking not found booking=%s tenant=%s", booking_id, tenant_id)
             return PaymentCaptureResult(status="booking_not_found")
 
+        duplicate = await self._lookup_duplicate(
+            stripe_payment_intent_id=stripe_payment_intent_id,
+            idempotency_key=idempotency_key,
+        )
+        if duplicate:
+            return duplicate
+
         if booking.status in (BookingStatus.CANCELLED, BookingStatus.REFUNDED):
-            return PaymentCaptureResult(status="booking_cancelled")
+            return PaymentCaptureResult(
+                status="booking_cancelled",
+                booking_id=booking.id,
+                stripe_payment_intent_id=stripe_payment_intent_id,
+                amount_captured=amount,
+            )
 
         previous_paid = booking.amount_paid
-        captured = amount
-        new_paid = (previous_paid + captured).quantize(Decimal("0.01"))
-        if new_paid > booking.total_price:
+        stripe_captured = amount
+        remaining = max(booking.total_price - previous_paid, Decimal("0")).quantize(Decimal("0.01"))
+        captured = stripe_captured
+        excess = Decimal("0.00")
+        if captured > remaining:
             logger.warning(
-                "Overpayment capped booking=%s total=%s attempted=%s",
+                "Overpayment detected booking=%s remaining=%s attempted=%s",
                 booking.id,
-                booking.total_price,
-                new_paid,
+                remaining,
+                captured,
             )
-            captured = max(booking.total_price - previous_paid, Decimal("0"))
-            new_paid = previous_paid + captured
+            excess = (captured - remaining).quantize(Decimal("0.01"))
+            captured = remaining
+
+        new_paid = (previous_paid + captured).quantize(Decimal("0.01"))
 
         if captured <= 0:
-            return PaymentCaptureResult(status="nothing_to_capture")
+            excess_status = None
+            if stripe_payment_intent_id and stripe_captured > 0:
+                excess_status = await self._refund_stripe_excess(
+                    booking=booking,
+                    payment_intent_id=stripe_payment_intent_id,
+                    excess=stripe_captured,
+                )
+            return PaymentCaptureResult(
+                status="nothing_to_capture",
+                booking_id=booking.id,
+                stripe_payment_intent_id=stripe_payment_intent_id,
+                amount_captured=Decimal("0.00"),
+                excess_amount=stripe_captured if stripe_payment_intent_id else None,
+                excess_refund_status=excess_status,
+            )
 
         invoice_kind = resolve_invoice_kind(
             previous_paid=previous_paid,
@@ -210,6 +253,18 @@ class BookingPaymentService:
         meta["balance_due"] = float(max(booking.total_price - booking.amount_paid, Decimal("0")))
         if stripe_payment_intent_id:
             meta["last_stripe_payment_intent"] = stripe_payment_intent_id
+            captured_ids = list(meta.get("captured_stripe_payment_intents") or [])
+            if stripe_payment_intent_id not in [
+                (row.get("id") if isinstance(row, dict) else row) for row in captured_ids
+            ]:
+                captured_ids.append(
+                    {
+                        "id": stripe_payment_intent_id,
+                        "amount": float(captured),
+                        "stripe_amount": float(stripe_captured),
+                    }
+                )
+            meta["captured_stripe_payment_intents"] = captured_ids
         if channel in (CashPaymentChannel.OFFICE_COUNTER.value, CashPaymentChannel.DRIVER_ON_BUS.value):
             cash_channel = CashPaymentChannel(channel)
             meta["payment_method"] = CHANNEL_LABELS[cash_channel]
@@ -259,10 +314,37 @@ class BookingPaymentService:
                 "actor_id": actor_id,
                 "note": note,
                 "receipt_number": receipt_number,
+                "stripe_captured_amount": float(stripe_captured) if stripe_payment_intent_id else None,
+                "excess_amount": float(excess) if excess > 0 else None,
             },
         )
         self._session.add(fiscal_invoice)
-        await self._session.flush()
+        try:
+            await self._session.flush()
+        except IntegrityError:
+            logger.warning(
+                "Capture unique constraint race booking=%s pi=%s key=%s — treating as duplicate",
+                booking.id,
+                stripe_payment_intent_id,
+                idempotency_key,
+            )
+            await self._session.rollback()
+            await apply_tenant_rls(self._session, tenant_id)
+            duplicate = await self._lookup_duplicate(
+                stripe_payment_intent_id=stripe_payment_intent_id,
+                idempotency_key=idempotency_key,
+            )
+            if duplicate:
+                return duplicate
+            raise
+
+        excess_status = None
+        if stripe_payment_intent_id and excess > 0:
+            excess_status = await self._refund_stripe_excess(
+                booking=booking,
+                payment_intent_id=stripe_payment_intent_id,
+                excess=excess,
+            )
 
         return PaymentCaptureResult(
             status="captured",
@@ -270,7 +352,45 @@ class BookingPaymentService:
             fiscal_invoice_id=fiscal_invoice.id,
             amount_captured=captured,
             payment_status=booking.payment_status.value,
+            stripe_payment_intent_id=stripe_payment_intent_id,
+            excess_amount=excess if excess > 0 else None,
+            excess_refund_status=excess_status,
         )
+
+    async def _refund_stripe_excess(
+        self,
+        *,
+        booking: Booking,
+        payment_intent_id: str,
+        excess: Decimal,
+    ) -> str:
+        from app.services.booking_refund_service import BookingRefundService
+        from app.services.ticket_stripe_refund import amount_to_cents
+
+        outcome = await BookingRefundService(self._session).refund_excess_capture(
+            payment_intent_id=payment_intent_id,
+            excess_cents=amount_to_cents(excess),
+            booking_id=booking.id,
+        )
+        meta = dict(booking.metadata_json or {})
+        meta["stripe_excess_refund_status"] = outcome.status
+        if outcome.refund_ids:
+            existing = list(meta.get("stripe_excess_refund_ids") or [])
+            for rid in outcome.refund_ids:
+                if rid not in existing:
+                    existing.append(rid)
+            meta["stripe_excess_refund_ids"] = existing
+        if outcome.errors:
+            meta["stripe_excess_refund_error"] = "; ".join(outcome.errors)[:500]
+            logger.error(
+                "ALERT ticket over-capture not refunded booking=%s pi=%s excess=%s errors=%s",
+                booking.id,
+                payment_intent_id,
+                excess,
+                outcome.errors,
+            )
+        booking.metadata_json = meta
+        return outcome.status
 
     async def issue_fiscal_invoice_after_commit(self, fiscal_invoice_id: UUID) -> None:
         svc = FiscalInvoiceService(self._session)

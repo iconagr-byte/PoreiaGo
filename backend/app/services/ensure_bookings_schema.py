@@ -182,6 +182,11 @@ _HEAL_STATEMENTS: tuple[str, ...] = (
         "CREATE UNIQUE INDEX IF NOT EXISTS uq_fiscal_invoices_idempotency "
         "ON fiscal_invoices (idempotency_key)"
     ),
+    (
+        "CREATE UNIQUE INDEX IF NOT EXISTS uq_fiscal_invoices_stripe_pi_not_null "
+        "ON fiscal_invoices (stripe_payment_intent_id) "
+        "WHERE stripe_payment_intent_id IS NOT NULL"
+    ),
     "CREATE INDEX IF NOT EXISTS ix_fiscal_invoices_tenant_id ON fiscal_invoices (tenant_id)",
     "CREATE INDEX IF NOT EXISTS ix_fiscal_invoices_booking_id ON fiscal_invoices (booking_id)",
     "CREATE INDEX IF NOT EXISTS ix_fiscal_invoices_status ON fiscal_invoices (status)",

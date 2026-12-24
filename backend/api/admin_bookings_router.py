@@ -325,7 +325,26 @@ async def cancel_admin_booking(
             meta["checked_in"] = False
             booking.metadata_json = meta
 
+            import logging
+
+            log = logging.getLogger(__name__)
+            refund_outcome = None
+            try:
+                from app.services.booking_refund_service import BookingRefundService
+
+                refund_outcome = await BookingRefundService(db).refund_cancelled_booking(booking)
+            except Exception:
+                log.exception(
+                    "ALERT ticket cancel Stripe refund failed booking=%s",
+                    booking.id,
+                )
+                meta = dict(booking.metadata_json or {})
+                meta["stripe_refund_error"] = "refund_exception"
+                meta["refund_pending"] = True
+                booking.metadata_json = meta
+
             credit_invoice_ids: list = []
+            credit_note_error: str | None = None
             try:
                 from app.services.fiscal_credit_note_service import FiscalCreditNoteService
 
@@ -333,17 +352,28 @@ async def cancel_admin_booking(
                     tenant_id=tenant_id,
                     booking_id=booking.id,
                 )
-            except Exception:
-                import logging
-
-                logging.getLogger(__name__).exception(
-                    "Fiscal credit note creation failed booking=%s",
+            except Exception as exc:
+                credit_note_error = str(exc)[:500]
+                log.exception(
+                    "ALERT fiscal credit note creation failed booking=%s",
                     booking.id,
                 )
+                meta = dict(booking.metadata_json or {})
+                meta["fiscal_credit_note_error"] = credit_note_error
+                booking.metadata_json = meta
 
             await db.commit()
             await db.refresh(booking)
             data = booking_to_admin_dict(booking)
+            if refund_outcome is not None:
+                data["refundStatus"] = refund_outcome.status
+                data["refundIds"] = refund_outcome.refund_ids
+                if refund_outcome.errors:
+                    data["refundErrors"] = refund_outcome.errors
+            if credit_note_error:
+                data["fiscalCreditNoteError"] = credit_note_error
+            elif (booking.metadata_json or {}).get("fiscal_credit_note_error"):
+                data["fiscalCreditNoteError"] = booking.metadata_json.get("fiscal_credit_note_error")
 
             if credit_invoice_ids:
                 try:
@@ -352,7 +382,11 @@ async def cancel_admin_booking(
                     for invoice_id in credit_invoice_ids:
                         dispatch_fiscal_receipt(str(invoice_id))
                 except Exception:
-                    pass
+                    log.exception(
+                        "ALERT credit note dispatch failed booking=%s invoices=%s",
+                        booking.id,
+                        credit_invoice_ids,
+                    )
 
             try:
                 from ticketing.cancel_service import cancel_ticket_booking

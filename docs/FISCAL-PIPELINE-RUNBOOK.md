@@ -167,7 +167,7 @@ make celery-beat
 | Μεταβλητή | Default | Σημειώσεις |
 |-----------|---------|------------|
 | `SMS_ENABLED` | `false` | Απαιτείται για SMS στον πελάτη |
-| `WEBHOOK_SIGNING_SECRET` | `dev-webhook-secret` | Υπογραφή partner webhooks |
+| `WEBHOOK_SIGNING_SECRET` | required in production | Υπογραφή partner webhooks — το default `dev-webhook-secret` απορρίπτεται σε production |
 
 Οι διακόπτες **SMS / ERP webhook ανά tenant** είναι στο Control Panel → **Πληρωμές** (`notify_sms_on_fiscal_receipt`, `notify_erp_on_fiscal_receipt`).
 

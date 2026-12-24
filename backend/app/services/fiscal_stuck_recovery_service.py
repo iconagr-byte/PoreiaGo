@@ -88,6 +88,8 @@ class FiscalStuckRecoveryService:
 
         for invoice in invoices:
             meta = dict(invoice.metadata_json or {})
+            if meta.get("cancelled_before_issue") or meta.get("abandoned"):
+                continue
             invoice.metadata_json = {
                 **meta,
                 "stuck_recovery_at": datetime.now(timezone.utc).isoformat(),

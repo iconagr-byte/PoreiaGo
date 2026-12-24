@@ -64,6 +64,9 @@ class PartnerWebhookService(TenantScopedService):
         event_types: list[WebhookEventType],
     ) -> WebhookSubscription:
         await self._bind_tenant_rls()
+        from travel_platform.growth.webhook_url_safety import validate_partner_webhook_url
+
+        target_url = validate_partner_webhook_url(target_url)
         sub_id = uuid4()
         secret_ref = f"webhook/{self._tenant_id}/{sub_id}"
         await self._session.execute(
@@ -144,6 +147,9 @@ class PartnerWebhookService(TenantScopedService):
             },
             separators=(",", ":"),
         )
+        from travel_platform.growth.webhook_url_safety import validate_partner_webhook_url
+
+        validate_partner_webhook_url(sub.target_url)
         signing_secret = await self._resolve_secret(sub.secret_ref)
         signature = hmac.new(signing_secret.encode(), body.encode(), hashlib.sha256).hexdigest()
         headers = {
@@ -168,5 +174,8 @@ class PartnerWebhookService(TenantScopedService):
         )
 
     async def _resolve_secret(self, secret_ref: str) -> str:
-        # Production: Vault.read(secret_ref)
-        return platform_settings.webhook_signing_secret or "dev-webhook-secret"
+        from travel_platform.growth.webhook_signing import resolve_partner_webhook_secret
+
+        # Production: Vault.read(secret_ref) when a vault is configured.
+        _ = secret_ref
+        return resolve_partner_webhook_secret()

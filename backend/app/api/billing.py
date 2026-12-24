@@ -7,6 +7,7 @@ import logging
 from typing import Annotated, Any
 from uuid import UUID
 
+import stripe
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -356,12 +357,18 @@ async def stripe_webhook(request: Request):
         try:
             result = await BillingService(db).handle_webhook_event(payload, sig)
             await db.commit()
+        except stripe.error.SignatureVerificationError as exc:
+            await db.rollback()
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, detail="Invalid signature") from exc
         except ValueError as exc:
             await db.rollback()
             raise HTTPException(status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
         except Exception as exc:
             await db.rollback()
-            logger.exception("Stripe webhook failed")
-            raise HTTPException(status.HTTP_400_BAD_REQUEST, detail="Webhook processing failed") from exc
+            logger.exception("Stripe webhook processing failed")
+            raise HTTPException(
+                status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail="Webhook processing failed",
+            ) from exc
     return result
 

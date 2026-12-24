@@ -742,9 +742,19 @@ class BillingService:
 
         tenant_id = await self._tenant_id_from_stripe_object(session)
         if not tenant_id:
+            logger.error(
+                "ALERT checkout.session.completed missing tenant — classified no-op session=%s customer=%s",
+                session.get("id"),
+                session.get("customer"),
+            )
             return
         sub_id = session.get("subscription")
         if not sub_id:
+            logger.error(
+                "ALERT checkout.session.completed missing subscription — classified no-op tenant=%s session=%s",
+                tenant_id,
+                session.get("id"),
+            )
             return
         _stripe_client()
         stripe_sub = stripe.Subscription.retrieve(sub_id)

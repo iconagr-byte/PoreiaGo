@@ -3,15 +3,17 @@
 from __future__ import annotations
 
 import json
+import logging
 import uuid
 from datetime import datetime, timezone
 import os
 from pathlib import Path
 from typing import Any
 
+logger = logging.getLogger(__name__)
+
 _DATA_DIR = Path(os.getenv("POREIAGO_DATA_DIR") or os.getenv("AEROSTRIDE_DATA_DIR") or Path(__file__).resolve().parent)
 _AUDIT_FILE = _DATA_DIR / "payment_audit.json"
-_MAX_ENTRIES = 500
 
 FISCAL_AUDIT_ACTIONS = frozenset({
     "fiscal_receipt_issued",
@@ -41,6 +43,7 @@ def _read_all() -> list[dict[str, Any]]:
         raw = json.loads(_AUDIT_FILE.read_text(encoding="utf-8"))
         return raw if isinstance(raw, list) else []
     except (json.JSONDecodeError, OSError, TypeError):
+        logger.exception("ALERT payment audit log could not be read path=%s", _AUDIT_FILE)
         return []
 
 
@@ -69,13 +72,18 @@ def append_payment_audit(
     }
     rows = _read_all()
     rows.insert(0, entry)
-    rows = rows[:_MAX_ENTRIES]
     try:
         _AUDIT_FILE.parent.mkdir(parents=True, exist_ok=True)
-        _AUDIT_FILE.write_text(json.dumps(rows, indent=2, ensure_ascii=False), encoding="utf-8")
+        tmp_path = _AUDIT_FILE.with_suffix(".json.tmp")
+        tmp_path.write_text(json.dumps(rows, indent=2, ensure_ascii=False), encoding="utf-8")
+        tmp_path.replace(_AUDIT_FILE)
     except OSError:
-        # Container filesystem may be read-only outside /app/data — never fail the payment.
-        pass
+        logger.exception(
+            "ALERT payment audit write failed action=%s booking=%s path=%s",
+            action,
+            booking_id,
+            _AUDIT_FILE,
+        )
     return entry
 
 

@@ -6,7 +6,6 @@ import hashlib
 import hmac
 import json
 import logging
-import os
 import uuid
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
@@ -46,7 +45,9 @@ class WebhookSubscription:
 
 
 def _secret() -> str:
-    return os.getenv("WEBHOOK_SIGNING_SECRET", "dev-webhook-secret")
+    from travel_platform.growth.webhook_signing import resolve_partner_webhook_secret
+
+    return resolve_partner_webhook_secret()
 
 
 def _load() -> list[dict[str, Any]]:
@@ -80,6 +81,9 @@ def register_subscription(
     invalid = [e for e in event_types if e not in VALID_EVENTS]
     if invalid:
         raise ValueError(f"Invalid event types: {invalid}")
+    from travel_platform.growth.webhook_url_safety import validate_partner_webhook_url
+
+    target_url = validate_partner_webhook_url(target_url)
     sub = WebhookSubscription(
         id=str(uuid.uuid4()),
         partner_name=partner_name,
@@ -147,6 +151,9 @@ def dispatch_event(event_type: str, payload: dict[str, Any]) -> dict[str, Any]:
         status = "ok"
         detail = ""
         try:
+            from travel_platform.growth.webhook_url_safety import validate_partner_webhook_url
+
+            validate_partner_webhook_url(url)
             with httpx.Client(timeout=10) as client:
                 resp = client.post(url, content=body, headers=headers)
                 resp.raise_for_status()

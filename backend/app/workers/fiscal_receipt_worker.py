@@ -71,6 +71,19 @@ async def process_fiscal_receipt(session: AsyncSession, fiscal_invoice_id: UUID)
         native_credentials=await load_native_aade_credentials(invoice.tenant_id),
     )
 
+    from app.services.fiscal_credit_note_service import invoice_suppressed_on_cancel
+
+    if invoice_suppressed_on_cancel(invoice):
+        logger.info(
+            "Skipping fiscal issuance for invoice suppressed on cancel invoice=%s",
+            fiscal_invoice_id,
+        )
+        _record_processing(invoice=invoice, outcome="cancelled_before_issue", provider="none")
+        return {
+            "status": "cancelled_before_issue",
+            "fiscal_invoice_id": str(invoice.id),
+        }
+
     if invoice.status == FiscalInvoiceStatus.ISSUED:
         provider = (invoice.metadata_json or {}).get("fiscal_provider") or factory.provider.value
         _record_processing(invoice=invoice, outcome="cached", provider=str(provider))
