@@ -15,5 +15,9 @@ const withFleet = computeDashboardKpis({
   ],
 });
 assert.equal(withFleet.fleetStatus, '2/3 Ενεργά');
+assert.equal(withFleet.fleetActive, 2);
+assert.equal(withFleet.fleetTotal, 3);
+assert.equal(empty.fleetTotal, 0);
+assert.equal(empty.bookingCount, 0);
 
 console.log('dashboardKpis fleet: OK');

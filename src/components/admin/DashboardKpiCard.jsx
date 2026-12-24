@@ -7,10 +7,21 @@ const KPI_TONES = {
 };
 
 /**
- * Minimal Apple-style KPI tile for the admin dashboard overview.
+ * Clean SaaS KPI tile for the admin dashboard overview.
  */
-export default function DashboardKpiCard({ label, value, icon, tone = 'sky' }) {
+export default function DashboardKpiCard({
+  label,
+  value,
+  icon,
+  tone = 'sky',
+  hint,
+  progress,
+}) {
   const toneClass = KPI_TONES[tone] || KPI_TONES.sky;
+  const ratio =
+    typeof progress === 'number' && Number.isFinite(progress)
+      ? Math.max(0, Math.min(1, progress))
+      : null;
 
   return (
     <article className={`dash-apple-kpi ${toneClass}`}>
@@ -23,6 +34,12 @@ export default function DashboardKpiCard({ label, value, icon, tone = 'sky' }) {
         ) : null}
       </div>
       <p className="dash-apple-kpi__value">{value}</p>
+      {hint ? <p className="dash-apple-kpi__hint">{hint}</p> : null}
+      {ratio != null ? (
+        <div className="dash-apple-kpi__bar" aria-hidden>
+          <span style={{ width: `${Math.round(ratio * 100)}%` }} />
+        </div>
+      ) : null}
     </article>
   );
 }

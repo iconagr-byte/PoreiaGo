@@ -1060,24 +1060,41 @@ export default function BackOffice() {
           value={dashboardKpis.totalRevenue}
           icon="payments"
           tone="emerald"
+          hint={
+            dashboardKpis.bookingCount
+              ? `${dashboardKpis.bookingCount} ${dashboardKpis.bookingCount === 1 ? 'κράτηση' : 'κρατήσεις'}`
+              : 'Χωρίς κρατήσεις ακόμα'
+          }
         />
         <DashboardKpiCard
           label="Ενεργές κρατήσεις"
           value={dashboardKpis.activeBookings}
           icon="confirmation_number"
           tone="sky"
+          hint="Ενεργές αυτή τη στιγμή"
         />
         <DashboardKpiCard
           label="Στόλος ενεργός"
           value={dashboardKpis.fleetStatus}
           icon="directions_bus"
           tone="slate"
+          hint={
+            dashboardKpis.fleetTotal
+              ? `${dashboardKpis.fleetActive} από ${dashboardKpis.fleetTotal} οχήματα`
+              : 'Χωρίς οχήματα στον στόλο'
+          }
+          progress={
+            dashboardKpis.fleetTotal
+              ? dashboardKpis.fleetActive / dashboardKpis.fleetTotal
+              : undefined
+          }
         />
         <DashboardKpiCard
           label="Αναχωρήσεις σήμερα"
           value={dashboardKpis.todayDepartures}
           icon="schedule"
           tone="amber"
+          hint={dashboardKpis.todayDepartures ? 'Σημερινά δρομολόγια' : 'Καμία αναχώρηση σήμερα'}
         />
       </div>
 
@@ -1101,7 +1118,7 @@ export default function BackOffice() {
           </div>
           <button type="button" onClick={() => setActiveTab('fleet')} className="dash-apple-link">
             Διαχείριση
-            <span className="material-symbols-outlined">chevron_right</span>
+            <span aria-hidden>→</span>
           </button>
         </div>
         {fleetVehicles.length === 0 ? (
@@ -1141,11 +1158,11 @@ export default function BackOffice() {
                     onClick={() => setActiveTab('fleet')}
                     className="w-full px-4 py-3.5 text-left"
                   >
-                    <p className="font-semibold tracking-tight text-[#1d1d1f] leading-snug">{name}</p>
+                    <p className="font-semibold tracking-tight text-[#0f172a] leading-snug">{name}</p>
                     <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5">
-                      <span className="font-mono text-[0.84rem] text-[#6e6e73]">{v.plate_number || '—'}</span>
+                      <span className="dash-apple-plate">{v.plate_number || '—'}</span>
                       <span className={`dash-apple-status dash-apple-status--${status.tone}`}>{status.label}</span>
-                      <span className="ml-auto tabular-nums text-sm font-medium tracking-tight text-[#1d1d1f]">
+                      <span className="ml-auto dash-apple-mileage text-sm">
                         {Number(v.current_odometer || 0).toLocaleString('el-GR')} χλμ
                       </span>
                     </div>
@@ -1161,7 +1178,7 @@ export default function BackOffice() {
                   <th>Όχημα</th>
                   <th>Πινακίδα</th>
                   <th>Κατάσταση</th>
-                  <th>Χλμ.</th>
+                  <th className="text-right">Χλμ.</th>
                 </tr>
               </thead>
               <tbody>
@@ -1172,20 +1189,26 @@ export default function BackOffice() {
                       : v.service_status === 'Warning'
                         ? { label: 'Προειδοποίηση', tone: 'warn' }
                         : { label: 'Ενεργό', tone: 'ok' };
+                  const name = `${v.make || ''} ${v.model || ''}`.trim() || '—';
                   return (
                     <tr key={v.id} onClick={() => setActiveTab('fleet')}>
-                      <td className="font-semibold tracking-tight">
-                        {v.make} {v.model}
+                      <td>
+                        <span className="dash-apple-vehicle">
+                          <span className="dash-apple-vehicle__icon" aria-hidden>
+                            <span className="material-symbols-outlined">directions_bus</span>
+                          </span>
+                          <span className="dash-apple-vehicle__name">{name}</span>
+                        </span>
                       </td>
-                      <td className="font-mono text-[0.84rem] text-[#6e6e73]">
-                        {v.plate_number || '—'}
+                      <td>
+                        <span className="dash-apple-plate">{v.plate_number || '—'}</span>
                       </td>
                       <td>
                         <span className={`dash-apple-status dash-apple-status--${status.tone}`}>
                           {status.label}
                         </span>
                       </td>
-                      <td className="tabular-nums tracking-tight">
+                      <td className="text-right dash-apple-mileage">
                         {Number(v.current_odometer || 0).toLocaleString('el-GR')}
                       </td>
                     </tr>
@@ -2738,9 +2761,9 @@ export default function BackOffice() {
           }}
         />
       )}
-    <div className="bg-surface text-on-surface h-screen flex overflow-hidden relative">
-      <aside className="w-[17.5rem] xl:w-80 bg-surface-container-lowest border-r border-black/[0.05] hidden md:flex flex-col flex-shrink-0 relative z-20">
-        <div className="shrink-0 px-5 pt-7 pb-6 mb-1 border-b border-black/[0.05]">
+    <div className="admin-shell bg-[#F8FAFC] text-on-surface h-screen flex overflow-hidden relative">
+      <aside className="admin-shell-aside w-[17.5rem] xl:w-80 hidden md:flex flex-col flex-shrink-0 relative z-20">
+        <div className="admin-shell-brand shrink-0">
           <button
             type="button"
             className="group block text-left w-full rounded-xl hover:bg-slate-50/80 p-2.5 -m-1 transition-colors"
@@ -2824,10 +2847,10 @@ export default function BackOffice() {
       />
 
       <main className="flex-1 flex flex-col relative h-full overflow-hidden">
-        <header className="admin-topbar h-20 glass-overlay border-b border-black/[0.05] flex items-center justify-between px-4 sm:px-margin-desktop shrink-0 z-10 sticky top-0 gap-3">
+        <header className="admin-topbar h-16 flex items-center justify-between px-4 sm:px-6 lg:px-8 shrink-0 z-10 sticky top-0 gap-3">
           <button
             type="button"
-            className="admin-topbar-menu md:hidden w-11 h-11 rounded-full bg-white border border-black/[0.08] shadow-sm flex items-center justify-center shrink-0"
+            className="admin-topbar-menu md:hidden flex items-center justify-center shrink-0"
             aria-label={uiT('open_menu')}
             onClick={() => setMobileNavOpen(true)}
           >

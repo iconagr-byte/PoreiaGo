@@ -59,8 +59,8 @@ export default function TemplateSearch({ onUseTemplate }) {
 
   return (
     <div ref={rootRef} className="relative w-full">
-      <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-outline text-lg pointer-events-none">
-        dashboard_customize
+      <span className="material-symbols-outlined admin-search-icon absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none">
+        search
       </span>
       <input
         ref={inputRef}
@@ -74,7 +74,7 @@ export default function TemplateSearch({ onUseTemplate }) {
           if (query.trim()) setOpen(true);
         }}
         onKeyDown={onKeyDown}
-        className="w-full pl-10 pr-10 py-2 bg-surface-container-low border-0 rounded-full focus:ring-2 focus:ring-primary-container text-body-md font-body-md transition-shadow"
+        className="admin-search-input w-full"
         placeholder="Αναζήτηση προτύπων…"
         aria-label="Αναζήτηση προτύπων"
         aria-expanded={showDropdown}
@@ -89,7 +89,7 @@ export default function TemplateSearch({ onUseTemplate }) {
             setOpen(false);
             inputRef.current?.focus();
           }}
-          className="absolute right-3 top-1/2 -translate-y-1/2 text-on-surface-variant hover:text-on-surface p-0.5"
+          className="admin-search-clear absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5"
           aria-label="Καθαρισμός"
         >
           <span className="material-symbols-outlined text-[18px]">close</span>
@@ -100,7 +100,7 @@ export default function TemplateSearch({ onUseTemplate }) {
         <div
           id="template-search-results"
           role="listbox"
-          className="absolute left-0 right-0 top-[calc(100%+8px)] z-50 max-h-[min(70vh,420px)] overflow-y-auto rounded-2xl border border-black/[0.08] bg-white shadow-xl"
+          className="admin-search-dropdown absolute left-0 right-0 top-[calc(100%+8px)] z-50 max-h-[min(70vh,420px)] overflow-y-auto"
         >
           {results.length === 0 ? (
             <p className="px-4 py-6 text-sm text-on-surface-variant text-center">
