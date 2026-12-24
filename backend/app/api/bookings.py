@@ -30,6 +30,8 @@ from app.core.auth_deps import (
     require_roles,
     tenant_scoped_select,
 )
+from app.core.public_rate_limit import enforce_guest_booking_rate_limit
+from app.services.ticket_fare_service import quote_ticket_fare
 from app.core.database import AsyncSessionLocal
 from app.models.audit import AuditAction
 from app.models.booking import Booking, BookingStatus, PaymentStatus
@@ -542,12 +544,14 @@ async def create_guest_booking(
 
     Guest B2C checkouts (no Bearer) get a one-shot ``wallet_activate_token`` so the
     storefront can open My Wallet immediately after payment without a password.
+
+    Client ``amount_eur`` / ``total_eur`` are never treated as settlement. The fare
+    is quoted from the office trip catalog, seat pricing, extras, and deposit rules.
+    New guest bookings always start unpaid (``amount_paid = 0``, ``PENDING``).
     """
+    enforce_guest_booking_rate_limit(request)
     tenant_id = await _resolve_guest_tenant(request, body.tenant_id)
     ref = f"BK-{secrets.token_hex(4).upper()}"
-    total = Decimal(str(body.total_eur if body.total_eur is not None else body.amount_eur))
-    paid_now = Decimal(str(body.amount_eur))
-    balance = Decimal(str(body.balance_due)) if body.balance_due is not None else max(total - paid_now, Decimal("0"))
     requested_seats = [
         normalize_seat_code(s)
         for s in (body.seats or [])
@@ -563,31 +567,43 @@ async def create_guest_booking(
     if seat_label and len(seat_label) > 128:
         seat_label = seat_label[:128]
 
+    quote = await quote_ticket_fare(
+        tenant_id=tenant_id,
+        external_trip_id=body.external_trip_id,
+        seats=requested_seats,
+        extras=body.extras,
+        payment_plan=body.payment_plan,
+    )
+    # Settlement uses the server quote only — ignore client amount_eur / total_eur.
+    total = quote.total
+    paid_now = Decimal("0")
+    balance = quote.total
+    checkout_amount_due = quote.amount_due
+
     taxes = round(float(total) * 0.24, 2)
     base_price = round(float(total) - taxes, 2)
     source = (body.source or "website_checkout").strip() or "website_checkout"
     agent_name = (body.agent_name or "").strip() or None
     pay_method = body.payment_method
-    if balance > 0 and pay_method in (None, "", "cash", "cash_driver", "cash_on_bus"):
+    pay_method_l = str(pay_method or "").strip().lower()
+    if pay_method_l in ("cash_on_bus", "cash", "cash_driver"):
+        payment_status_label = "PENDING (Μετρητά στο λεωφορείο)"
         balance_method = "cash_on_bus"
-    elif balance > 0 and pay_method in ("cash_office", "cash_at_office"):
+    elif pay_method_l in ("cash_office", "cash_at_office"):
+        payment_status_label = "PENDING (Μετρητά — γκισέ)"
         balance_method = "cash_at_office"
-    else:
-        balance_method = None
-
-    if paid_now <= 0 and balance > 0:
-        if pay_method in ("cash_on_bus", "cash", "cash_driver"):
-            payment_status_label = "PENDING (Μετρητά στο λεωφορείο)"
-        elif pay_method in ("cash_office", "cash_at_office"):
-            payment_status_label = "PENDING (Μετρητά — γκισέ)"
+    elif pay_method_l in ("bank_transfer", "bank") or "τραπεζ" in pay_method_l or "bank" in pay_method_l:
+        if quote.payment_plan == "deposit":
+            payment_status_label = f"PENDING · Προκαταβολή {quote.deposit_percent}% (Τράπεζα)"
         else:
-            payment_status_label = "PENDING"
-    elif balance > 0:
-        payment_status_label = f"DEPOSIT {int(body.deposit_percent or 30)}% (Online)"
-    elif pay_method in ("cash_office", "cash_at_office", "cash_on_bus", "cash", "cash_driver"):
-        payment_status_label = "PAID (Μετρητά — γκισέ)" if "office" in str(pay_method) else "PAID (Μετρητά)"
+            payment_status_label = "PENDING (Bank Transfer)"
+        balance_method = "bank_transfer"
+    elif quote.payment_plan == "deposit":
+        payment_status_label = f"PENDING · Προκαταβολή {quote.deposit_percent}% (Κάρτα)"
+        balance_method = "cash_on_bus"
     else:
-        payment_status_label = "PAID (SaaS)"
+        payment_status_label = "PENDING"
+        balance_method = None
 
     # Optional My Wallet session — never trust body alone for account linkage.
     wallet_email: str | None = None
@@ -625,16 +641,22 @@ async def create_guest_booking(
         "source": source,
         "agent_name": agent_name,
         "departure_at": body.departure_at,
-        "payment_plan": body.payment_plan,
+        "payment_plan": quote.payment_plan,
         "total_eur": float(total),
-        "amount_paid": float(paid_now),
+        "amount_paid": 0.0,
         "balance_due": float(balance),
+        "checkout_amount_due": float(checkout_amount_due),
         "balance_due_method": balance_method,
-        "deposit_percent": int(body.deposit_percent or 30) if balance > 0 else None,
+        "deposit_percent": quote.deposit_percent if quote.payment_plan == "deposit" else None,
+        "seat_subtotal": float(quote.seat_subtotal),
+        "extras": quote.extra_lines,
+        "extras_total": float(quote.extras_total),
         "base_price": base_price,
         "taxes": taxes,
         "payment_status": payment_status_label,
-        "boarding_pass_issued": True,
+        "boarding_pass_issued": False,
+        "client_amount_eur_ignored": float(body.amount_eur),
+        "client_total_eur_ignored": float(body.total_eur) if body.total_eur is not None else None,
         "ticket_ref": ref,
         "account_linked": bool(wallet_email),
         "wallet_customer_email": wallet_email,
@@ -648,14 +670,9 @@ async def create_guest_booking(
     invoice_vat_id = billing.get("vat_id") if billing.get("document_type") == "invoice" else None
     metadata["billing"] = billing
     metadata["document_type"] = billing.get("document_type", "receipt")
-    booking_status = BookingStatus.PAID
-    payment_status = PaymentStatus.PAID
-    if balance > 0:
-        booking_status = BookingStatus.CONFIRMED
-        payment_status = PaymentStatus.PARTIAL if paid_now > 0 else PaymentStatus.PENDING
-    elif paid_now <= 0:
-        booking_status = BookingStatus.CONFIRMED
-        payment_status = PaymentStatus.PENDING
+    # Never mark PAID from client input. Capture happens via Stripe webhook or staff.
+    booking_status = BookingStatus.PENDING
+    payment_status = PaymentStatus.PENDING
 
     async def _persist_guest_booking(db, *, heal: bool = False):
         """Persist booking only — AADE/audit run post-commit (never poison this txn)."""
@@ -893,8 +910,8 @@ async def create_guest_booking(
                     "id": payload.get("id"),
                     "tenant_id": str(tenant_id),
                     "reference_code": ref,
-                    "status": payload.get("status") or "paid",
-                    "payment_status": payload.get("payment_status") or "paid",
+                    "status": payload.get("status") or "pending",
+                    "payment_status": payload.get("payment_status") or "pending",
                     "total_price": float(total),
                     "amount_paid": float(paid_now),
                     "amount_eur": float(total),

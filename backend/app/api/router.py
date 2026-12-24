@@ -10,6 +10,7 @@ from app.api.bookings import router as bookings_router
 from app.api.compliance import router as compliance_router
 from app.api.health import router as health_router
 from app.api.payments_webhook import router as payments_webhook_router
+from app.api.ticket_payments import router as ticket_payments_router
 from app.api.platform import router as platform_router
 from app.api.telemetry import router as telemetry_router
 from app.api.tenant_settings import router as tenant_settings_router
@@ -26,6 +27,7 @@ saas_router.include_router(tenant_settings_router)
 saas_router.include_router(fiscal_settings_router)
 saas_router.include_router(platform_router)
 saas_router.include_router(payments_webhook_router)
+saas_router.include_router(ticket_payments_router)
 saas_router.include_router(bookings_router)
 saas_router.include_router(booking_payments_router)
 saas_router.include_router(compliance_router)

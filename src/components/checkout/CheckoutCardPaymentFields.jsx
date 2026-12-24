@@ -1,132 +1,116 @@
-import { forwardRef, memo, useImperativeHandle, useRef } from 'react';
+import { forwardRef, memo, useEffect, useImperativeHandle, useRef, useState } from 'react';
+
+let stripePromiseCache = null;
+
+async function loadStripeJs(publishableKey) {
+  if (!publishableKey) return null;
+  const mod = await import('@stripe/stripe-js');
+  if (!stripePromiseCache) {
+    stripePromiseCache = mod.loadStripe(publishableKey);
+  }
+  return stripePromiseCache;
+}
 
 /**
- * Bare DOM card fields for Capacitor Android WebView.
- *
- * Critical: do not nest overflow-y scroll parents around these, do not
- * rewrite el.value while focused, do not use React controlled value.
- * Digits are read only at submit via getValues().
+ * Stripe Payment Element for ticket checkout.
+ * Raw PAN/CVV never enter React state — Stripe.js hosts the card fields.
  */
-
-function digitsOnly(raw, max) {
-  return String(raw || '')
-    .replace(/\D/g, '')
-    .slice(0, max);
-}
-
-function cardDisplay(raw) {
-  return digitsOnly(raw, 16)
-    .replace(/(.{4})/g, '$1 ')
-    .trim();
-}
-
-function expiryDisplay(raw) {
-  const d = digitsOnly(raw, 4);
-  if (d.length <= 2) return d;
-  return `${d.slice(0, 2)}/${d.slice(2)}`;
-}
-
-const fieldClass =
-  'checkout-card-field mt-1 w-full rounded-xl border border-surface-container bg-white px-3 py-3 text-base font-mono focus:ring-2 focus:ring-primary focus:outline-none';
-
 const CheckoutCardPaymentFields = memo(
-  forwardRef(function CheckoutCardPaymentFields(_props, ref) {
-    const numberRef = useRef(null);
-    const expiryRef = useRef(null);
-    const cvvRef = useRef(null);
+  forwardRef(function CheckoutCardPaymentFields(
+    { publishableKey, amountCents, disabled = false },
+    ref,
+  ) {
+    const mountRef = useRef(null);
+    const stripeRef = useRef(null);
+    const elementsRef = useRef(null);
+    const paymentRef = useRef(null);
+    const [ready, setReady] = useState(false);
+    const [loadError, setLoadError] = useState('');
+
+    useEffect(() => {
+      let cancelled = false;
+      setReady(false);
+      setLoadError('');
+      (async () => {
+        try {
+          const stripe = await loadStripeJs(publishableKey);
+          if (cancelled || !stripe || !mountRef.current) return;
+          stripeRef.current = stripe;
+          const elements = stripe.elements({
+            mode: 'payment',
+            amount: Math.max(50, Number(amountCents) || 50),
+            currency: 'eur',
+            appearance: { theme: 'stripe' },
+          });
+          const payment = elements.create('payment');
+          payment.mount(mountRef.current);
+          elementsRef.current = elements;
+          paymentRef.current = payment;
+          setReady(true);
+        } catch (err) {
+          if (!cancelled) {
+            setLoadError(err?.message || 'Αποτυχία φόρτωσης Stripe');
+          }
+        }
+      })();
+      return () => {
+        cancelled = true;
+        try {
+          paymentRef.current?.unmount?.();
+        } catch {
+          /* ignore */
+        }
+        paymentRef.current = null;
+        elementsRef.current = null;
+      };
+    }, [publishableKey, amountCents]);
 
     useImperativeHandle(
       ref,
       () => ({
-        getValues: () => ({
-          cardNumber: cardDisplay(numberRef.current?.value),
-          expiry: expiryDisplay(expiryRef.current?.value),
-          cvv: digitsOnly(cvvRef.current?.value, 4),
-        }),
+        isReady: () => ready,
+        confirmPayment: async (clientSecret) => {
+          const stripe = stripeRef.current;
+          const elements = elementsRef.current;
+          if (!stripe || !elements) {
+            throw new Error('Η φόρμα κάρτας δεν είναι έτοιμη');
+          }
+          const submitResult = await elements.submit();
+          if (submitResult?.error) {
+            throw new Error(submitResult.error.message || 'Ελέγξτε τα στοιχεία κάρτας');
+          }
+          const { error, paymentIntent } = await stripe.confirmPayment({
+            elements,
+            clientSecret,
+            redirect: 'if_required',
+          });
+          if (error) {
+            throw new Error(error.message || 'Η πληρωμή απέτυχε');
+          }
+          return paymentIntent;
+        },
       }),
-      [],
+      [ready],
     );
+
+    if (!publishableKey) {
+      return (
+        <p className="text-sm text-amber-900 bg-amber-50 border border-amber-200 rounded-xl px-4 py-3">
+          Οι πληρωμές με κάρτα δεν είναι διαθέσιμες. Επιλέξτε τραπεζική κατάθεση.
+        </p>
+      );
+    }
 
     return (
       <div
-        className="space-y-4 p-4 rounded-xl bg-surface-container-low border border-surface-container"
-        // Isolate from parent pan/scroll gesture steal on Android.
+        className="space-y-3 p-4 rounded-xl bg-surface-container-low border border-surface-container"
         style={{ touchAction: 'manipulation' }}
       >
-        <div className="block">
-          <label
-            htmlFor="checkout-card-number"
-            className="font-bold text-xs text-on-surface-variant uppercase"
-          >
-            Αριθμός κάρτας
-          </label>
-          <input
-            ref={numberRef}
-            id="checkout-card-number"
-            name="checkout-card-number"
-            type="text"
-            inputMode="numeric"
-            autoComplete="off"
-            autoCapitalize="none"
-            autoCorrect="off"
-            spellCheck={false}
-            enterKeyHint="next"
-            maxLength={16}
-            placeholder="4242424242424242"
-            defaultValue=""
-            className={fieldClass}
-          />
-        </div>
-        <div className="grid grid-cols-2 gap-4">
-          <div className="block">
-            <label
-              htmlFor="checkout-card-expiry"
-              className="font-bold text-xs text-on-surface-variant uppercase"
-            >
-              Λήξη
-            </label>
-            <input
-              ref={expiryRef}
-              id="checkout-card-expiry"
-              name="checkout-card-expiry"
-              type="text"
-              inputMode="numeric"
-              autoComplete="off"
-              autoCapitalize="none"
-              autoCorrect="off"
-              spellCheck={false}
-              enterKeyHint="next"
-              maxLength={4}
-              placeholder="MMYY"
-              defaultValue=""
-              className={fieldClass}
-            />
-          </div>
-          <div className="block">
-            <label
-              htmlFor="checkout-card-cvv"
-              className="font-bold text-xs text-on-surface-variant uppercase"
-            >
-              CVV
-            </label>
-            <input
-              ref={cvvRef}
-              id="checkout-card-cvv"
-              name="checkout-card-cvv"
-              type="text"
-              inputMode="numeric"
-              autoComplete="off"
-              autoCapitalize="none"
-              autoCorrect="off"
-              spellCheck={false}
-              enterKeyHint="done"
-              maxLength={4}
-              placeholder="123"
-              defaultValue=""
-              className={fieldClass}
-            />
-          </div>
-        </div>
+        <div ref={mountRef} className="min-h-[180px]" aria-disabled={disabled} />
+        {!ready && !loadError ? (
+          <p className="text-xs text-on-surface-variant">Φόρτωση ασφαλούς φόρμας κάρτας…</p>
+        ) : null}
+        {loadError ? <p className="text-xs text-red-700">{loadError}</p> : null}
       </div>
     );
   }),

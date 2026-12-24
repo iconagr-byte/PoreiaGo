@@ -10,6 +10,7 @@
     "test:customer-flows": "cd backend && python -m unittest tests.test_customer_payments_qr -v",
     "build": "vite build",
     "lint": "eslint .",
+    "test": "vitest run",
     "preview": "vite preview",
     "cap:sync": "node scripts/cap-wallet-sync.mjs --packaged",
     "cap:sync:live": "node scripts/cap-wallet-sync.mjs --live https://www.achilliotravel.com",
@@ -62,6 +63,7 @@
     "react-router-dom": "^7.16.0",
     "tailwindcss": "^4.3.0",
     "typescript": "^7.0.2",
-    "vite": "^8.0.12"
+    "vite": "^8.0.12",
+    "vitest": "^5.1.2"
   }
 }

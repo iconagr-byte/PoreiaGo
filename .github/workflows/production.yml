@@ -38,3 +38,9 @@ jobs:
         run: |
           npm ci
           npm run lint
+
+      - name: Frontend tests
+        working-directory: .
+        run: |
+          npm ci
+          npm test

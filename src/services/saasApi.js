@@ -406,6 +406,12 @@ export async function saasCreateGuestBooking(payload) {
   if (payload.billing && typeof payload.billing === 'object') {
     body.billing = payload.billing;
   }
+  if (Array.isArray(payload.extras) && payload.extras.length) {
+    body.extras = payload.extras.map((item) => ({
+      id: item.id || item.formKey || item.form_key,
+      formKey: item.formKey || item.form_key || item.id,
+    }));
+  }
   // When the shopper is logged into My Wallet, stamp the booking with their
   // account so the office CRM / wallet know who booked (no re-entry of identity).
   const headers = { 'Content-Type': 'application/json' };
