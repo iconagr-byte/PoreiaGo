@@ -13,15 +13,36 @@ except ImportError:  # pragma: no cover
     InvalidToken = Exception  # type: ignore
 
 
+DEV_FISCAL_FALLBACK_KEY = "aerostride-dev-fiscal-key-change-in-production"
+
+
+def _is_production() -> bool:
+    return (os.getenv("ENVIRONMENT") or "development").strip().lower() in ("production", "prod")
+
+
+def _fiscal_encryption_secret() -> str:
+    fiscal_key = os.getenv("FISCAL_ENCRYPTION_KEY", "").strip()
+    if fiscal_key == DEV_FISCAL_FALLBACK_KEY:
+        fiscal_key = ""
+    secret = (
+        fiscal_key
+        or os.getenv("EMAIL_ENCRYPTION_KEY", "").strip()
+        or os.getenv("AUTH_JWT_SECRET", "").strip()
+    )
+    if _is_production():
+        if not secret or secret == DEV_FISCAL_FALLBACK_KEY:
+            raise RuntimeError(
+                "FISCAL_ENCRYPTION_KEY is required in production "
+                "(EMAIL_ENCRYPTION_KEY or AUTH_JWT_SECRET may be used until it is set)"
+            )
+        return secret
+    return secret or DEV_FISCAL_FALLBACK_KEY
+
+
 def _fernet() -> "Fernet":
     if Fernet is None:
         raise RuntimeError("cryptography package required for fiscal secret decryption")
-    secret = (
-        os.getenv("FISCAL_ENCRYPTION_KEY", "").strip()
-        or os.getenv("EMAIL_ENCRYPTION_KEY", "").strip()
-        or os.getenv("AUTH_JWT_SECRET", "").strip()
-        or "aerostride-dev-fiscal-key-change-in-production"
-    )
+    secret = _fiscal_encryption_secret()
     digest = hashlib.sha256(secret.encode("utf-8")).digest()
     key = base64.urlsafe_b64encode(digest)
     return Fernet(key)

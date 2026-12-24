@@ -33,6 +33,15 @@ WEAK_SUBSTRINGS = (
     "securepassword",
     "olympus_dev",
     "aerostride-dev-email",
+    "aerostride-dev-fiscal",
+)
+
+DEV_FISCAL_FALLBACK_KEY = "aerostride-dev-fiscal-key-change-in-production"
+STRIPE_PUBLISHABLE_ENV_KEYS = (
+    "STRIPE_PUBLISHABLE_KEY",
+    "STRIPE_PUBLIC_KEY",
+    "VITE_STRIPE_PUBLISHABLE_KEY",
+    "VITE_STRIPE_PUBLISHABLE",
 )
 
 
@@ -135,6 +144,37 @@ def collect_production_boot_errors(
     if (env.get("BILLING_DEMO_MODE") or "true").strip().lower() in ("1", "true", "yes", "on"):
         errors.append("BILLING_DEMO_MODE must be false in production")
 
+    stripe_secret = (env.get("STRIPE_SECRET_KEY") or "").strip()
+    if stripe_secret:
+        if stripe_secret.startswith("sk_test_"):
+            errors.append("STRIPE_SECRET_KEY must not be a test key (sk_test_) in production")
+        webhook_secret = (
+            (env.get("STRIPE_WEBHOOK_SECRET") or "").strip()
+            or (env.get("STRIPE_CHECKOUT_WEBHOOK_SECRET") or "").strip()
+        )
+        if not webhook_secret:
+            errors.append(
+                "STRIPE_WEBHOOK_SECRET is required in production when STRIPE_SECRET_KEY is configured"
+            )
+
+    for pub_name in STRIPE_PUBLISHABLE_ENV_KEYS:
+        pub_key = (env.get(pub_name) or "").strip()
+        if pub_key.startswith("pk_test_"):
+            errors.append(f"{pub_name} must not be a test key (pk_test_) in production")
+
+    aade_mode = (env.get("AADE_MODE") or "stub").strip().lower()
+    if aade_mode != "stub":
+        if not (env.get("AADE_WEBHOOK_SECRET") or "").strip():
+            errors.append("AADE_WEBHOOK_SECRET is required in production when AADE_MODE is not stub")
+
+    fiscal_key = (env.get("FISCAL_ENCRYPTION_KEY") or "").strip()
+    if fiscal_key == DEV_FISCAL_FALLBACK_KEY or (
+        fiscal_key and (_is_weak_secret(fiscal_key) or len(fiscal_key) < 24)
+    ):
+        errors.append(
+            "FISCAL_ENCRYPTION_KEY must not use the hardcoded dev fallback and must be at least 24 chars"
+        )
+
     return errors
 
 
@@ -154,6 +194,16 @@ def collect_production_boot_warnings(
         warnings.append("METRICS_PUBLIC=true — prefer restricting /metrics scrape (METRICS_TOKEN or private net)")
     if not (env.get("STRIPE_SECRET_KEY") or "").strip():
         warnings.append("STRIPE_SECRET_KEY unset — rent card checkout stays disabled (bank/cash only)")
+    if (env.get("AADE_MODE") or "stub").strip().lower() == "stub" and not (
+        env.get("AADE_WEBHOOK_SECRET") or ""
+    ).strip():
+        warnings.append(
+            "AADE_WEBHOOK_SECRET unset — /api/v1/aade/webhook rejects callbacks until a secret is configured"
+        )
+    if not (env.get("FISCAL_ENCRYPTION_KEY") or "").strip():
+        warnings.append(
+            "FISCAL_ENCRYPTION_KEY unset — fiscal secrets fall back to EMAIL_ENCRYPTION_KEY or AUTH_JWT_SECRET"
+        )
     return warnings
 
 

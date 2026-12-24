@@ -17,8 +17,8 @@ def verify_webhook_signature(
     body: bytes,
     signature_header: str | None,
 ) -> bool:
-    if not secret:
-        return True
+    if not (secret or "").strip():
+        return False
     if not signature_header:
         return False
     expected = compute_webhook_signature(secret, body)

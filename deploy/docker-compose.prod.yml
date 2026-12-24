@@ -124,7 +124,9 @@ services:
     image: ${API_IMAGE:-ghcr.io/your-org/aerostride-api:latest}
     restart: unless-stopped
     # Must match Makefile / backend package: workers.celery_app (not worker.app).
-    command: celery -A workers.celery_app worker -l info -Q default,aade,sms --concurrency=2
+    # Queues must match workers.celery_app (task_default_queue=default + aade/sms routes).
+    # `celery` is included so any leftover tasks published before the queue rename still drain.
+    command: celery -A workers.celery_app worker -l info -Q default,aade,sms,celery --concurrency=2
     env_file: .env.prod
     volumes:
       - api_data:/app/data

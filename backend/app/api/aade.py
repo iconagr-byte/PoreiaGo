@@ -82,8 +82,11 @@ async def aade_webhook(request: Request):
 
     body = await request.body()
     settings = get_settings()
-    if settings.aade_webhook_secret and not verify_webhook_signature(
-        settings.aade_webhook_secret,
+    secret = (settings.aade_webhook_secret or "").strip()
+    # Fail closed: missing secret or bad HMAC must not accept forged ACCEPTED/MARK.
+    # Verify the raw body before trusting tenant_id or any other JSON field.
+    if not verify_webhook_signature(
+        secret,
         body,
         request.headers.get("X-Webhook-Signature"),
     ):
