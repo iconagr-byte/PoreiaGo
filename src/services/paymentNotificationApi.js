@@ -1,6 +1,8 @@
 import { API_BASE } from '../config/api.js';
+import { getCustomerToken } from '../lib/auth.js';
 import { PAYMENT_METHOD_BANK } from '../lib/payments/bankTransfer.js';
 import { PAYMENT_PLAN_DEPOSIT } from '../lib/payments/depositPayment.js';
+import { getSaasToken } from './saasApi.js';
 
 export const PAYMENT_NOTIFY_EVENTS = {
   ONLINE_FULL: 'online_paid_full',
@@ -38,9 +40,13 @@ export async function notifyPaymentConfirmation(booking, options = {}) {
       paymentPlan: options.paymentPlan,
     });
 
+  const headers = { 'Content-Type': 'application/json' };
+  const token = getSaasToken() || getCustomerToken();
+  if (token) headers.Authorization = `Bearer ${token}`;
+
   const res = await fetch(`${API_BASE}/api/notifications/payment-confirmation`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers,
     body: JSON.stringify({ booking, event }),
   });
   if (!res.ok) {

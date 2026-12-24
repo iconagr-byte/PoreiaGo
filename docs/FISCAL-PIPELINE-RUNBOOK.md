@@ -68,7 +68,7 @@ make celery-beat
 
 - [ ] API + Postgres
 - [ ] Redis διαθέσιμο
-- [ ] Celery worker (`celery -A workers.celery_app worker`)
+- [ ] Celery worker (`celery -A workers.celery_app worker -Q default,aade,sms,celery`) — ίδιο `-Q` με `deploy/docker-compose.prod.yml`
 - [ ] Celery beat (`celery -A workers.celery_app beat`)
 - [ ] Provider credentials (AADE / Prosvasis / Epsilon) ρυθμισμένα ανά tenant
 - [ ] `STRIPE_CHECKOUT_WEBHOOK_SECRET` (ή `STRIPE_WEBHOOK_SECRET`)
@@ -95,6 +95,7 @@ make celery-beat
 | Μεταβλητή | Default | Σημειώσεις |
 |-----------|---------|------------|
 | `CELERY_BROKER_URL` | `redis://localhost:6379/0` | Broker + result backend |
+| Celery queues | `default`, `aade`, `sms` | Production worker: `-Q default,aade,sms,celery`. Default task queue is `default` (όχι το Celery builtin `celery`). Fiscal/beat tasks πάνε στο `default`. `transmit_aade_document` → `aade`. `scan_pre_departure_sms` → `sms`. |
 
 ### Auto-retry αποτυχιών
 
@@ -133,6 +134,7 @@ make celery-beat
 | Μεταβλητή | Default | Σημειώσεις |
 |-----------|---------|------------|
 | `AADE_MODE` | `stub` | `production` / `signed` / `stub` |
+| `AADE_WEBHOOK_SECRET` | — | Υποχρεωτικό όταν `AADE_MODE` δεν είναι `stub`. Το `/api/v1/aade/webhook` απορρίπτει unsigned POSTs (fail-closed) ακόμα και αν το secret λείπει. |
 | `AADE_SECRETS_BACKEND` | `dev` | `vault`, `aws`, `env` |
 | `AADE_API_URL` | dev URL | Production myDATA endpoint |
 | `AADE_VAT_NUMBER` | — | ΑΦΜ εκδότη (fallback) |
@@ -146,7 +148,7 @@ make celery-beat
 
 | Μεταβλητή | Σημειώσεις |
 |-----------|------------|
-| `FISCAL_ENCRYPTION_KEY` | Fernet key για `*_enc` πεδία στο `tenants.settings_json` |
+| `FISCAL_ENCRYPTION_KEY` | Fernet key για `*_enc` πεδία στο `tenants.settings_json`. Σε production δεν επιτρέπεται το hardcoded dev fallback. Αν λείπει, χρησιμοποιείται `EMAIL_ENCRYPTION_KEY` ή `AUTH_JWT_SECRET`. |
 
 ### Stripe webhook
 
@@ -287,7 +289,7 @@ celery -A workers.celery_app call workers.tasks.recover_stuck_fiscal_receipts
 
 | Σύμπτωμα | Πιθανή αιτία | Έλεγχος |
 |----------|--------------|---------|
-| Πληρωμή OK, χωρίς MARK | Celery worker down | `make celery-worker`, Redis, logs worker |
+| Πληρωμή OK, χωρίς MARK | Celery worker down ή λάθος queues | Production: worker πρέπει να ακούει `-Q default,aade,sms,celery`. Local: `make celery-worker`, Redis, logs worker |
 | Invoice κολλημένο σε QUEUED > 45 λεπτά | Worker/beat off ή provider timeout | Beat + `recover_stuck_fiscal_receipts` logs |
 | FAILED μετά από πληρωμή | Λάθος credentials / AADE API | Audit log, `error_message` στο invoice |
 | «Χρησιμοποιήστε επανάληψη» στο manual issue | Υπάρχει FAILED | Reconciliation → **Επανάληψη** |

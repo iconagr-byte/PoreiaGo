@@ -169,7 +169,7 @@ class CustomerApiSmokeTests(unittest.TestCase):
         self.assertEqual(r.status_code, 200)
         self.assertTrue(r.json().get("allowed"))
 
-    def test_payment_notification_endpoint(self):
+    def test_payment_notification_endpoint_rejects_unauthenticated(self):
         booking = {
             "id": "B-TEST",
             "pnr": "VOY-TEST",
@@ -182,6 +182,41 @@ class CustomerApiSmokeTests(unittest.TestCase):
         r = self.client.post(
             "/api/notifications/payment-confirmation",
             json={"booking": booking, "event": "online_paid_full"},
+        )
+        self.assertIn(r.status_code, (401, 403))
+
+    def test_payment_notification_endpoint(self):
+        booking = {
+            "id": "B-TEST",
+            "pnr": "VOY-TEST",
+            "email": "test@gmail.com",
+            "customerName": "Test User",
+            "price": 99.0,
+            "paymentStatus": "PAID (Card)",
+            "status": "Επιβεβαιωμένη",
+        }
+        secret = os.getenv("AUTH_JWT_SECRET") or "test-customer-payments-jwt-secret-32"
+        os.environ["AUTH_JWT_SECRET"] = secret
+        try:
+            from app.core.config import get_settings
+
+            get_settings.cache_clear()
+        except Exception:
+            pass
+        token = __import__("jwt").encode(
+            {
+                "sub": "office-admin",
+                "tenant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+                "roles": ["tenant_admin"],
+                "exp": int(time.time()) + 3600,
+            },
+            secret,
+            algorithm="HS256",
+        )
+        r = self.client.post(
+            "/api/notifications/payment-confirmation",
+            json={"booking": booking, "event": "online_paid_full"},
+            headers={"Authorization": f"Bearer {token}"},
         )
         self.assertEqual(r.status_code, 200)
         body = r.json()
