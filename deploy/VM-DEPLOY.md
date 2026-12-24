@@ -67,8 +67,12 @@ NPM_PASSWORD=…
 κάνει upsert Proxy Host `www.{domain}` + Redirection Host apex→www (ίδιο pattern με Achillio).
 Χωρίς NPM credentials, το DNS check + nginx map δουλεύουν· το Proxy Host ανοίγεται μία φορά στο NPM UI.
 
-4. Το `deploy/docker-compose.npm.yml` δημοσιεύει API→8004 και frontend→8003.   Αν υπάρχει ήδη `poreiago-frontend` στο 8003, το κρατάει, ανανεώνει το `dist/`
-   **και** εγκαθιστά το `deploy/nginx/frontend.conf` ώστε το `/api` να πηγαίνει στο api-blue
+4. Το `deploy/docker-compose.npm.yml` δημοσιεύει API→8004 και frontend→8003.
+   Αν το 8003 το κρατάει το δικό μας compose `frontend` (`aerostride-prod-frontend-1`),
+   το deploy κάνει `up -d --force-recreate frontend` ώστε να πάρει τα νέα nginx mounts
+   (`frontend.conf`, `frontend-shared.inc`, `security-headers.inc`).
+   Αν υπάρχει ήδη εξωτερικό `poreiago-frontend` στο 8003, το κρατάει, ανανεώνει το `dist/`
+   **και** συγχρονίζει όλα τα nginx αρχεία μαζί ώστε το `/api` να πηγαίνει στο api-blue
    (χωρίς αυτό το Contabo έδινε 405 στο login).
 
 5. Μετά το merge στο `main`: **Actions → Deploy VPS → Run workflow**.
