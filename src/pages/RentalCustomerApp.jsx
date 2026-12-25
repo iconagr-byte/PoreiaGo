@@ -80,6 +80,7 @@ import LoginPage from './LoginPage.jsx';
 import '../styles/wallet-pass.css';
 import '../styles/rental-pwa.css';
 import '../styles/rent-flagship.css';
+import '../styles/rent-mobile.css';
 
 const PREFERRED_VEHICLE_ID_KEY = 'rent_preferred_vehicle_id_v1';
 

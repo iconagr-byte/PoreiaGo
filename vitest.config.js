@@ -15,6 +15,8 @@ export default defineConfig({
       'src/lib/rental/rentAppBranding.vitest.js',
       'src/lib/rental/rentThemes.test.js',
       'src/lib/rental/rentFleetCardStyle.test.js',
+      'src/styles/rentMobileLayout.test.js',
+      'src/styles/rentLogoSizeCaps.test.js',
       'src/lib/homepage/rentPageThemes.test.js',
       'src/lib/homepage/pageDesignBridge.test.js',
       'src/lib/homepage/pageStudioSave.test.js',

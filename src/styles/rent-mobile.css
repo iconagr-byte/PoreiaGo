@@ -1,0 +1,565 @@
+/* /rent phone layout. Every rule stays inside max-width 767px / 640px so
+   desktop (>= 768px) is unchanged. */
+
+@media (max-width: 767px) {
+  html,
+  body,
+  #root {
+    max-width: 100%;
+    overflow-x: hidden;
+  }
+
+  /* Full-bleed storefront: drop the 390px mockup so frames match the phone. */
+  .rent-phone-stage,
+  .rent-auth-stage {
+    padding: 0;
+    align-items: stretch;
+    justify-content: stretch;
+    width: 100%;
+    max-width: 100%;
+    min-height: 100dvh;
+    overflow-x: hidden;
+    box-sizing: border-box;
+  }
+
+  .rent-app,
+  .rent-app--guest,
+  .rent-gate,
+  .rent-auth-shell {
+    width: 100%;
+    max-width: 100%;
+    height: 100dvh;
+    max-height: none;
+    min-width: 0;
+    border-radius: 0;
+    border: 0;
+    box-shadow: none;
+    overflow-x: hidden;
+    box-sizing: border-box;
+  }
+
+  .rent-app.rent-app--graphite-drive {
+    height: auto;
+    min-height: 100dvh;
+    overflow: visible;
+    overflow-x: hidden;
+  }
+
+  .rent-app::before,
+  .rent-gate::before,
+  .rent-auth-shell::before {
+    display: none;
+  }
+
+  .rent-app--guest,
+  .rent-main,
+  .rent-home,
+  .rent-home-stack,
+  .rent-fleet-shell,
+  .rent-land-band,
+  .rent-hero,
+  .rent-book-card,
+  .rent-svc-mosaic,
+  .rent-nl,
+  .sf-footer {
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+
+  /* —— Header: menu | logo | wallet —— */
+  .rent-app--guest .rent-topbar,
+  .rent-phone-stage:not(.rent-phone-stage--desktop) .rent-app--flagship .rent-topbar,
+  .rent-phone-stage:not(.rent-phone-stage--desktop) .rent-topbar--guest {
+    min-height: 0;
+    height: auto;
+    padding: max(0.45rem, env(safe-area-inset-top, 0px)) 0.7rem 0.45rem;
+    overflow: visible;
+  }
+
+  .rent-app--guest .rent-topbar-row,
+  .rent-phone-stage:not(.rent-phone-stage--desktop) .rent-topbar-row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    justify-content: stretch;
+    gap: 0.4rem;
+    width: 100%;
+    min-width: 0;
+    position: relative;
+  }
+
+  .rent-phone-stage:not(.rent-phone-stage--desktop) .rent-topbar-start,
+  .rent-app--guest .rent-topbar-start {
+    display: contents;
+  }
+
+  .rent-app--guest .rent-top-chip-wrap--left,
+  .rent-phone-stage:not(.rent-phone-stage--desktop) .rent-top-chip-wrap--left {
+    grid-column: 1;
+    grid-row: 1;
+    justify-self: start;
+    position: relative;
+    z-index: 2;
+    margin: 0;
+  }
+
+  .rent-app--guest .rent-topbar-brand,
+  .rent-app--flagship .rent-topbar-brand,
+  .rent-phone-stage:not(.rent-phone-stage--desktop) .rent-topbar-brand,
+  .rent-phone-stage:not(.rent-phone-stage--desktop) .rent-app--flagship .rent-topbar-brand {
+    grid-column: 2;
+    grid-row: 1;
+    position: static;
+    left: auto;
+    top: auto;
+    transform: none;
+    justify-self: center;
+    max-width: 100%;
+    min-width: 0;
+    min-height: 0;
+    overflow: visible;
+    z-index: 1;
+  }
+
+  .rent-app--guest .rent-top-actions,
+  .rent-phone-stage:not(.rent-phone-stage--desktop) .rent-top-actions {
+    grid-column: 3;
+    grid-row: 1;
+    justify-self: end;
+    margin: 0;
+    min-width: 0;
+    flex-shrink: 0;
+  }
+
+  .rent-app--guest .rent-brand-mark,
+  .rent-phone-stage:not(.rent-phone-stage--desktop) .rent-brand-mark {
+    max-width: 100%;
+    min-width: 0;
+    gap: 0.35rem;
+    overflow: visible;
+  }
+
+  .rent-app--guest .rent-brand-mark-logo-wrap,
+  .rent-app--flagship .rent-topbar .rent-brand-mark-logo-wrap,
+  .rent-phone-stage:not(.rent-phone-stage--desktop) .rent-brand-mark-logo-wrap,
+  .rent-phone-stage:not(.rent-phone-stage--desktop) .rent-app--flagship .rent-topbar .rent-brand-mark-logo-wrap {
+    height: 32px;
+    max-height: 32px;
+    width: auto;
+    max-width: 100%;
+    overflow: visible;
+    flex-shrink: 1;
+  }
+
+  .rent-app--guest .rent-brand-mark-logo,
+  .rent-app--flagship .rent-topbar .rent-brand-mark-logo,
+  .rent-phone-stage:not(.rent-phone-stage--desktop) .rent-brand-mark-logo {
+    display: block;
+    width: auto;
+    height: auto;
+    max-width: 100%;
+    max-height: 32px;
+    object-fit: contain;
+    transform: none;
+  }
+
+  .rent-app--guest .rent-brand-mark-badge,
+  .rent-phone-stage:not(.rent-phone-stage--desktop) .rent-brand-mark-badge {
+    width: 1.85rem;
+    height: 1.85rem;
+    border-radius: 0.55rem;
+  }
+
+  .rent-app--guest .rent-brand-mark-icon,
+  .rent-phone-stage:not(.rent-phone-stage--desktop) .rent-brand-mark-icon {
+    font-size: 1.05rem;
+  }
+
+  .rent-phone-stage:not(.rent-phone-stage--desktop) .rent-app--flagship .rent-brand-mark-copy,
+  .rent-app--guest.rent-app--flagship .rent-brand-mark-copy,
+  .rent-app--guest .rent-brand-mark-copy {
+    display: flex !important;
+    min-width: 0;
+    max-width: 100%;
+    overflow: visible;
+  }
+
+  .rent-app--guest .rent-brand-mark-name,
+  .rent-app--flagship .rent-brand-mark-name,
+  .rent-phone-stage:not(.rent-phone-stage--desktop) .rent-brand-mark-name,
+  .rent-phone-stage:not(.rent-phone-stage--desktop) .rent-app--flagship .rent-brand-mark-name {
+    max-width: 100%;
+    overflow: visible !important;
+    text-overflow: unset;
+    white-space: nowrap;
+    font-size: 0.92rem;
+  }
+
+  .rent-app--guest .rent-top-chip--wallet,
+  .rent-phone-stage:not(.rent-phone-stage--desktop) .rent-top-chip--wallet {
+    padding: 0.28rem 0.55rem 0.28rem 0.42rem;
+    gap: 0.2rem;
+    max-width: 7.4rem;
+    min-height: 2rem;
+  }
+
+  .rent-app--guest .rent-top-chip-wallet-label,
+  .rent-phone-stage:not(.rent-phone-stage--desktop) .rent-top-chip-wallet-label {
+    display: inline;
+    font-size: 0.7rem;
+    white-space: nowrap;
+  }
+
+  .rent-app--guest .rent-top-chip--menu {
+    padding: 0.32rem 0.42rem;
+  }
+
+  /* Graphite Drive header */
+  .rent-app--graphite-drive .yd-header-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.45rem 0.7rem;
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+
+  .rent-app--graphite-drive .yd-header-brand {
+    min-width: 0;
+    max-width: 100%;
+    overflow: visible;
+  }
+
+  .rent-app--graphite-drive .yd-header-brand .rent-brand-mark-logo-wrap {
+    height: 32px;
+    max-height: 32px;
+    max-width: 100%;
+    overflow: visible;
+  }
+
+  .rent-app--graphite-drive .yd-header-brand .rent-brand-mark-logo {
+    width: auto;
+    max-width: 100%;
+    max-height: 32px;
+    object-fit: contain;
+  }
+
+  .rent-app--graphite-drive .yd-header-brand .rent-brand-mark-name {
+    max-width: 100%;
+    overflow: visible;
+    text-overflow: unset;
+    white-space: nowrap;
+    font-size: 0.92rem;
+  }
+
+  .rent-app--graphite-drive .yd-header-actions {
+    min-width: 0;
+    flex-shrink: 0;
+  }
+
+  /* —— Fleet: one full-width column, cards never escape the frame —— */
+  .rent-offer-list,
+  .rent-offer-list--guest,
+  .rent-offer-list--home,
+  .rent-pick-grid,
+  .rent-pick-grid--home,
+  .rent-pick-grid--rent-grid-two,
+  .rent-pick-grid--rent-grid-three,
+  .rent-pick-grid--rent-featured,
+  .rent-pick-grid--rent-scroll,
+  .rent-app[data-rent-fleet] .rent-offer-list--guest,
+  .rent-app[data-rent-fleet] .rent-offer-list--home,
+  .rent-app[data-rent-card='rent_compact'] .rent-offer-list--guest,
+  .rent-app[data-rent-card='rent_compact'] .rent-offer-list--home,
+  .rent-app--graphite-drive .yd-fleet-grid,
+  .rent-app--graphite-drive[data-rent-card='rent_compact'] .yd-fleet-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    overflow-x: hidden;
+    box-sizing: border-box;
+  }
+
+  .rent-offer,
+  .rent-pick,
+  .rent-app--graphite-drive .yd-fleet-card,
+  .rent-offer-list > .pdw-click-block,
+  .yd-fleet-grid > .pdw-click-block {
+    min-width: 0;
+    max-width: 100%;
+    width: 100%;
+    box-sizing: border-box;
+    overflow: hidden;
+  }
+
+  .rent-offer-media,
+  .rent-pick-media,
+  .rent-app[data-rent-card] .rent-offer-media,
+  .rent-app--graphite-drive .yd-fleet-card-media {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    aspect-ratio: 16 / 10;
+    box-sizing: border-box;
+  }
+
+  .rent-offer-media img,
+  .rent-pick-media img,
+  .rent-app[data-rent-card] .rent-offer-media img,
+  .rent-app--graphite-drive .yd-fleet-card-media img {
+    width: 100%;
+    max-width: 100%;
+    height: 100%;
+    max-height: none;
+    object-fit: contain;
+    object-position: center;
+  }
+
+  .rent-offer-head,
+  .rent-offer-class,
+  .rent-offer-model,
+  .rent-pick-title,
+  .rent-app--graphite-drive .yd-fleet-card h3,
+  .rent-app--graphite-drive .yd-fleet-card-sub {
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+
+  .rent-offer-badge,
+  .rent-offer-specs,
+  .rent-pick-specs,
+  .rent-app--graphite-drive .yd-fleet-card-pills {
+    max-width: 100%;
+    min-width: 0;
+    flex-wrap: wrap;
+  }
+
+  .rent-offer-specs li,
+  .rent-pick-specs li,
+  .rent-app--graphite-drive .yd-fleet-card-pills li {
+    max-width: 100%;
+    min-width: 0;
+  }
+
+  .rent-offer-foot,
+  .rent-pick-foot,
+  .rent-app--graphite-drive .yd-fleet-card-buy,
+  .rent-app--graphite-drive .yd-fleet-card-foot {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+
+  .rent-offer-price-block,
+  .rent-app--graphite-drive .yd-fleet-card-price {
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+
+  .rent-offer-kicker {
+    white-space: nowrap;
+  }
+
+  .rent-offer-cta,
+  .rent-pick-cta,
+  .rent-app--graphite-drive .yd-fleet-card-cta {
+    flex: 0 0 auto;
+    max-width: 100%;
+    white-space: nowrap;
+  }
+
+  .rent-app[data-rent-card='rent_compact'] .rent-offer,
+  .rent-offer.rent-offer--compact,
+  .rent-pick--compact,
+  .rent-app--graphite-drive[data-rent-card='rent_compact'] .yd-fleet-card,
+  .rent-app--graphite-drive .yd-fleet-card--compact {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'badge'
+      'media'
+      'head'
+      'specs'
+      'foot';
+  }
+
+  .rent-app[data-rent-card='rent_compact'] .rent-offer-media,
+  .rent-app[data-rent-card='rent_compact'] .rent-offer-head,
+  .rent-app[data-rent-card='rent_compact'] .rent-offer-specs,
+  .rent-app[data-rent-card='rent_compact'] .rent-offer-foot,
+  .rent-app--graphite-drive[data-rent-card='rent_compact'] .yd-fleet-card-media,
+  .rent-app--graphite-drive[data-rent-card='rent_compact'] .yd-fleet-card-head,
+  .rent-app--graphite-drive[data-rent-card='rent_compact'] .yd-fleet-card-foot,
+  .rent-app--graphite-drive .yd-fleet-card--compact .yd-fleet-card-media,
+  .rent-app--graphite-drive .yd-fleet-card--compact .yd-fleet-card-head,
+  .rent-app--graphite-drive .yd-fleet-card--compact .yd-fleet-card-foot {
+    grid-column: 1;
+    grid-row: auto;
+  }
+
+  .rent-app[data-rent-card='rent_spec'] .rent-offer-specs,
+  .rent-pick--spec .rent-pick-specs,
+  .rent-app--graphite-drive[data-rent-card='rent_spec'] .yd-fleet-card-pills {
+    display: flex;
+    flex-wrap: wrap;
+    grid-template-columns: none;
+  }
+
+  /* Search, filters, services, newsletter, footer */
+  .rent-search,
+  .rent-search-row,
+  .rent-search-field,
+  .rent-book-card,
+  .rent-hero-booking-inner,
+  .rent-hero-booking-title,
+  .rent-hero-booking-copy,
+  .rent-pick-cats,
+  .rent-pick-toolbar,
+  .rent-pick-filters,
+  .rent-side-filters,
+  .rent-nl-shell,
+  .rent-nl-email-row,
+  .yd-search,
+  .yd-search-row,
+  .yd-hero,
+  .yd-nl-shell,
+  .yd-footer-inner {
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+
+  .rent-hero-booking-title,
+  .rent-hero-booking-copy,
+  .rent-app--flagship .rent-hero-booking-title,
+  .yd-hero h1 {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+
+  .rent-pick-cats,
+  .rent-app--flagship .rent-pick-cats,
+  .rent-app--graphite-drive .yd-fleet-cats {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+  }
+
+  .rent-phone-stage:not(.rent-phone-stage--desktop) .rent-svc-mosaic-grid,
+  .rent-svc-mosaic-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    overflow-x: hidden;
+    gap: 0.85rem;
+  }
+
+  .rent-phone-stage:not(.rent-phone-stage--desktop) .rent-svc-pane,
+  .rent-svc-pane {
+    flex: none;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+  }
+
+  .rent-nl-email-row,
+  .rent-nl-shell,
+  .yd-nl-email-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .rent-nl-submit,
+  .yd-nl-submit,
+  .rent-search-submit,
+  .yd-search-submit {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .sf-footer,
+  .sf-footer__inner,
+  .sf-footer__grid,
+  .yd-footer,
+  .yd-footer-inner {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    overflow-x: hidden;
+    box-sizing: border-box;
+  }
+
+  .sf-footer__aurora {
+    max-width: 100%;
+    right: 0;
+  }
+
+  .sf-footer__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Bottom dock stays inside the phone viewport / preview frame */
+  .rent-guest-dock {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    transform: none;
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+    padding-left: max(0.35rem, env(safe-area-inset-left, 0px));
+    padding-right: max(0.35rem, env(safe-area-inset-right, 0px));
+  }
+
+  .rent-guest-dock-item {
+    min-width: 0;
+    max-width: 100%;
+    padding: 0.3rem 0.12rem;
+  }
+
+  .rent-guest-dock-label {
+    display: block;
+    max-width: 100%;
+    overflow: visible;
+    text-overflow: unset;
+    white-space: normal;
+    text-align: center;
+    font-size: 0.58rem;
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+  }
+}
+
+@media (max-width: 640px) {
+  .rent-app--guest .rent-top-chip--wallet {
+    padding: 0.26rem 0.48rem 0.26rem 0.38rem;
+  }
+
+  .rent-app--guest .rent-brand-mark-name {
+    font-size: 0.86rem;
+  }
+
+  .rent-offer-foot,
+  .rent-pick-foot {
+    gap: 0.4rem;
+  }
+
+  .rent-offer-cta {
+    padding: 0.4rem 0.58rem;
+    font-size: 0.78rem;
+  }
+
+  .rent-guest-dock-label {
+    font-size: 0.55rem;
+  }
+}
