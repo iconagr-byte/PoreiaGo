@@ -3,6 +3,8 @@
  */
 import {
   isBusDemoHeroUrl,
+  OBSOLETE_RENT_GUEST_HERO_TITLES,
+  RENT_GUEST_HERO,
   RENT_GUEST_HERO_BENEFITS,
   RENT_GUEST_HERO_IMAGE,
   resolveRentGuestHeroBenefits,
@@ -51,6 +53,15 @@ console.assert(
 console.assert(
   isBusDemoHeroUrl('/uploads/office-hero.jpg') === false,
   'custom upload ok',
+);
+
+console.assert(
+  RENT_GUEST_HERO.title === 'Ενοικίαση για το εξαιρετικό',
+  'flagship guest title',
+);
+console.assert(
+  OBSOLETE_RENT_GUEST_HERO_TITLES.has('Ενοικίαση αυτοκινήτου'),
+  'legacy guest title remaps',
 );
 
 console.log('rentGuestHero: OK');

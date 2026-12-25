@@ -56,27 +56,24 @@ import RentalInstallPrompt from '../components/rental/RentalInstallPrompt.jsx';
 import RentalCustomerCalendar from '../components/rental/RentalCustomerCalendar.jsx';
 import RentalWalletPanel from '../components/rental/RentalWalletPanel.jsx';
 import RentWalletCheckInBand from '../components/rental/RentWalletCheckInBand.jsx';
-import RentGuestLandingExtras from '../components/rental/RentGuestLandingExtras.jsx';
 import RentGuestHero from '../components/rental/RentGuestHero.jsx';
 import RentBookingSearchBar from '../components/rental/RentBookingSearchBar.jsx';
 import RentGuestDock from '../components/rental/RentGuestDock.jsx';
 import RentServicesMosaic from '../components/rental/RentServicesMosaic.jsx';
 import RentNewsletterStrip from '../components/rental/RentNewsletterStrip.jsx';
 import RentGuestTopActions from '../components/rental/RentGuestTopActions.jsx';
+import RentFlagshipStory from '../components/rental/RentFlagshipStory.jsx';
 import { PreviewDesignModeProvider, usePreviewDesignMode } from '../components/storefront/preview/PreviewDesignMode.jsx';
 import RentOfferCard from '../components/rental/RentOfferCard.jsx';
 import RentFleetFilterSidebar from '../components/rental/RentFleetFilterSidebar.jsx';
 import RentVehicleDetailSheet from '../components/rental/RentVehicleDetailSheet.jsx';
 import RentBrandMark from '../components/rental/RentBrandMark.jsx';
-import PlatformRentContractsSession from '../components/marketing/PlatformRentContractsSession.jsx';
-import RentShowcaseHub from '../components/marketing/RentShowcaseHub.jsx';
-import RentCapabilitiesSession from '../components/marketing/RentCapabilitiesSession.jsx';
-import { isPlatformMarketingHost } from '../lib/platform/tenantHost.js';
 import { officeStorageKey } from '../lib/admin/officeTenantStore.js';
 import StorefrontFooter from '../components/storefront/StorefrontFooter.jsx';
 import LoginPage from './LoginPage.jsx';
 import '../styles/wallet-pass.css';
 import '../styles/rental-pwa.css';
+import '../styles/rent-flagship.css';
 
 const PREFERRED_VEHICLE_ID_KEY = 'rent_preferred_vehicle_id_v1';
 
@@ -445,7 +442,7 @@ function RentalGuestPreviewApp({ onRequireLogin, onPickVehicle } = {}) {
     <RentLiveThemeSync />
     <div className={`rent-phone-stage${isMobile ? '' : ' rent-phone-stage--desktop'}`}>
       <div
-        className="rent-app rent-app--guest"
+        className="rent-app rent-app--guest rent-app--flagship"
         data-rent-theme={rentTheme.themeId}
         data-rent-hero={rentTheme.heroStyle}
         data-rent-header={rentTheme.headerStyle}
@@ -475,10 +472,6 @@ function RentalGuestPreviewApp({ onRequireLogin, onPickVehicle } = {}) {
         </header>
 
         <main className="rent-home rent-home--guest-land">
-          {isPlatformMarketingHost() ? (
-            <RentShowcaseHub brandLabel={branding.brandLabel} />
-          ) : null}
-
           {/* Search + fleet as one middle booking unit (not split by marketing). */}
           <div className="rent-book-mid" aria-label="Αναζήτηση και στόλος">
             <RentGuestHero
@@ -692,6 +685,12 @@ function RentalGuestPreviewApp({ onRequireLogin, onPickVehicle } = {}) {
                 </section>
               </div>
 
+              <RentFlagshipStory
+                brandLabel={branding.brandLabel}
+                fleetCount={homeFleet.length}
+                pickupLocations={pickupLocations}
+                footerAddress={footerAddress}
+              />
               {/* Office-configurable story panes — below fleet, coastal (not Hertz). */}
               <RentServicesMosaic appearance={siteAppearance} />
               {/* Newsletter CTA — photo + seafoam form under mosaic. */}
@@ -699,24 +698,7 @@ function RentalGuestPreviewApp({ onRequireLogin, onPickVehicle } = {}) {
             </div>
           </div>
 
-          {/* Platform marketing only — never on tenant office /rent. */}
-          {isPlatformMarketingHost() ? (
-            <>
-              <RentCapabilitiesSession />
-              <PlatformRentContractsSession />
-              <div className="rent-home-stack rent-home-stack--landing">
-                <RentGuestLandingExtras
-                  brandLabel={branding.brandLabel}
-                  onRequireLogin={onRequireLogin}
-                  onStartSearch={() => {
-                    document
-                      .getElementById('rent-guest-search')
-                      ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                  }}
-                />
-              </div>
-            </>
-          ) : null}
+          {/* Flagship /rent stays booking-first on every host, including poreiago.com. */}
 
           {/* Full office footer — legal, contact, copyright + discreet staff login. */}
           <RentStudioFooter>

@@ -8,6 +8,8 @@ import { isPlatformMarketingHost } from '../../lib/platform/tenantHost.js';
 const BOOKING_NAV_ITEMS = [
   { id: 'rent-guest-search', el: 'Αναζήτηση', en: 'Search', icon: 'search' },
   { id: 'rent-guest-fleet', el: 'Στόλος', en: 'Fleet', icon: 'directions_car' },
+  { id: 'rent-flagship-highlights', el: 'Highlights', en: 'Highlights', icon: 'auto_awesome' },
+  { id: 'rent-flagship-included', el: 'Τι περιλαμβάνεται', en: 'What’s included', icon: 'grid_view' },
 ];
 
 const MARKETING_NAV_ITEMS = [

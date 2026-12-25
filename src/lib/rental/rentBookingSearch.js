@@ -10,14 +10,21 @@ export const RENT_BOOKING_PREFS_KEY = 'rent_booking_prefs_v1';
  *   officeName?: string,
  *   footerAddress?: string,
  *   pickupLocations?: string[],
+ *   lang?: string,
  * }} office
  */
 export function buildRentLocationOptions(office = {}) {
-  const brand = String(office.brandLabel || office.officeName || 'Γραφείο').trim() || 'Γραφείο';
+  const en = office.lang === 'en';
+  const officeWord = en ? 'Office' : 'Γραφείο';
+  const brand = String(office.brandLabel || office.officeName || officeWord).trim() || officeWord;
   const address = String(office.footerAddress || '').trim();
   // Guest UI shows «Γραφείο» like Hertz network field; extras come from admin pickups.
   const officeValue = 'Γραφείο';
-  const officeLabel = address ? `Γραφείο — ${address}` : brand !== 'Γραφείο' ? `Γραφείο · ${brand}` : 'Γραφείο';
+  const officeLabel = address
+    ? `${officeWord} — ${address}`
+    : brand !== 'Γραφείο' && brand !== 'Office'
+      ? `${officeWord} · ${brand}`
+      : officeWord;
 
   const options = [
     {
@@ -25,7 +32,7 @@ export function buildRentLocationOptions(office = {}) {
       label: officeLabel,
       value: officeValue,
       kind: 'office',
-      hint: address || 'Κύριο σημείο γραφείου',
+      hint: address || (en ? 'Main office point' : 'Κύριο σημείο γραφείου'),
     },
   ];
 
@@ -44,7 +51,7 @@ export function buildRentLocationOptions(office = {}) {
       label,
       value: label,
       kind: 'extra',
-      hint: 'Σημείο παραλαβής / παράδοσης',
+      hint: en ? 'Pickup / drop-off point' : 'Σημείο παραλαβής / παράδοσης',
     });
   });
 

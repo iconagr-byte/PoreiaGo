@@ -11,11 +11,22 @@ export function isBusDemoHeroUrl(url) {
 }
 
 export const RENT_GUEST_HERO = {
-  title: 'Ενοικίαση αυτοκινήτου',
-  titleAccent: 'στον στόλο του γραφείου',
+  title: 'Ενοικίαση για το εξαιρετικό',
+  titleAccent: 'από το αεροδρόμιο στην ακτή',
   subtitle: '',
-  tagline: 'Ο στόλος του γραφείου σας, έτοιμος για κράτηση.',
+  tagline: 'Σύγχρονος στόλος, διαφανείς τιμές και ψηφιακό My Wallet.',
 };
+
+/** Previous stock guest headlines — treat as defaults so tenants inherit the flagship copy. */
+export const OBSOLETE_RENT_GUEST_HERO_TITLES = new Set([
+  'Ενοικίαση αυτοκινήτου',
+  'Car rental',
+]);
+
+export const OBSOLETE_RENT_GUEST_HERO_ACCENTS_STOCK = new Set([
+  'στον στόλο του γραφείου',
+  'from the office fleet',
+]);
 
 /** Trust line under the headline — optional; book-first hero hides these. */
 export const RENT_GUEST_HERO_BENEFITS = [
