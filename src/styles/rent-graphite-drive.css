@@ -728,8 +728,7 @@
 
 .rent-app--graphite-drive .yd-hero-cta,
 .rent-app--graphite-drive .yd-feature-cta,
-.rent-app--graphite-drive .yd-highlight-cta,
-.rent-app--graphite-drive .yd-fleet-card-cta {
+.rent-app--graphite-drive .yd-highlight-cta {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -945,7 +944,7 @@
 .rent-app--graphite-drive .yd-fleet {
   background: #2e3440;
   color: #ffffff;
-  padding: 2.5rem max(1.25rem, calc((100% - 1180px) / 2)) 2.75rem;
+  padding: 2.5rem max(1.25rem, calc((100% - 1280px) / 2)) 2.75rem;
 }
 
 .rent-app--graphite-drive .yd-fleet-cats {
@@ -975,96 +974,280 @@
 
 .rent-app--graphite-drive .yd-fleet-grid {
   grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.25rem;
 }
 
 .rent-app--graphite-drive .yd-fleet-card {
-  background: #ffffff;
-  color: #232730;
-  border-radius: 16px;
+  position: relative;
+  isolation: isolate;
   overflow: hidden;
-  border: 1px solid #e6e8ee;
-  box-shadow: 0 8px 22px rgba(35, 39, 48, 0.18);
   display: flex;
   flex-direction: column;
-}
-
-.rent-app--graphite-drive .yd-fleet-card-media {
-  border: 0;
-  background: #f3f3f4;
-  min-height: 160px;
+  min-height: 430px;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: #ffffff;
   cursor: pointer;
-  padding: 0.75rem;
+  background:
+    radial-gradient(ellipse 78% 62% at 62% 48%, #6f7a84 0%, #4e5863 34%, rgba(28, 32, 38, 0.2) 68%),
+    linear-gradient(180deg, #16191e 0%, #1c2026 48%, #16191e 100%);
+  box-shadow: 0 16px 36px rgba(8, 10, 14, 0.38);
+  transition:
+    transform 180ms ease,
+    border-color 180ms ease,
+    box-shadow 180ms ease;
 }
 
-.rent-app--graphite-drive .yd-fleet-card-media img {
-  width: 100%;
-  height: 150px;
-  object-fit: contain;
-  display: block;
+.rent-app--graphite-drive .yd-fleet-card:hover,
+.rent-app--graphite-drive .yd-fleet-card:focus-visible {
+  transform: translateY(-4px);
+  border-color: rgba(255, 255, 255, 0.22);
+  box-shadow:
+    0 22px 42px rgba(8, 10, 14, 0.48),
+    0 0 0 1px rgba(255, 255, 255, 0.12);
+  outline: none;
 }
 
-.rent-app--graphite-drive .yd-fleet-card-body {
-  padding: 0.9rem 1rem 1.1rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.55rem;
-  flex: 1;
+.rent-app--graphite-drive .yd-fleet-card-head {
+  position: relative;
+  z-index: 2;
+  padding: 1.05rem 1.1rem 0.35rem;
 }
 
 .rent-app--graphite-drive .yd-fleet-card h3 {
   margin: 0;
-  font-size: 1.05rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.4rem;
+  color: #ffffff;
+  font-size: 1.02rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  line-height: 1.2;
+}
+
+.rent-app--graphite-drive .yd-fleet-card h3 em {
+  font-style: normal;
+  font-weight: 500;
+  font-size: 0.78rem;
+  letter-spacing: 0;
+  text-transform: none;
+  color: rgba(236, 240, 244, 0.78);
+}
+
+.rent-app--graphite-drive .yd-fleet-card-sub {
+  margin: 0.28rem 0 0;
+  color: rgba(226, 232, 238, 0.78);
+  font-size: 0.8rem;
+  font-weight: 500;
 }
 
 .rent-app--graphite-drive .yd-fleet-card-pills {
+  list-style: none;
   display: flex;
   flex-wrap: wrap;
   gap: 0.35rem;
-}
-
-.rent-app--graphite-drive .yd-fleet-card-pills span {
-  background: #f1f1f3;
-  border-radius: 999px;
-  padding: 0.2rem 0.55rem;
-  font-size: 0.75rem;
-  font-weight: 700;
-}
-
-.rent-app--graphite-drive .yd-fleet-card-specs {
-  list-style: none;
-  margin: 0;
+  margin: 0.7rem 0 0;
   padding: 0;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.35rem 0.6rem;
-  color: var(--yd-muted);
-  font-size: 0.85rem;
 }
 
-.rent-app--graphite-drive .yd-fleet-card-specs li {
-  display: flex;
+.rent-app--graphite-drive .yd-fleet-card-pills li {
+  display: inline-flex;
   align-items: center;
-  gap: 0.3rem;
+  gap: 0.24rem;
+  max-width: 100%;
+  padding: 0.2rem 0.5rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(15, 18, 23, 0.55);
+  color: rgba(244, 247, 250, 0.92);
+  font-size: 0.7rem;
+  font-weight: 650;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+.rent-app--graphite-drive .yd-fleet-card-pills li span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rent-app--graphite-drive .yd-fleet-card-pills .material-symbols-outlined {
+  font-size: 0.95rem;
+  color: rgba(232, 237, 242, 0.88);
+}
+
+.rent-app--graphite-drive .yd-fleet-card-media {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  display: grid;
+  place-items: center;
+  min-height: 204px;
+  margin: 0.05rem 0.15rem 0;
+  overflow: hidden;
+}
+
+.rent-app--graphite-drive .yd-fleet-card-media::before,
+.rent-app--graphite-drive .yd-fleet-card-media::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 28%;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.rent-app--graphite-drive .yd-fleet-card-media::before {
+  top: 0;
+  background: linear-gradient(180deg, rgba(22, 25, 30, 0.72), transparent);
+}
+
+.rent-app--graphite-drive .yd-fleet-card-media::after {
+  bottom: 0;
+  background: linear-gradient(0deg, rgba(22, 25, 30, 0.82), transparent);
+}
+
+.rent-app--graphite-drive .yd-fleet-card-media img {
+  width: 100%;
+  height: 204px;
+  display: block;
+  object-fit: contain;
+  object-position: center;
+  transform: scale(1);
+  transition: transform 220ms ease;
+  filter: drop-shadow(0 18px 18px rgba(0, 0, 0, 0.38));
+}
+
+.rent-app--graphite-drive .yd-fleet-card-media.is-photo img {
+  object-fit: cover;
+  height: 214px;
+  width: calc(100% + 1.4rem);
+  max-width: none;
+  margin-inline: -0.7rem;
+  border-radius: 0;
+  filter: none;
+  -webkit-mask-image: radial-gradient(ellipse 68% 64% at 50% 50%, #000 34%, rgba(0, 0, 0, 0.72) 58%, transparent 78%);
+  mask-image: radial-gradient(ellipse 68% 64% at 50% 50%, #000 34%, rgba(0, 0, 0, 0.72) 58%, transparent 78%);
+}
+
+.rent-app--graphite-drive .yd-fleet-card:hover .yd-fleet-card-media img,
+.rent-app--graphite-drive .yd-fleet-card:focus-visible .yd-fleet-card-media img {
+  transform: scale(1.045);
+}
+
+.rent-app--graphite-drive .yd-fleet-card-media .material-symbols-outlined {
+  font-size: 4.2rem;
+  color: rgba(255, 255, 255, 0.28);
+}
+
+.rent-app--graphite-drive .yd-fleet-card-foot {
+  position: relative;
+  z-index: 2;
+  padding: 0.35rem 1.05rem 1.05rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.rent-app--graphite-drive .yd-fleet-card-perk {
+  margin: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.35rem;
+  color: rgba(226, 232, 238, 0.82);
+  font-size: 0.76rem;
+  line-height: 1.35;
+}
+
+.rent-app--graphite-drive .yd-fleet-card-perk span:first-child {
+  color: #3dcc7a;
+  font-weight: 800;
+}
+
+.rent-app--graphite-drive .yd-fleet-card-buy {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.7rem;
 }
 
 .rent-app--graphite-drive .yd-fleet-card-price {
-  margin: 0.2rem 0 0;
+  margin: 0;
   display: flex;
-  justify-content: space-between;
-  align-items: baseline;
+  flex-direction: column;
+  gap: 0.12rem;
+  min-width: 0;
+}
+
+.rent-app--graphite-drive .yd-fleet-card-price strong {
+  color: #ffffff;
+  font-size: 1.18rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.rent-app--graphite-drive .yd-fleet-card-price strong span {
+  margin-left: 0.2rem;
+  font-size: 0.78rem;
+  font-weight: 650;
+  color: rgba(236, 240, 244, 0.82);
+}
+
+.rent-app--graphite-drive .yd-fleet-card-price em {
+  font-style: normal;
+  color: rgba(186, 194, 204, 0.88);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.rent-app--graphite-drive .yd-fleet-card-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.28rem;
+  flex-shrink: 0;
 }
 
 .rent-app--graphite-drive .yd-fleet-card-cta {
-  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+  font: inherit;
+  font-weight: 750;
+  font-size: 0.8rem;
+  border-radius: 999px;
+  padding: 0.48rem 0.85rem;
+  cursor: pointer;
+  backdrop-filter: blur(6px);
+}
+
+.rent-app--graphite-drive .yd-fleet-card-cta:hover {
+  background: rgba(255, 255, 255, 0.18);
+  border-color: rgba(255, 255, 255, 0.32);
 }
 
 .rent-app--graphite-drive .yd-fleet-card-more {
   border: 0;
   background: transparent;
-  color: var(--yd-slate);
+  color: rgba(214, 220, 228, 0.78);
   font: inherit;
-  font-weight: 700;
+  font-size: 0.72rem;
+  font-weight: 650;
   cursor: pointer;
+  padding: 0.35rem 0.15rem;
+  min-height: 32px;
+}
+
+.rent-app--graphite-drive .yd-fleet-card-more:hover {
+  color: #ffffff;
 }
 
 .rent-app--graphite-drive .yd-fleet-all {
@@ -1637,13 +1820,16 @@
   .rent-app--graphite-drive .yd-search-row.has-dropoff,
   .rent-app--graphite-drive .yd-feature-grid,
   .rent-app--graphite-drive .yd-tile-grid,
-  .rent-app--graphite-drive .yd-fleet-grid,
   .rent-app--graphite-drive .yd-trust-grid,
   .rent-app--graphite-drive .yd-locations,
   .rent-app--graphite-drive .yd-nl-shell,
   .rent-app--graphite-drive .yd-footer-inner,
   .rent-app--graphite-drive .yd-highlight {
     grid-template-columns: 1fr;
+  }
+
+  .rent-app--graphite-drive .yd-fleet-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .rent-app--graphite-drive .yd-search-toolbar {
@@ -1667,7 +1853,6 @@
   }
 
   .rent-app--graphite-drive .yd-search-submit,
-  .rent-app--graphite-drive .yd-fleet-card-cta,
   .rent-app--graphite-drive .yd-hero-cta {
     width: 100%;
   }
@@ -1686,6 +1871,20 @@
 
   .rent-app--graphite-drive .yd-footer {
     padding-top: 4.25rem;
+  }
+}
+
+@media (max-width: 700px) {
+  .rent-app--graphite-drive .yd-fleet-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .rent-app--graphite-drive .yd-fleet-card {
+    min-height: 400px;
+  }
+
+  .rent-app--graphite-drive .yd-fleet-card-buy {
+    flex-wrap: wrap;
   }
 }
 
