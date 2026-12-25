@@ -720,48 +720,107 @@
     #0e1116;
 }
 
-/* —— Mosaic, newsletter, footer, dock —— */
+/* —— Mosaic + newsletter: COROS crisp light editorial band —— */
 .rent-app--flagship .rent-svc-mosaic {
-  --svc-ink: #f4f7f8;
-  --svc-foam: #0e1116;
-  --svc-line: rgba(255, 255, 255, 0.08);
-  background: #090b0e;
-  border-top: 1px solid var(--rent-flagship-line);
-  color: #f4f7f8;
+  --svc-ink: #0f1115;
+  --svc-muted: #4b5563;
+  --svc-foam: #f5f5f5;
+  --svc-line: #e5e7eb;
+  --svc-teal: #0d9488;
+  background: #f5f5f5;
+  border-top: 0;
+  color: #0f1115;
+  padding-top: 3.25rem;
+  padding-bottom: 2.25rem;
 }
 
-.rent-app--flagship .rent-svc-mosaic-title,
-.rent-app--flagship .rent-svc-mosaic-lead,
 .rent-app--flagship .rent-svc-mosaic-kicker {
-  color: #f4f7f8;
+  color: #4b5563;
+  letter-spacing: 0.16em;
+}
+
+.rent-app--flagship .rent-svc-mosaic-title {
+  color: #0f1115;
+  font-weight: 750;
+  letter-spacing: -0.04em;
+}
+
+.rent-app--flagship .rent-svc-mosaic-lead {
+  color: #4b5563;
 }
 
 .rent-app--flagship .rent-svc-pane-link {
-  background: #0e1116;
-  border-color: var(--rent-flagship-line);
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
   box-shadow: none;
-  color: #f4f7f8;
+  color: #0f1115;
 }
 
 .rent-app--flagship .rent-svc-pane-link:hover,
 .rent-app--flagship .rent-svc-pane-link:focus-visible {
-  border-color: rgba(20, 184, 166, 0.35);
-  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.28);
+  border-color: #cfd4dc;
+  box-shadow: 0 10px 28px rgba(15, 17, 21, 0.08);
+  transform: translateY(-2px);
 }
 
-.rent-app--flagship .rent-svc-pane-copy h3,
-.rent-app--flagship .rent-svc-pane-copy p,
-.rent-app--flagship .rent-svc-pane-cta {
-  color: #f4f7f8;
+.rent-app--flagship .rent-svc-pane-media {
+  background: #f0f1f3;
+}
+
+.rent-app--flagship .rent-svc-pane-media::after {
+  background: linear-gradient(
+    180deg,
+    rgba(15, 17, 21, 0.08) 0%,
+    transparent 38%,
+    transparent 100%
+  );
+}
+
+.rent-app--flagship .rent-svc-pane-copy h3 {
+  color: #0f1115;
 }
 
 .rent-app--flagship .rent-svc-pane-copy p {
-  color: rgba(244, 247, 248, 0.68);
+  color: #4b5563;
+}
+
+.rent-app--flagship .rent-svc-pane-cta {
+  color: #0d9488;
 }
 
 .rent-app--flagship .rent-svc-pane-index {
-  background: rgba(9, 11, 14, 0.72);
-  color: #f4f7f8;
+  min-width: 2rem;
+  padding: 0.22rem 0.42rem;
+  border-radius: 4px;
+  background: #0f1115;
+  color: #ffffff;
+  letter-spacing: 0.08em;
+  backdrop-filter: none;
+}
+
+.rent-app--flagship .rent-svc-detail-card {
+  border-radius: 12px;
+  border-color: #e5e7eb;
+  background: #ffffff;
+  color: #0f1115;
+}
+
+.rent-app--flagship .rent-svc-detail-body h3,
+.rent-app--flagship .rent-svc-detail-lead,
+.rent-app--flagship .rent-svc-detail-text {
+  color: #0f1115;
+}
+
+.rent-app--flagship .rent-svc-detail-lead,
+.rent-app--flagship .rent-svc-detail-text {
+  color: #4b5563;
+}
+
+.rent-app--flagship .rent-svc-detail-cta {
+  border-radius: 8px;
+  background: #0f1115;
+  color: #ffffff;
 }
 
 .rent-app--flagship .rent-sheet,
@@ -772,19 +831,109 @@
 }
 
 .rent-app--flagship .rent-nl {
-  background: #090b0e;
+  --rent-nl-ink: #0f1115;
+  --rent-nl-muted: #4b5563;
+  --rent-nl-panel: #ffffff;
+  --rent-nl-line: #e5e7eb;
+  --rent-nl-field: #ffffff;
+  background: #f5f5f5;
+  color: #0f1115;
+  padding-top: 0.35rem;
+  padding-bottom: 3rem;
 }
 
-.rent-app--flagship .rent-nl-shell,
+.rent-app--flagship .rent-nl-shell {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  max-width: 72rem;
+  border-radius: 10px;
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  box-shadow: none;
+  color: #0f1115;
+}
+
+.rent-app--flagship .rent-nl-media {
+  background: #f0f1f3;
+  min-height: 280px;
+}
+
 .rent-app--flagship .rent-nl-panel {
-  background: #0e1116;
-  border: 1px solid var(--rent-flagship-line);
-  color: #f4f7f8;
+  background: #ffffff;
+  border: 0;
+  color: #0f1115;
 }
 
-.rent-app--flagship .rent-nl-title,
+.rent-app--flagship .rent-nl-title {
+  color: #0f1115;
+  font-weight: 750;
+  letter-spacing: -0.035em;
+}
+
 .rent-app--flagship .rent-nl-email-label {
-  color: #f4f7f8;
+  color: #4b5563;
+}
+
+.rent-app--flagship .rent-nl-email-field input {
+  border: 1px solid #e5e7eb;
+  border-radius: 6px;
+  color: #0f1115;
+  background: #ffffff;
+}
+
+.rent-app--flagship .rent-nl-email-field input::placeholder {
+  color: #9ca3af;
+}
+
+.rent-app--flagship .rent-nl-email-field input:focus {
+  border-color: #0f1115;
+  box-shadow: 0 0 0 3px rgba(15, 17, 21, 0.08);
+}
+
+.rent-app--flagship .rent-nl-submit {
+  border: 1px solid #0f1115;
+  border-radius: 6px;
+  background: #0f1115;
+  color: #ffffff;
+}
+
+.rent-app--flagship .rent-nl-submit:hover:not(:disabled) {
+  background: #111315;
+  color: #ffffff;
+}
+
+.rent-app--flagship .rent-nl-consent {
+  color: #4b5563;
+}
+
+.rent-app--flagship .rent-nl-consent a {
+  color: #0f1115;
+}
+
+.rent-app--flagship .rent-nl-consent a:hover {
+  color: #0d9488;
+}
+
+.rent-app--flagship .rent-nl-consent input {
+  accent-color: #0d9488;
+}
+
+.rent-app--flagship .rent-nl-success {
+  color: #0d9488;
+}
+
+@media (max-width: 860px) {
+  .rent-app--flagship .rent-nl-shell {
+    grid-template-columns: 1fr;
+  }
+
+  .rent-app--flagship .rent-nl-media {
+    min-height: 190px;
+  }
+}
+
+/* Mobile landing stack uses a 0.85rem grid gap; collapse it so the light band stays continuous. */
+.rent-phone-stage:not(.rent-phone-stage--desktop) .rent-app--flagship .rent-home-stack--book-mid {
+  gap: 0;
 }
 
 .rent-app--flagship .sf-footer {
