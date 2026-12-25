@@ -122,7 +122,6 @@ export default function SettingsHub({
     <div id="settings-hub-top" className="settings-hub w-full scroll-mt-4">
       <div className="flex flex-col lg:flex-row gap-3 lg:gap-4 items-start justify-start">
         {/* Secondary settings rail — sticky + collapse (top-right) for more canvas */}
-        {designMode && !railOpen ? null : (
         <AdminResizableRail
           storageKey="poreiago_settings_hub_rail_w"
           defaultWidth={336}
@@ -280,7 +279,6 @@ export default function SettingsHub({
             </div>
           </div>
         </AdminResizableRail>
-        )}
 
         {/* Panel content */}
         <AdminMenuFade panelKey={tab || defaultTab} className="min-w-0 flex-1 space-y-5 w-full">
