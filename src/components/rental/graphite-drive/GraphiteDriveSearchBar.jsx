@@ -13,6 +13,7 @@ import {
 } from '../../../lib/rental/rentBookingSearch.js';
 import RentLocationPicker from '../RentLocationPicker.jsx';
 import { useRentLang } from '../../../hooks/useRentLang.js';
+import { rentDurationDays, rentDurationLabel } from './graphiteDriveDuration.js';
 
 function splitDateTime(value) {
   if (!value || !value.includes('T')) return { date: '', time: '10:00' };
@@ -23,6 +24,52 @@ function splitDateTime(value) {
 function mergeDateTime(date, time) {
   if (!date) return '';
   return `${date}T${(time || '10:00').slice(0, 5)}`;
+}
+
+function DateTimeCard({
+  kicker,
+  dateId,
+  dateValue,
+  timeValue,
+  dateLabel,
+  timeLabel,
+  prompt,
+  dateRef,
+  onDate,
+  onTime,
+}) {
+  return (
+    <label className={`yd-search-leg${prompt ? ' is-prompt' : ''}`}>
+      <span className="yd-search-kicker">{kicker}</span>
+      <span className="yd-search-leg-split">
+        <span className="yd-search-leg-field">
+          <span className="material-symbols-outlined" aria-hidden>
+            calendar_month
+          </span>
+          <input
+            ref={dateRef}
+            id={dateId}
+            type="date"
+            value={dateValue}
+            onChange={(e) => onDate(e.target.value)}
+            aria-label={dateLabel}
+          />
+        </span>
+        <span className="yd-search-leg-divider" aria-hidden />
+        <span className="yd-search-leg-field">
+          <span className="material-symbols-outlined" aria-hidden>
+            schedule
+          </span>
+          <input
+            type="time"
+            value={timeValue}
+            onChange={(e) => onTime(e.target.value)}
+            aria-label={timeLabel}
+          />
+        </span>
+      </span>
+    </label>
+  );
 }
 
 /**
@@ -63,11 +110,15 @@ export default function GraphiteDriveSearchBar({
   const [endTime, setEndTime] = useState(
     () => initialPrefs.end_time || defaultReturnDateTime(initialPrefs.start_time || fallbackStart),
   );
+  const [promoDraft, setPromoDraft] = useState(() => initialPrefs.promo_code || '');
   const [promoCode, setPromoCode] = useState(() => initialPrefs.promo_code || '');
+  const [promoNote, setPromoNote] = useState('');
   const [error, setError] = useState('');
   const [datesPrompt, setDatesPrompt] = useState('');
   const [datesFocus, setDatesFocus] = useState(false);
+  const [appliedPreferred, setAppliedPreferred] = useState(() => String(preferredPickup || '').trim());
   const pickupDateRef = useRef(null);
+  const promoInputRef = useRef(null);
   const location = useLocation();
   const ctaLabel = String(submitLabel || '').trim() || t('yd_find_car');
 
@@ -85,7 +136,8 @@ export default function GraphiteDriveSearchBar({
       : resolvedPickup
     : resolvedPickup;
   const dropoffEnabled = showDropoffToggle && differentDropoff;
-  const promoEnabled = showPromo && promoOpen;
+  const durationDays = rentDurationDays(startTime, endTime);
+  const durationText = rentDurationLabel(durationDays, t);
 
   const showDatesPrompt = (message) => {
     const text = String(message || RENT_NEED_DATES_DEFAULT_MESSAGE).trim();
@@ -117,8 +169,49 @@ export default function GraphiteDriveSearchBar({
     return () => window.removeEventListener(RENT_NEED_DATES_EVENT, onNeed);
   }, [location.search, location.hash]);
 
+  const preferredNext = String(preferredPickup || '').trim();
+  if (
+    preferredNext &&
+    preferredNext !== appliedPreferred &&
+    locationValues.has(preferredNext)
+  ) {
+    setAppliedPreferred(preferredNext);
+    setPickupLocation(preferredNext);
+    if (!differentDropoff) setDropoffLocation(preferredNext);
+  }
+
+  useEffect(() => {
+    if (!promoOpen) return undefined;
+    const timer = window.setTimeout(() => promoInputRef.current?.focus?.(), 40);
+    return () => window.clearTimeout(timer);
+  }, [promoOpen]);
+
   const pickupParts = splitDateTime(startTime);
   const returnParts = splitDateTime(endTime);
+
+  const openNetworkPicker = () => {
+    const trigger = document.getElementById('rent-pickup-location');
+    if (trigger) {
+      trigger.click();
+      return;
+    }
+    onOpenNetwork?.();
+  };
+
+  const applyPromo = () => {
+    const next = String(promoDraft || '').trim();
+    setPromoCode(next);
+    writeRentBookingPrefs({ promo_code: next });
+    setPromoNote(next ? t('yd_promo_applied') : '');
+  };
+
+  const clearPromo = () => {
+    setPromoDraft('');
+    setPromoCode('');
+    setPromoNote('');
+    writeRentBookingPrefs({ promo_code: '' });
+    setPromoOpen(false);
+  };
 
   const handleSubmit = (e) => {
     e?.preventDefault?.();
@@ -137,12 +230,16 @@ export default function GraphiteDriveSearchBar({
     }
 
     const drop = dropoffEnabled ? resolvedDropoff || resolvedPickup : resolvedPickup;
+    const appliedPromo = showPromo ? String(promoOpen ? promoDraft || promoCode : promoCode || '').trim() : '';
+    if (showPromo && promoOpen) {
+      setPromoCode(appliedPromo);
+    }
     const prefs = writeRentBookingPrefs({
       pickup_location: resolvedPickup.trim(),
       dropoff_location: String(drop || resolvedPickup).trim(),
       start_time: startTime,
       end_time: endTime,
-      promo_code: promoEnabled ? String(promoCode || '').trim() : '',
+      promo_code: appliedPromo,
       one_way: dropoffEnabled,
     });
     setDatesPrompt('');
@@ -174,22 +271,38 @@ export default function GraphiteDriveSearchBar({
           </div>
         ) : null}
 
-        {showDropoffToggle ? (
-          <label className="yd-search-toggle">
-            <input
-              type="checkbox"
-              checked={differentDropoff}
-              onChange={(e) => {
-                const on = e.target.checked;
+        <div className="yd-search-toolbar">
+          {showDropoffToggle ? (
+            <button
+              type="button"
+              className={`yd-switch${differentDropoff ? ' is-on' : ''}`}
+              role="switch"
+              aria-checked={differentDropoff}
+              onClick={() => {
+                const on = !differentDropoff;
                 setDifferentDropoff(on);
                 if (!on) setDropoffLocation(resolvedPickup);
               }}
-            />
-            <span>{t('yd_return_elsewhere')}</span>
-          </label>
-        ) : null}
+            >
+              <span className="yd-switch-track" aria-hidden>
+                <span className="yd-switch-thumb" />
+              </span>
+              <span>{t('yd_return_elsewhere')}</span>
+            </button>
+          ) : (
+            <span />
+          )}
+          {durationText ? (
+            <span className="yd-duration" aria-live="polite">
+              <span className="material-symbols-outlined" aria-hidden>
+                date_range
+              </span>
+              {durationText}
+            </span>
+          ) : null}
+        </div>
 
-        <div className="yd-search-row">
+        <div className={`yd-search-row${dropoffEnabled ? ' has-dropoff' : ''}`}>
           <div className="yd-search-place">
             <span className="yd-search-kicker">{t('pickup_point')}</span>
             <div className="yd-search-place-row">
@@ -206,7 +319,8 @@ export default function GraphiteDriveSearchBar({
               <button
                 type="button"
                 className="yd-search-network"
-                onClick={() => onOpenNetwork?.()}
+                onClick={openNetworkPicker}
+                aria-haspopup="listbox"
               >
                 <span className="material-symbols-outlined" aria-hidden>
                   location_on
@@ -216,7 +330,7 @@ export default function GraphiteDriveSearchBar({
             </div>
           </div>
 
-          {dropoffEnabled ? (
+          <div className={`yd-search-dropoff${dropoffEnabled ? ' is-open' : ''}`}>
             <div className="yd-search-place">
               <span className="yd-search-kicker">{t('return_point')}</span>
               <RentLocationPicker
@@ -227,91 +341,97 @@ export default function GraphiteDriveSearchBar({
                 onChange={setDropoffLocation}
               />
             </div>
-          ) : null}
+          </div>
 
-          <label className={`yd-search-leg${datesFocus ? ' is-prompt' : ''}`}>
-            <span className="yd-search-kicker">{t('pickup')}</span>
-            <span className="yd-search-leg-inputs">
-              <input
-                ref={pickupDateRef}
-                id="rent-pickup-date"
-                type="date"
-                value={pickupParts.date}
-                onChange={(e) => {
-                  const next = mergeDateTime(e.target.value, pickupParts.time);
-                  setStartTime(next);
-                  if (endTime && next && new Date(endTime) <= new Date(next)) {
-                    setEndTime(defaultReturnDateTime(next));
-                  }
-                }}
-                aria-label={t('pickup_date')}
-              />
-              <input
-                type="time"
-                value={pickupParts.time}
-                onChange={(e) => setStartTime(mergeDateTime(pickupParts.date, e.target.value))}
-                aria-label={t('pickup_time')}
-              />
-            </span>
-          </label>
+          <DateTimeCard
+            kicker={t('pickup')}
+            dateId="rent-pickup-date"
+            dateValue={pickupParts.date}
+            timeValue={pickupParts.time}
+            dateLabel={t('pickup_date')}
+            timeLabel={t('pickup_time')}
+            prompt={datesFocus}
+            dateRef={pickupDateRef}
+            onDate={(value) => {
+              const next = mergeDateTime(value, pickupParts.time);
+              setStartTime(next);
+              if (endTime && next && new Date(endTime) <= new Date(next)) {
+                setEndTime(defaultReturnDateTime(next));
+              }
+            }}
+            onTime={(value) => setStartTime(mergeDateTime(pickupParts.date, value))}
+          />
 
-          <label className={`yd-search-leg${datesFocus ? ' is-prompt' : ''}`}>
-            <span className="yd-search-kicker">{t('dropoff')}</span>
-            <span className="yd-search-leg-inputs">
-              <input
-                id="rent-return-date"
-                type="date"
-                value={returnParts.date}
-                onChange={(e) => setEndTime(mergeDateTime(e.target.value, returnParts.time))}
-                aria-label={t('dropoff_date')}
-              />
-              <input
-                type="time"
-                value={returnParts.time}
-                onChange={(e) => setEndTime(mergeDateTime(returnParts.date, e.target.value))}
-                aria-label={t('dropoff_time')}
-              />
-            </span>
-          </label>
+          <DateTimeCard
+            kicker={t('dropoff')}
+            dateId="rent-return-date"
+            dateValue={returnParts.date}
+            timeValue={returnParts.time}
+            dateLabel={t('dropoff_date')}
+            timeLabel={t('dropoff_time')}
+            prompt={datesFocus}
+            onDate={(value) => setEndTime(mergeDateTime(value, returnParts.time))}
+            onTime={(value) => setEndTime(mergeDateTime(returnParts.date, value))}
+          />
 
           <button type="submit" className="yd-search-submit">
+            <span className="material-symbols-outlined" aria-hidden>
+              search
+            </span>
             {ctaLabel}
           </button>
         </div>
 
         {showPromo ? (
-          <div className="yd-search-promo">
-            {promoEnabled ? (
-              <>
+          <div className={`yd-search-promo${promoOpen ? ' is-open' : ''}`}>
+            {promoOpen ? (
+              <div className="yd-search-promo-field">
+                <span className="material-symbols-outlined" aria-hidden>
+                  sell
+                </span>
                 <label>
                   <span className="visually-hidden">{t('promo_code')}</span>
                   <input
+                    ref={promoInputRef}
                     type="text"
-                    value={promoCode}
+                    value={promoDraft}
                     onChange={(e) => {
-                      const v = e.target.value;
-                      setPromoCode(v);
-                      writeRentBookingPrefs({ promo_code: String(v || '').trim() });
+                      setPromoDraft(e.target.value);
+                      setPromoNote('');
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        applyPromo();
+                      }
                     }}
                     placeholder={t('promo_code')}
                     aria-label={t('promo_code')}
                     autoCapitalize="characters"
                   />
                 </label>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPromoOpen(false);
-                    setPromoCode('');
-                    writeRentBookingPrefs({ promo_code: '' });
-                  }}
-                >
-                  {t('remove')}
+                <button type="button" className="yd-promo-apply" onClick={applyPromo}>
+                  {t('yd_apply')}
                 </button>
-              </>
+                <button type="button" className="yd-promo-clear" onClick={clearPromo}>
+                  {t('clear')}
+                </button>
+                {promoNote ? (
+                  <span className="yd-promo-note" role="status">
+                    {promoNote}
+                  </span>
+                ) : null}
+              </div>
             ) : (
-              <button type="button" onClick={() => setPromoOpen(true)}>
-                {t('add_promo')}
+              <button
+                type="button"
+                className={`yd-promo-chip${promoCode ? ' is-applied' : ''}`}
+                onClick={() => setPromoOpen(true)}
+              >
+                <span className="material-symbols-outlined" aria-hidden>
+                  sell
+                </span>
+                {promoCode || t('add_promo')}
               </button>
             )}
           </div>

@@ -16,13 +16,13 @@ import {
 import { homeCategoryLabel } from '../../../lib/rental/rentFleetEnrichment.js';
 import SiteHeroSlider from '../../shared/SiteHeroSlider.jsx';
 import RentBrandMark from '../RentBrandMark.jsx';
-import RentNewsletterStrip from '../RentNewsletterStrip.jsx';
 import RentVehicleDetailSheet from '../RentVehicleDetailSheet.jsx';
 import { usePreviewDesignMode } from '../../storefront/preview/PreviewDesignMode.jsx';
 import GraphiteDriveHeader from './GraphiteDriveHeader.jsx';
 import GraphiteDriveSearchBar from './GraphiteDriveSearchBar.jsx';
 import GraphiteDriveFleetCard from './GraphiteDriveFleetCard.jsx';
 import GraphiteDriveFooter from './GraphiteDriveFooter.jsx';
+import GraphiteDriveNewsletter from './GraphiteDriveNewsletter.jsx';
 import '../../../styles/rent-graphite-drive.css';
 
 function scrollToId(id) {
@@ -93,6 +93,13 @@ export default function GraphiteDriveStorefront({
 
   const featureCards = (mosaic.cards || []).slice(0, 3);
   const tileCards = (mosaic.cards || []).slice(0, 4);
+  const trustItems = (benefits.length ? benefits : defaults.benefits).slice(0, 3);
+  const trustMeta = [
+    { icon: 'verified_user', desc: t('yd_why_cancel_desc') },
+    { icon: 'location_on', desc: t('yd_why_locations_desc') },
+    { icon: 'support_agent', desc: t('yd_why_support_desc') },
+  ];
+  const telHref = phone ? `tel:${phone.replace(/[^\d+]/g, '')}` : '';
 
   return (
     <div className={`rent-phone-stage rent-phone-stage--desktop`}>
@@ -330,45 +337,76 @@ export default function GraphiteDriveStorefront({
           {locations.length ? (
             <section id="yd-locations" className="yd-locations" aria-labelledby="yd-locations-title">
               <div className="yd-locations-visual">
-                <img src="/images/rent-svc-pickup.jpg" alt="" />
+                <img src="/images/rent-hero-coastal-road-4k.jpg" alt="" />
               </div>
               <div className="yd-locations-copy">
+                <p className="yd-kicker">{t('yd_nearby_kicker')}</p>
                 <h2 id="yd-locations-title">{t('yd_nearby')}</h2>
                 <p>{t('yd_nearby_copy')}</p>
-                <div className="yd-locations-list">
+                <div className="yd-locations-cards">
                   {locations.map((loc) => (
-                    <button
-                      key={loc.value}
-                      type="button"
-                      onClick={() => {
-                        onPreferredPickup?.(loc.value);
-                        scrollToId('rent-guest-search');
-                      }}
-                    >
-                      {loc.label}
-                    </button>
+                    <article key={loc.value} className="yd-location-card">
+                      <span className="yd-location-pin material-symbols-outlined" aria-hidden>
+                        location_on
+                      </span>
+                      <div className="yd-location-copy">
+                        <strong>{loc.label}</strong>
+                        <span className="yd-location-badge">{t('yd_pickup_and_return')}</span>
+                      </div>
+                      <button
+                        type="button"
+                        className="yd-location-pick"
+                        onClick={() => {
+                          onPreferredPickup?.(loc.value);
+                          scrollToId('rent-guest-search');
+                        }}
+                      >
+                        {t('select')}
+                      </button>
+                    </article>
                   ))}
                 </div>
-                <button
-                  type="button"
-                  className="yd-locations-all"
-                  onClick={() => scrollToId('rent-guest-search')}
-                >
-                  {t('yd_all_locations')}
-                </button>
+                {locations.length <= 2 ? (
+                  <ol className="yd-locations-steps">
+                    <li>{t('yd_step_pick')}</li>
+                    <li>{t('yd_step_dates')}</li>
+                    <li>{t('yd_step_search')}</li>
+                  </ol>
+                ) : null}
+                <div className="yd-locations-actions">
+                  <button
+                    type="button"
+                    className="yd-locations-all"
+                    onClick={() => scrollToId('rent-guest-search')}
+                  >
+                    {t('yd_all_locations')}
+                  </button>
+                  {telHref ? (
+                    <a className="yd-locations-contact" href={telHref}>
+                      <span className="material-symbols-outlined" aria-hidden>
+                        call
+                      </span>
+                      {t('yd_call_office')}
+                    </a>
+                  ) : null}
+                </div>
               </div>
             </section>
           ) : null}
 
           <section id="yd-trust" className="yd-trust" aria-labelledby="yd-trust-title">
-            <h2 id="yd-trust-title">{t('yd_why')}</h2>
+            <div className="yd-trust-head">
+              <p className="yd-kicker">{t('yd_why_kicker')}</p>
+              <h2 id="yd-trust-title">{t('yd_why')}</h2>
+            </div>
             <div className="yd-trust-grid">
-              {(benefits.length ? benefits : defaults.benefits).slice(0, 4).map((item, idx) => (
-                <article key={item}>
-                  <span className="material-symbols-outlined" aria-hidden>
-                    {['verified_user', 'directions_car', 'location_on', 'qr_code_2'][idx] || 'check'}
+              {trustItems.map((item, idx) => (
+                <article key={item} className="yd-trust-card">
+                  <span className="yd-trust-icon material-symbols-outlined" aria-hidden>
+                    {trustMeta[idx]?.icon || 'check'}
                   </span>
-                  <p>{item}</p>
+                  <h3>{item}</h3>
+                  <p>{trustMeta[idx]?.desc || t('yd_why_fallback')}</p>
                 </article>
               ))}
             </div>
@@ -377,7 +415,7 @@ export default function GraphiteDriveStorefront({
 
         <div className="yd-close">
           <div className="yd-nl-overlap">
-            <RentNewsletterStrip appearance={appearance} />
+            <GraphiteDriveNewsletter appearance={appearance} />
           </div>
           <GraphiteDriveFooter siteAppearance={appearance} brandLabel={liveBrand.brandLabel} />
         </div>
