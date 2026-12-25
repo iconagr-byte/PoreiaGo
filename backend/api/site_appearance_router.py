@@ -15,6 +15,7 @@ from fastapi.responses import FileResponse, HTMLResponse, Response
 from pydantic import BaseModel, Field
 
 from app.core.data_paths import migrate_file_once, poreiago_data_dir
+from app.services.rent_theme import normalize_rent_theme_appearance
 
 router = APIRouter(tags=["site-appearance"])
 logger = logging.getLogger(__name__)
@@ -216,14 +217,14 @@ DEFAULT_SITE_APPEARANCE = {
     "surface_color": "#f8fafc",
     "rent_fleet_layout_template": "rent_grid_three",
     "rent_fleet_card_template": "rent_premium",
-    "rent_theme_id": "aegean_coast",
+    "rent_theme_id": "light_studio",
     "rent_hero_style": "coastal",
     "rent_hero_layout": "strip",
     "rent_hero_image_url": "/images/rent-hero-coastal-v2.jpg",
     "rent_header_style": "glass",
-    "rent_accent_color": "#0a7a6c",
-    "rent_secondary_color": "#0b3d4a",
-    "rent_surface_color": "#f0fdfa",
+    "rent_accent_color": "#111315",
+    "rent_secondary_color": "#111315",
+    "rent_surface_color": "#f4f4f4",
     "show_fleet_section": True,
     "show_why_us_section": True,
     "header_template": "glass_dark",
@@ -395,14 +396,14 @@ class SiteAppearanceResponse(BaseModel):
     surface_color: str = "#f8fafc"
     rent_fleet_layout_template: str = "rent_grid_three"
     rent_fleet_card_template: str = "rent_premium"
-    rent_theme_id: str = "aegean_coast"
+    rent_theme_id: str = "light_studio"
     rent_hero_style: str = "coastal"
     rent_hero_layout: str = "strip"
     rent_hero_image_url: str = "/images/rent-hero-coastal-v2.jpg"
     rent_header_style: str = "glass"
-    rent_accent_color: str = "#0a7a6c"
-    rent_secondary_color: str = "#0b3d4a"
-    rent_surface_color: str = "#f0fdfa"
+    rent_accent_color: str = "#111315"
+    rent_secondary_color: str = "#111315"
+    rent_surface_color: str = "#f4f4f4"
     show_fleet_section: bool = True
     show_why_us_section: bool = True
     header_template: str = "glass_dark"
@@ -747,11 +748,11 @@ def _clamp_logo_fields(data: dict) -> dict:
 
 def _read_appearance() -> dict:
     if not _appearance_file().exists():
-        return {**DEFAULT_SITE_APPEARANCE}
+        return normalize_rent_theme_appearance({**DEFAULT_SITE_APPEARANCE})
     try:
         raw = json.loads(_appearance_file().read_text(encoding="utf-8"))
     except (json.JSONDecodeError, TypeError):
-        return {**DEFAULT_SITE_APPEARANCE}
+        return normalize_rent_theme_appearance({**DEFAULT_SITE_APPEARANCE})
     merged = {**DEFAULT_SITE_APPEARANCE, **raw}
     brand = str(merged.get("footer_brand_name") or "").strip()
     if not brand or brand.lower() in {"aerostride", "poreiago"}:
@@ -759,12 +760,12 @@ def _read_appearance() -> dict:
     copyright_text = str(merged.get("footer_copyright") or "")
     if not copyright_text or re.search(r"aerostride|poreiago", copyright_text, re.I):
         merged["footer_copyright"] = ""
-    return merged
+    return normalize_rent_theme_appearance(merged)
 
 
 def _write_appearance(data: dict) -> dict:
     _appearance_file().parent.mkdir(parents=True, exist_ok=True)
-    merged = {**DEFAULT_SITE_APPEARANCE, **data}
+    merged = normalize_rent_theme_appearance({**DEFAULT_SITE_APPEARANCE, **data})
     merged["updated_at"] = datetime.now(timezone.utc).isoformat()
     _appearance_file().write_text(
         json.dumps(merged, indent=2, ensure_ascii=False),

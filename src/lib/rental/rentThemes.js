@@ -1,6 +1,7 @@
 /**
- * Five full-page /rent themes — original Poreia compositions.
- * Distinct hero/search, wrapping fleet grids, transparent fills. No carousels.
+ * /rent full-page themes.
+ * Light Studio is the locked primary theme. Additional themes can be appended
+ * to RENT_THEMES later without changing gallery or resolve helpers.
  */
 
 export const RENT_THEME_CATEGORIES = [
@@ -35,7 +36,6 @@ export const RENT_HERO_STYLES = [
   'deal',
   'classic',
 ];
-
 
 /** Header chrome modes for .rent-topbar (data-rent-header). */
 export const RENT_HEADER_STYLES = ['glass', 'solid', 'dark', 'brand', 'ink', 'soft'];
@@ -115,109 +115,81 @@ const HERO_LAYOUT_BY_STYLE = {
   classic: 'showroom',
 };
 
+/** Retired /rent theme ids that must resolve to Light Studio. */
+export const LEGACY_RENT_THEME_IDS = [
+  'aegean_coast',
+  'discover_compare',
+  'enterprise_trust',
+  'quiet_luxe',
+  'sixt_cinematic',
+  'cupertino_soft',
+];
+
+const LEGACY_RENT_ACCENTS = new Set([
+  '#0a7a6c',
+  '#2563eb',
+  '#15803d',
+  '#a8a29e',
+  '#f97316',
+  '#0071e3',
+]);
+const LEGACY_RENT_SECONDARIES = new Set([
+  '#0b3d4a',
+  '#1e3a8a',
+  '#14532d',
+  '#44403c',
+  '#7c2d12',
+  '#1d1d1f',
+]);
+const LEGACY_RENT_SURFACES = new Set([
+  '#f0fdfa',
+  '#eff6ff',
+  '#f0fdf4',
+  '#fafaf9',
+  '#fff7ed',
+  '#f5f5f7',
+]);
+
 /**
- * Five full-page /rent themes — each a distinct original composition.
- * No carousel / no horizontal scroll. Fleet fills stay transparent.
+ * Full-page /rent themes. Keep this as an array so a 2nd, 3rd, … theme
+ * can be added later without rewriting gallery or resolve helpers.
  */
 export const RENT_THEMES = [
   {
-    id: 'aegean_coast',
-    name: 'Aegean Coast',
-    nameEl: 'Αιγαίο Coast',
-    description: 'Φωτεινό παράκτιο booking strip, wrapping 3στήλο στόλο — default ελληνικό rent.',
-    mood: 'Θάλασσα · κράτηση',
-    badge: 'Default',
-    category: 'coastal',
-    tags: ['Coastal', 'Grid', 'Teal'],
-    layoutLabel: 'Coastal · Grid',
-    palette: { primary: '#0a7a6c', secondary: '#0b3d4a', hero: '#0f766e', surface: '#f0fdfa' },
+    id: 'light_studio',
+    name: 'Light Studio',
+    nameEl: 'Light Studio',
+    description:
+      'Κλειδωμένο κύριο θέμα /rent: φωτεινό studio canvas, charcoal γράμματα και καθαρή διάταξη κράτησης.',
+    mood: 'Φωτεινό · καθαρό',
+    badge: 'Κύριο',
+    category: 'minimal',
+    tags: ['Light', 'Studio', 'Minimal'],
+    layoutLabel: 'Light Studio',
+    palette: { primary: '#111315', secondary: '#111315', hero: '#f4f4f4', surface: '#f4f4f4' },
     rent_hero_style: 'coastal',
+    hero_layout: 'strip',
     rent_fleet_layout_template: 'rent_grid_three',
     rent_fleet_card_template: 'rent_premium',
     rent_header_compact: false,
     hero_image_url: '/images/rent-hero-coastal-v2.jpg',
     header_style: 'glass',
   },
-  {
-    id: 'discover_compare',
-    name: 'Compare Deals',
-    nameEl: 'Compare Deals',
-    description: 'Promo αριστερά + κάρτα κράτησης δεξιά, λίστα σύγκρισης — χωρίς carousel.',
-    mood: 'Τιμή · ταχύτητα',
-    badge: 'Compare',
-    category: 'bold',
-    tags: ['Search', 'List', 'Deals'],
-    layoutLabel: 'Compare · List',
-    palette: { primary: '#2563eb', secondary: '#1e3a8a', hero: '#1e3a8a', surface: '#eff6ff' },
-    rent_hero_style: 'compare',
-    rent_fleet_layout_template: 'rent_list',
-    rent_fleet_card_template: 'rent_spec',
-    rent_header_compact: true,
-    hero_image_url: rentHeroPhoto('1449965408859-eae163525971'),
-    header_style: 'solid',
-  },
-  {
-    id: 'enterprise_trust',
-    name: 'Enterprise Trust',
-    nameEl: 'Enterprise Trust',
-    description: 'Corporate stacked form, 2στήλο wrapping πλέγμα — εμπιστοσύνη & στόλος.',
-    mood: 'Trust · clean',
-    badge: 'Corporate',
-    category: 'corporate',
-    tags: ['Green', '2-col', 'Soft'],
-    layoutLabel: 'Trust · 2-col',
-    palette: { primary: '#15803d', secondary: '#14532d', hero: '#166534', surface: '#f0fdf4' },
-    rent_hero_style: 'corporate',
-    rent_fleet_layout_template: 'rent_grid_two',
-    rent_fleet_card_template: 'rent_soft',
-    rent_header_compact: false,
-    hero_image_url: rentHeroPhoto('1485291571150-772bff949ba0'),
-    header_style: 'solid',
-  },
-  {
-    id: 'quiet_luxe',
-    name: 'Quiet Luxury',
-    nameEl: 'Quiet Luxury',
-    description: 'Champagne veil hero, soft wrapping κάρτες — boutique χωρίς fill slab.',
-    mood: 'Old money · ήρεμο',
-    badge: 'Luxe',
-    category: 'minimal',
-    tags: ['White', 'Soft', 'Champagne'],
-    layoutLabel: 'Luxe · Soft',
-    palette: { primary: '#a8a29e', secondary: '#44403c', hero: '#292524', surface: '#fafaf9' },
-    rent_hero_style: 'soft_luxe',
-    rent_fleet_layout_template: 'rent_grid_three',
-    rent_fleet_card_template: 'rent_soft',
-    rent_header_compact: false,
-    hero_image_url: rentHeroPhoto('1600596542815-ffad4c1539a9'),
-    header_style: 'soft',
-  },
-  {
-    id: 'sixt_cinematic',
-    name: 'Cinematic Prestige',
-    nameEl: 'Cinematic Prestige',
-    description: 'Fullscreen film hero, wrapping showroom — premium χωρίς μαύρο fill.',
-    mood: 'VIP · νύχτα',
-    badge: 'Prestige',
-    category: 'premium',
-    tags: ['Cinematic', 'Grid', 'Premium'],
-    layoutLabel: 'Cinematic · Grid',
-    palette: { primary: '#f97316', secondary: '#7c2d12', hero: '#0a0a0a', surface: '#fff7ed' },
-    rent_hero_style: 'cinematic',
-    rent_fleet_layout_template: 'rent_grid_three',
-    rent_fleet_card_template: 'rent_premium',
-    rent_header_compact: true,
-    hero_image_url: rentHeroPhoto('1503376789611-9aa2e607e2ae'),
-    header_style: 'glass',
-  },
 ];
 
-export const DEFAULT_RENT_THEME_ID = 'aegean_coast';
+export const DEFAULT_RENT_THEME_ID = 'light_studio';
 
 export const RENT_FLEET_LAYOUTS = ['rent_grid_three', 'rent_grid_two', 'rent_list', 'rent_featured'];
 
+export function isRentThemeCatalogLocked() {
+  return RENT_THEMES.length <= 1;
+}
+
 export function getRentThemeById(id) {
-  return RENT_THEMES.find((t) => t.id === id) || RENT_THEMES[0];
+  const key = String(id || '').trim();
+  const found = key ? RENT_THEMES.find((t) => t.id === key) : null;
+  if (found) return found;
+  return RENT_THEMES.find((t) => t.id === DEFAULT_RENT_THEME_ID) || RENT_THEMES[0];
 }
 
 export function normalizeRentFleetLayout(value) {
@@ -278,7 +250,7 @@ function normalizeHex(value, fallback) {
 }
 
 function hexToRgba(hex, alpha) {
-  const h = normalizeHex(hex, '#0a7a6c').slice(1);
+  const h = normalizeHex(hex, '#111315').slice(1);
   const r = parseInt(h.slice(0, 2), 16);
   const g = parseInt(h.slice(2, 4), 16);
   const b = parseInt(h.slice(4, 6), 16);
@@ -286,7 +258,7 @@ function hexToRgba(hex, alpha) {
 }
 
 /** Page/fleet fills must stay light — never a black slab. */
-function ensureLightSurface(hex, fallback = '#f5f5f7') {
+function ensureLightSurface(hex, fallback = '#f4f4f4') {
   const color = normalizeHex(hex, fallback);
   const lumaOf = (value) => {
     const h = value.slice(1);
@@ -296,48 +268,85 @@ function ensureLightSurface(hex, fallback = '#f5f5f7') {
     return 0.299 * r + 0.587 * g + 0.114 * b;
   };
   if (lumaOf(color) >= 180) return color;
-  const fb = normalizeHex(fallback, '#f5f5f7');
-  return lumaOf(fb) >= 180 ? fb : '#f5f5f7';
+  const fb = normalizeHex(fallback, '#f4f4f4');
+  return lumaOf(fb) >= 180 ? fb : '#f4f4f4';
+}
+
+function lockedLightStudioColor(stored, fallback, legacySet) {
+  const hex = normalizeHex(stored, '');
+  if (!hex || legacySet.has(hex)) return fallback;
+  return hex;
+}
+
+function themeHeroLayout(theme) {
+  return (
+    theme.hero_layout ||
+    HERO_LAYOUT_BY_STYLE[normalizeRentHeroStyle(theme.rent_hero_style)] ||
+    'strip'
+  );
 }
 
 /** Resolve active rent theme + colors from site appearance. */
 export function resolveRentTheme(appearance = {}) {
   const theme = getRentThemeById(appearance.rent_theme_id || DEFAULT_RENT_THEME_ID);
-  const accent = normalizeHex(
-    appearance.rent_accent_color || theme.palette.primary,
-    theme.palette.primary,
-  );
-  const secondary = normalizeHex(
-    appearance.rent_secondary_color || theme.palette.secondary,
-    theme.palette.secondary,
-  );
+  const lockComposition = theme.id === DEFAULT_RENT_THEME_ID && isRentThemeCatalogLocked();
+  const accent = lockComposition
+    ? lockedLightStudioColor(appearance.rent_accent_color, theme.palette.primary, LEGACY_RENT_ACCENTS)
+    : normalizeHex(appearance.rent_accent_color || theme.palette.primary, theme.palette.primary);
+  const secondary = lockComposition
+    ? lockedLightStudioColor(
+        appearance.rent_secondary_color,
+        theme.palette.secondary,
+        LEGACY_RENT_SECONDARIES,
+      )
+    : normalizeHex(
+        appearance.rent_secondary_color || theme.palette.secondary,
+        theme.palette.secondary,
+      );
   const surface = ensureLightSurface(
-    appearance.rent_surface_color || theme.palette.surface,
+    lockComposition
+      ? lockedLightStudioColor(
+          appearance.rent_surface_color,
+          theme.palette.surface,
+          LEGACY_RENT_SURFACES,
+        )
+      : appearance.rent_surface_color || theme.palette.surface,
     theme.palette.surface,
   );
   const heroImageUrl = rentHeroPhoto(
     appearance.rent_hero_image_url || theme.hero_image_url || '/images/rent-hero-coastal-v2.jpg',
   );
-  const headerStyle = normalizeRentHeaderStyle(
-    appearance.rent_header_style || theme.header_style || 'glass',
-  );
+  const headerStyle = lockComposition
+    ? normalizeRentHeaderStyle(theme.header_style || 'glass')
+    : normalizeRentHeaderStyle(appearance.rent_header_style || theme.header_style || 'glass');
+  const heroStyle = lockComposition
+    ? normalizeRentHeroStyle(theme.rent_hero_style)
+    : normalizeRentHeroStyle(appearance.rent_hero_style || theme.rent_hero_style);
+  const heroLayout = lockComposition
+    ? normalizeRentHeroLayout(themeHeroLayout(theme))
+    : normalizeRentHeroLayout(
+        appearance.rent_hero_layout ||
+          theme.hero_layout ||
+          HERO_LAYOUT_BY_STYLE[normalizeRentHeroStyle(appearance.rent_hero_style || theme.rent_hero_style)],
+      );
   return {
     theme,
     themeId: theme.id,
-    heroStyle: normalizeRentHeroStyle(appearance.rent_hero_style || theme.rent_hero_style),
-    heroLayout: normalizeRentHeroLayout(
-      appearance.rent_hero_layout ||
-        theme.hero_layout ||
-        HERO_LAYOUT_BY_STYLE[normalizeRentHeroStyle(appearance.rent_hero_style || theme.rent_hero_style)],
-    ),
+    heroStyle,
+    heroLayout,
     heroImageUrl,
     headerStyle,
-    fleetLayout: normalizeRentFleetLayout(
-      appearance.rent_fleet_layout_template || theme.rent_fleet_layout_template,
-    ),
-    fleetCard: appearance.rent_fleet_card_template || theme.rent_fleet_card_template,
-    headerCompact:
-      appearance.rent_header_compact !== undefined && appearance.rent_header_compact !== null
+    fleetLayout: lockComposition
+      ? normalizeRentFleetLayout(theme.rent_fleet_layout_template)
+      : normalizeRentFleetLayout(
+          appearance.rent_fleet_layout_template || theme.rent_fleet_layout_template,
+        ),
+    fleetCard: lockComposition
+      ? theme.rent_fleet_card_template || 'rent_premium'
+      : appearance.rent_fleet_card_template || theme.rent_fleet_card_template,
+    headerCompact: lockComposition
+      ? theme.rent_header_compact === true
+      : appearance.rent_header_compact !== undefined && appearance.rent_header_compact !== null
         ? appearance.rent_header_compact === true
         : theme.rent_header_compact === true,
     accent,

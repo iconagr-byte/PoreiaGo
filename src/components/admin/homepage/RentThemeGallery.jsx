@@ -224,12 +224,72 @@ export default function RentThemeGallery({
 
   const themes = useMemo(() => filterRentThemes({ category, query }), [category, query]);
   const active = getRentThemeById(activeThemeId);
+  const catalogLocked = RENT_THEMES.length <= 1;
 
   const openPreview = (theme) => {
     // Push draft first (parent handler), then unfold full window.
     onPreview?.(theme, { includeColors });
     setPreviewTheme(theme);
   };
+
+  if (catalogLocked) {
+    const theme = RENT_THEMES[0] || active;
+    return (
+      <div className="space-y-5">
+        <div className="rounded-2xl border border-black/[0.06] bg-[#f4f4f4] px-4 py-3 text-sm text-slate-900">
+          <p className="font-bold">Κύριο θέμα /rent</p>
+          <p className="mt-0.5 text-xs leading-relaxed text-slate-600">
+            Το Light Studio είναι το κλειδωμένο κύριο θέμα της σελίδας ενοικιάσεων.
+            Πρόσθετα θέματα θα προστίθενται ένα-ένα, χωρίς να συγκρούονται με τη διάταξη.
+          </p>
+        </div>
+
+        <article className="overflow-hidden rounded-2xl border border-black/[0.06] bg-white p-4 shadow-sm">
+          <button
+            type="button"
+            className="w-full text-left"
+            onClick={() => openPreview(theme)}
+            title="Ζωντανή επισκόπηση"
+          >
+            <RentThemeMiniPreview theme={theme} selected size="lg" />
+          </button>
+          <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+            <div className="min-w-0">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                Ενεργό · Κύριο θέμα
+              </p>
+              <p className="truncate text-lg font-bold text-slate-900">{theme.nameEl}</p>
+              <p className="mt-0.5 text-xs leading-relaxed text-slate-500">{theme.description}</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => openPreview(theme)}
+              className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#111315] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#2a2e33]"
+            >
+              <span className="material-symbols-outlined text-[18px]" aria-hidden>
+                visibility
+              </span>
+              Ζωντανή επισκόπηση
+            </button>
+          </div>
+        </article>
+
+        {previewTheme ? (
+          <RentThemeLivePreview
+            theme={previewTheme}
+            themes={RENT_THEMES}
+            activeThemeId={theme.id}
+            includeColors={includeColors}
+            applying={applying}
+            onClose={() => setPreviewTheme(null)}
+            onApply={onApply}
+            onPreview={onPreview}
+            onSelectTheme={setPreviewTheme}
+          />
+        ) : null}
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-5">
