@@ -133,6 +133,60 @@ class BrandAppearanceSaveTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(written["site_appearance"]["rent_logo_shape"], "wide")
         session.flush.assert_awaited()
 
+    async def test_clearing_rent_logo_persists_and_sets_cleared_flag(self):
+        tenant_id = uuid4()
+        tenant = MagicMock()
+        tenant.id = tenant_id
+        tenant.slug = "icona-rent"
+        tenant.legal_name = "ICONA RENT"
+        tenant.settings_json = json.dumps(
+            {
+                "site_appearance": {
+                    **DEFAULT_SITE_APPEARANCE,
+                    "rent_logo_url": "/api/site/office-assets/t/rent_logo/rent_logo.jpg",
+                    "logo_url": "/api/site/assets/logo",
+                    "rent_logo_show_name": True,
+                }
+            }
+        )
+
+        session = AsyncMock()
+        session.flush = AsyncMock()
+        session.rollback = AsyncMock()
+        nested = AsyncMock()
+        nested.__aenter__ = AsyncMock(return_value=None)
+        nested.__aexit__ = AsyncMock(return_value=False)
+        session.begin_nested = MagicMock(return_value=nested)
+
+        result = MagicMock()
+        result.scalar_one_or_none.return_value = tenant
+        session.execute = AsyncMock(return_value=result)
+
+        svc = TenantSiteAppearanceService(session)
+        svc._audit = MagicMock()
+        svc._audit.record = AsyncMock()
+
+        out = await svc.update_appearance(
+            tenant_id,
+            {
+                "rent_logo_url": "",
+                "rent_logo_cleared": True,
+                "rent_logo_show_name": False,
+                "rent_logo_show_in_header": False,
+                "rent_logo_show_in_hero": True,
+            },
+        )
+
+        self.assertEqual(out["rent_logo_url"], "")
+        self.assertEqual(out["rent_logo_cleared"], True)
+        self.assertEqual(out["rent_logo_show_name"], False)
+        self.assertEqual(out["rent_logo_show_in_header"], False)
+        self.assertEqual(out["rent_logo_show_in_hero"], True)
+        written = json.loads(tenant.settings_json)
+        self.assertEqual(written["site_appearance"]["rent_logo_url"], "")
+        self.assertEqual(written["site_appearance"]["rent_logo_cleared"], True)
+        self.assertEqual(written["site_appearance"]["rent_logo_show_name"], False)
+
     async def test_nuclear_retry_does_not_remerge_poison(self):
         tenant_id = uuid4()
         tenant = MagicMock()

@@ -4,6 +4,7 @@
 import ImageDropField from '../ImageDropField.jsx';
 import TemplatePicker from './TemplatePicker.jsx';
 import PageSliderEditor from './PageSliderEditor.jsx';
+import RentLogoStudioFields from './RentLogoStudioFields.jsx';
 import {
   RENT_FLEET_CARD_TEMPLATES,
   RENT_FLEET_LAYOUT_TEMPLATES,
@@ -26,41 +27,7 @@ function Field({ label, children }) {
 }
 
 export function RentBrandStudioFields({ form, setForm }) {
-  const set = (key) => (e) => {
-    const value = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
-    setForm((p) => ({ ...p, [key]: value }));
-  };
-  return (
-    <div className="pdw-builder__stack">
-      <p className="pdw-builder__subhead">Header & λογότυπο</p>
-      <Field label="Όνομα γραφείου">
-        <input
-          className={inputClass}
-          value={form.rent_office_name || ''}
-          onChange={set('rent_office_name')}
-          placeholder="π.χ. ICONA RENT"
-        />
-      </Field>
-      <label className="flex items-center gap-2 text-sm font-semibold text-slate-800">
-        <input
-          type="checkbox"
-          checked={form.rent_logo_show_name !== false}
-          onChange={set('rent_logo_show_name')}
-        />
-        Εμφάνιση ονόματος δίπλα στο λογότυπο
-      </label>
-      <ImageDropField
-        label="Λογότυπο"
-        hint="PNG, JPG ή WebP — φαίνεται στο header"
-        value={form.rent_logo_url || ''}
-        onChange={(url) => setForm((p) => ({ ...p, rent_logo_url: url || '' }))}
-        onUpload={async (file) => {
-          const result = await uploadSiteAsset('rent_logo', file);
-          return result?.url || result;
-        }}
-      />
-    </div>
-  );
+  return <RentLogoStudioFields form={form} setForm={setForm} />;
 }
 
 export function BusBrandStudioFields({ form, setForm }) {

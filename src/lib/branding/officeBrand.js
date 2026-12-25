@@ -9,8 +9,8 @@ const PLATFORM_COPY_RE = /aerostride|poreiago/i;
  */
 const PLATFORM_LOGO_RE = /poreiago|aerostride/i;
 
-const LOGO_BG_MODES = new Set(['none', 'white', 'soft', 'dark', 'custom']);
-const LOGO_SHAPES = new Set(['wide', 'square', 'circle', 'frameless']);
+const LOGO_BG_MODES = new Set(['none', 'white', 'soft', 'dark', 'custom', 'glass']);
+const LOGO_SHAPES = new Set(['wide', 'square', 'circle', 'frameless', 'rounded', 'pill']);
 const LOGO_FITS = new Set(['contain', 'cover']);
 const HEX_COLOR_RE = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i;
 
@@ -155,6 +155,8 @@ export function logoBgColor(mode, customColor) {
       return 'rgba(15, 23, 42, 0.92)';
     case 'custom':
       return normalizeLogoBgColor(customColor);
+    case 'glass':
+      return 'rgba(255, 255, 255, 0.22)';
     default:
       return 'transparent';
   }
@@ -197,7 +199,10 @@ function resolveLogoBox(siteAppearance = {}, opts = {}) {
     padding = 0;
     radius = 0;
   }
-  if (shape === 'circle') {
+  if (shape === 'rounded' && radius === 0) {
+    radius = 16;
+  }
+  if (shape === 'circle' || shape === 'pill') {
     radius = 999;
   }
   const squareish = shape === 'square' || shape === 'circle';
