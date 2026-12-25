@@ -780,12 +780,18 @@
 }
 
 .rent-app--graphite-drive .yd-section h2,
-.rent-app--graphite-drive .yd-trust h2,
-.rent-app--graphite-drive .yd-fleet-head h2 {
+.rent-app--graphite-drive .yd-trust h2 {
   margin: 0 0 1.25rem;
   text-align: center;
   font-size: clamp(1.45rem, 2.4vw, 2rem);
   color: #ffffff;
+}
+
+.rent-app--graphite-drive .yd-fleet-head h2 {
+  margin: 0 0 1.25rem;
+  text-align: center;
+  font-size: clamp(1.45rem, 2.4vw, 2rem);
+  color: #181c23;
 }
 
 .rent-app--graphite-drive .yd-feature-grid,
@@ -946,8 +952,8 @@
 }
 
 .rent-app--graphite-drive .yd-fleet {
-  background: #2e3440;
-  color: #ffffff;
+  background: #f5f6f8;
+  color: #181c23;
   padding: 2.5rem max(1.25rem, calc((100% - 1280px) / 2)) 2.75rem;
 }
 
@@ -960,9 +966,9 @@
 }
 
 .rent-app--graphite-drive .yd-fleet-cats button {
-  border: 1px solid rgba(255, 255, 255, 0.35);
-  background: transparent;
-  color: #ffffff;
+  border: 1px solid #d9dee6;
+  background: #ffffff;
+  color: #181c23;
   border-radius: 999px;
   padding: 0.4rem 0.8rem;
   font: inherit;
@@ -971,9 +977,9 @@
 }
 
 .rent-app--graphite-drive .yd-fleet-cats button.is-active {
-  background: #ffffff;
-  border-color: #ffffff;
-  color: #232730;
+  background: #181c23;
+  border-color: #181c23;
+  color: #ffffff;
 }
 
 .rent-app--graphite-drive .yd-fleet-grid {
@@ -995,7 +1001,9 @@
   background:
     radial-gradient(ellipse 78% 62% at 62% 48%, #6f7a84 0%, #4e5863 34%, rgba(28, 32, 38, 0.2) 68%),
     linear-gradient(180deg, #16191e 0%, #1c2026 48%, #16191e 100%);
-  box-shadow: 0 16px 36px rgba(8, 10, 14, 0.38);
+  box-shadow:
+    0 10px 24px rgba(24, 28, 35, 0.14),
+    0 2px 6px rgba(24, 28, 35, 0.08);
   transition:
     transform 180ms ease,
     border-color 180ms ease,
@@ -1007,8 +1015,8 @@
   transform: translateY(-4px);
   border-color: rgba(255, 255, 255, 0.22);
   box-shadow:
-    0 22px 42px rgba(8, 10, 14, 0.48),
-    0 0 0 1px rgba(255, 255, 255, 0.12);
+    0 18px 36px rgba(24, 28, 35, 0.18),
+    0 4px 10px rgba(24, 28, 35, 0.1);
   outline: none;
 }
 
@@ -1234,9 +1242,9 @@
 .rent-app--graphite-drive .yd-fleet-all {
   display: block;
   margin: 1.4rem auto 0;
-  background: transparent;
-  color: #ffffff;
-  border: 2px solid #ffffff;
+  background: #ffffff;
+  color: #181c23;
+  border: 2px solid #181c23;
   border-radius: 8px;
   padding: 0.8rem 1.3rem;
   font: inherit;
@@ -1246,7 +1254,7 @@
 
 .rent-app--graphite-drive .yd-fleet-empty {
   text-align: center;
-  color: #d8dce3;
+  color: #3d4556;
 }
 
 .rent-app--graphite-drive .yd-fleet-empty-wrap {
@@ -1274,15 +1282,15 @@
   width: 100%;
   padding: 0;
   background: transparent;
-  color: #ffffff;
+  color: #181c23;
 }
 
 .rent-app--graphite-drive .rent-side-filters-card {
-  background: #1a1d24;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: #ffffff;
+  border: 1px solid #e2e6ec;
   border-radius: 16px;
   overflow: hidden;
-  box-shadow: 0 16px 36px rgba(8, 10, 14, 0.38);
+  box-shadow: 0 8px 22px rgba(24, 28, 35, 0.06);
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
 }
@@ -1293,8 +1301,8 @@
   justify-content: space-between;
   gap: 0.75rem;
   padding: 1.05rem 1.1rem 0.9rem;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-  background: #14171d;
+  border-bottom: 1px solid #e2e6ec;
+  background: #ffffff;
 }
 
 .rent-app--graphite-drive .rent-side-filters-head h3 {
@@ -1303,14 +1311,14 @@
   font-size: 1.05rem;
   font-weight: 800;
   letter-spacing: 0.02em;
-  color: #ffffff;
+  color: #181c23;
 }
 
 .rent-app--graphite-drive .rent-side-filters-clear {
   appearance: none;
   border: 0;
   background: transparent;
-  color: rgba(236, 240, 244, 0.88);
+  color: #3d4556;
   font: inherit;
   font-size: 0.8rem;
   font-weight: 700;
@@ -1320,13 +1328,13 @@
 }
 
 .rent-app--graphite-drive .rent-side-filters-clear:hover {
-  color: #ffffff;
+  color: #181c23;
   opacity: 1;
 }
 
 .rent-app--graphite-drive .rent-side-filters-section {
   padding: 0.95rem 1.1rem 1rem;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  border-bottom: 1px solid #e2e6ec;
 }
 
 .rent-app--graphite-drive .rent-side-filters-section:last-child {
@@ -1340,7 +1348,7 @@
   font-weight: 800;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: #ffffff;
+  color: #181c23;
 }
 
 .rent-app--graphite-drive .rent-side-filters-hint {
@@ -1349,7 +1357,7 @@
   font-weight: 500;
   line-height: 1.4;
   letter-spacing: 0;
-  color: rgba(186, 194, 204, 0.88);
+  color: #5c6573;
 }
 
 .rent-app--graphite-drive .rent-side-filters-list {
@@ -1366,13 +1374,13 @@
   font-size: 0.84rem;
   font-weight: 550;
   letter-spacing: 0;
-  color: rgba(236, 240, 244, 0.92);
+  color: #181c23;
   line-height: 1.3;
 }
 
 .rent-app--graphite-drive .rent-side-filter-opt:hover {
   opacity: 1;
-  color: #ffffff;
+  color: #181c23;
 }
 
 .rent-app--graphite-drive .rent-side-filter-opt input {
@@ -1380,25 +1388,25 @@
   width: 1.125rem;
   height: 1.125rem;
   margin: 0;
-  border: 1.5px solid rgba(255, 255, 255, 0.38);
+  border: 1.5px solid #c5ccd6;
   border-radius: 5px;
-  background: #14171d;
+  background: #ffffff;
   cursor: pointer;
   flex-shrink: 0;
   box-shadow: none;
 }
 
 .rent-app--graphite-drive .rent-side-filter-opt input:checked {
-  border-color: #ffffff;
+  border-color: #181c23;
   background:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 10'%3E%3Cpath fill='none' stroke='%2314171d' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' d='M1.5 5.2 4.4 8.1 10.5 1.8'/%3E%3C/svg%3E")
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 10'%3E%3Cpath fill='none' stroke='%23ffffff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' d='M1.5 5.2 4.4 8.1 10.5 1.8'/%3E%3C/svg%3E")
       center / 0.7rem no-repeat,
-    #ffffff;
+    #181c23;
   box-shadow: none;
 }
 
 .rent-app--graphite-drive .rent-side-filter-opt input:focus-visible {
-  outline: 2px solid #ffffff;
+  outline: 2px solid #181c23;
   outline-offset: 2px;
 }
 
@@ -1410,7 +1418,7 @@
 .rent-app--graphite-drive .rent-side-filter-opt-count {
   font-size: 0.78rem;
   font-weight: 650;
-  color: rgba(186, 194, 204, 0.9);
+  color: #6b7380;
   font-variant-numeric: tabular-nums;
 }
 
@@ -1418,7 +1426,7 @@
   appearance: none;
   border: 0;
   background: transparent;
-  color: rgba(236, 240, 244, 0.9);
+  color: #181c23;
   font: inherit;
   font-size: 0.82rem;
   font-weight: 700;
@@ -1437,8 +1445,8 @@
 }
 
 .rent-app--graphite-drive .rent-side-filters-more:hover {
-  color: #ffffff;
-  opacity: 1;
+  color: #181c23;
+  opacity: 0.78;
 }
 
 .rent-app--graphite-drive .rent-side-filters-toggle {
@@ -1454,17 +1462,17 @@
   margin: 0;
   cursor: pointer;
   text-align: left;
-  color: #ffffff;
+  color: #181c23;
 }
 
 .rent-app--graphite-drive .rent-side-filters-toggle h3 {
   margin: 0;
   font-size: 1.02rem;
-  color: #ffffff;
+  color: #181c23;
 }
 
 .rent-app--graphite-drive .rent-side-filters-toggle .material-symbols-outlined {
-  color: #ffffff;
+  color: #181c23;
   font-size: 1.2rem;
 }
 
@@ -1473,9 +1481,9 @@
   align-items: center;
   padding: 0.12rem 0.45rem;
   border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.28);
-  background: rgba(255, 255, 255, 0.1);
-  color: #ffffff;
+  border: 1px solid #d9dee6;
+  background: #f5f6f8;
+  color: #181c23;
   font-size: 0.68rem;
   font-weight: 750;
   letter-spacing: 0;
@@ -1483,11 +1491,11 @@
 
 .rent-app--graphite-drive .rent-side-filters-chevron {
   margin-left: auto;
-  color: rgba(236, 240, 244, 0.82);
+  color: #5c6573;
 }
 
 .rent-app--graphite-drive .rent-side-filters--mobile .rent-side-filters-body {
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  border-top: 1px solid #e2e6ec;
 }
 
 .rent-app--graphite-drive .yd-fleet-shell:has(.rent-side-filters--mobile) {
