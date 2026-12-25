@@ -22,6 +22,7 @@ export default function RentOfferCard({
   onSelect,
   onOpenDetails,
   as = 'article',
+  templateId = 'rent_premium',
 } = {}) {
   const { t, lang } = useRentLang();
   const v = enrichRentVehicle(vehicle);
@@ -44,11 +45,15 @@ export default function RentOfferCard({
   const fuelLabel = rentFuelDisplay(v.fuel || v.fuel_type, lang);
   const gearLabel = rentGearDisplay(v.transmission || v.transmission_key, lang);
 
+  const cardId = String(templateId || 'rent_premium');
   const specs = [
     { icon: 'person', label: seatsLabel, title: t('passengers') },
     { icon: 'luggage', label: bagsLabel, title: t('luggage') },
     { icon: 'local_gas_station', label: fuelLabel, title: t('fuel') },
     { icon: 'settings', label: gearLabel, title: t('gearbox') },
+    ...(cardId === 'rent_spec'
+      ? [{ icon: 'ac_unit', label: 'A/C', title: t('air_conditioning') }]
+      : []),
   ];
 
   const total =
@@ -76,7 +81,8 @@ export default function RentOfferCard({
 
   return (
     <Tag
-      className={`rent-offer${selected ? ' is-selected' : ''}${recommended ? ' is-recommended' : ''}`}
+      className={`rent-offer rent-offer--${cardId.replace(/^rent_/, '')}${selected ? ' is-selected' : ''}${recommended ? ' is-recommended' : ''}`}
+      data-rent-card={cardId}
       {...tagProps}
       aria-pressed={as === 'button' ? selected : undefined}
     >

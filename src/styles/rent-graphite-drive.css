@@ -2192,3 +2192,159 @@
     width: 100%;
   }
 }
+
+.rent-app--graphite-drive .yd-fleet-grid > .pdw-click-block {
+  min-width: 0;
+  display: grid;
+}
+
+.rent-app--graphite-drive .yd-fleet-card--premium {
+  /* Default Graphite Drive studio card — keep the current dark palette. */
+}
+
+.rent-app--graphite-drive[data-rent-card='rent_soft'] .yd-fleet-card,
+.rent-app--graphite-drive .yd-fleet-card--soft {
+  background: #2a3038;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  box-shadow: none;
+  border-radius: 22px;
+}
+
+.rent-app--graphite-drive[data-rent-card='rent_soft'] .yd-fleet-card-cta,
+.rent-app--graphite-drive .yd-fleet-card--soft .yd-fleet-card-cta {
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.rent-app--graphite-drive[data-rent-card='rent_overlay'] .yd-fleet-card,
+.rent-app--graphite-drive .yd-fleet-card--overlay {
+  min-height: 360px;
+  background: #16191e;
+  justify-content: flex-end;
+}
+
+.rent-app--graphite-drive[data-rent-card='rent_overlay'] .yd-fleet-card-media,
+.rent-app--graphite-drive .yd-fleet-card--overlay .yd-fleet-card-media {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  min-height: 100%;
+}
+
+.rent-app--graphite-drive[data-rent-card='rent_overlay'] .yd-fleet-card-media img,
+.rent-app--graphite-drive .yd-fleet-card--overlay .yd-fleet-card-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 0;
+  filter: none;
+}
+
+.rent-app--graphite-drive[data-rent-card='rent_overlay'] .yd-fleet-card::after,
+.rent-app--graphite-drive .yd-fleet-card--overlay::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(to top, rgba(10, 12, 16, 0.92) 0%, rgba(10, 12, 16, 0.28) 48%, rgba(10, 12, 16, 0.12) 100%);
+}
+
+.rent-app--graphite-drive[data-rent-card='rent_overlay'] .yd-fleet-card-head,
+.rent-app--graphite-drive[data-rent-card='rent_overlay'] .yd-fleet-card-foot,
+.rent-app--graphite-drive .yd-fleet-card--overlay .yd-fleet-card-head,
+.rent-app--graphite-drive .yd-fleet-card--overlay .yd-fleet-card-foot {
+  position: relative;
+  z-index: 2;
+}
+
+.rent-app--graphite-drive[data-rent-card='rent_overlay'] .yd-fleet-card-head,
+.rent-app--graphite-drive .yd-fleet-card--overlay .yd-fleet-card-head {
+  margin-top: auto;
+}
+
+.rent-app--graphite-drive[data-rent-card='rent_compact'] .yd-fleet-grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.rent-app--graphite-drive[data-rent-card='rent_compact'] .yd-fleet-card,
+.rent-app--graphite-drive .yd-fleet-card--compact {
+  display: grid;
+  grid-template-columns: minmax(9rem, 13rem) minmax(0, 1fr) auto;
+  min-height: 0;
+  align-items: stretch;
+}
+
+.rent-app--graphite-drive[data-rent-card='rent_compact'] .yd-fleet-card-media,
+.rent-app--graphite-drive .yd-fleet-card--compact .yd-fleet-card-media {
+  grid-column: 1;
+  grid-row: 1;
+  min-height: 8.5rem;
+  margin: 0;
+}
+
+.rent-app--graphite-drive[data-rent-card='rent_compact'] .yd-fleet-card-head,
+.rent-app--graphite-drive .yd-fleet-card--compact .yd-fleet-card-head {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+.rent-app--graphite-drive[data-rent-card='rent_compact'] .yd-fleet-card-foot,
+.rent-app--graphite-drive .yd-fleet-card--compact .yd-fleet-card-foot {
+  grid-column: 3;
+  grid-row: 1;
+}
+
+.rent-app--graphite-drive[data-rent-card='rent_compact'] .yd-fleet-card-media img,
+.rent-app--graphite-drive .yd-fleet-card--compact .yd-fleet-card-media img {
+  height: 100%;
+  min-height: 8.5rem;
+  object-fit: cover;
+  filter: none;
+}
+
+.rent-app--graphite-drive[data-rent-card='rent_compact'] .yd-fleet-card-head,
+.rent-app--graphite-drive .yd-fleet-card--compact .yd-fleet-card-head {
+  padding: 0.9rem 0.85rem;
+}
+
+.rent-app--graphite-drive[data-rent-card='rent_compact'] .yd-fleet-card-foot,
+.rent-app--graphite-drive .yd-fleet-card--compact .yd-fleet-card-foot {
+  justify-content: center;
+  padding: 0.9rem 1rem;
+}
+
+.rent-app--graphite-drive[data-rent-card='rent_spec'] .yd-fleet-card,
+.rent-app--graphite-drive .yd-fleet-card--spec {
+  min-height: 0;
+}
+
+.rent-app--graphite-drive[data-rent-card='rent_spec'] .yd-fleet-card-pills,
+.rent-app--graphite-drive .yd-fleet-card--spec .yd-fleet-card-pills {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.4rem;
+}
+
+.rent-app--graphite-drive[data-rent-card='rent_spec'] .yd-fleet-card-pills li,
+.rent-app--graphite-drive .yd-fleet-card--spec .yd-fleet-card-pills li {
+  border-radius: 10px;
+  background: rgba(15, 18, 23, 0.42);
+}
+
+@media (max-width: 700px) {
+  .rent-app--graphite-drive[data-rent-card='rent_compact'] .yd-fleet-card,
+  .rent-app--graphite-drive .yd-fleet-card--compact {
+    grid-template-columns: 1fr;
+  }
+
+  .rent-app--graphite-drive[data-rent-card='rent_compact'] .yd-fleet-card-media,
+  .rent-app--graphite-drive[data-rent-card='rent_compact'] .yd-fleet-card-head,
+  .rent-app--graphite-drive[data-rent-card='rent_compact'] .yd-fleet-card-foot,
+  .rent-app--graphite-drive .yd-fleet-card--compact .yd-fleet-card-media,
+  .rent-app--graphite-drive .yd-fleet-card--compact .yd-fleet-card-head,
+  .rent-app--graphite-drive .yd-fleet-card--compact .yd-fleet-card-foot {
+    grid-column: 1;
+    grid-row: auto;
+  }
+}

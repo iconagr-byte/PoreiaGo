@@ -3,9 +3,11 @@ import { enrichRentVehicle } from '../../../lib/rental/rentFleetEnrichment.js';
 import { useRentLang } from '../../../hooks/useRentLang.js';
 import {
   rentCatLabel,
+  rentFuelDisplay,
   rentGearDisplay,
   rentLuggageDisplay,
 } from '../../../lib/rental/rentI18n.js';
+import { normalizeRentFleetCard } from '../../../lib/rental/rentThemes.js';
 import {
   formatGraphiteEuro,
   graphiteFleetSubtitle,
@@ -37,6 +39,7 @@ export default function GraphiteDriveFleetCard({
   appearance = {},
   onSelect,
   onOpenDetails,
+  templateId = 'rent_premium',
 } = {}) {
   const { t, lang } = useRentLang();
   const v = enrichRentVehicle(vehicle);
@@ -52,6 +55,9 @@ export default function GraphiteDriveFleetCard({
       ? `${v.luggage_bags}`
       : rentLuggageDisplay(v.luggage || v.luggage_label, 0, lang) || '—';
   const gearLabel = rentGearDisplay(v.transmission || v.transmission_key, lang);
+  const fuelLabel = rentFuelDisplay(v.fuel || v.fuel_type, lang);
+  const cardId = normalizeRentFleetCard(templateId);
+  const cardMod = cardId.replace(/^rent_/, '');
   const rate =
     v.daily_rate_eur != null && v.daily_rate_eur !== '' ? Number(v.daily_rate_eur) : null;
   const tripTotal = rate != null && Number.isFinite(rate) ? graphiteFleetTripTotal(rate, durationDays) : null;
@@ -64,6 +70,9 @@ export default function GraphiteDriveFleetCard({
     { icon: 'luggage', label: bagsLabel, title: t('luggage') },
     { icon: 'settings', label: gearLabel, title: t('gearbox') },
     { icon: 'ac_unit', label: 'A/C', title: t('air_conditioning') },
+    ...(cardId === 'rent_spec'
+      ? [{ icon: 'local_gas_station', label: fuelLabel, title: t('fuel') }]
+      : []),
   ];
 
   const selectVehicle = (event) => {
@@ -79,7 +88,8 @@ export default function GraphiteDriveFleetCard({
 
   return (
     <article
-      className="yd-fleet-card"
+      className={`yd-fleet-card yd-fleet-card--${cardMod}`}
+      data-rent-card={cardId}
       onClick={selectVehicle}
       onKeyDown={(event) => {
         if (event.key === 'Enter' || event.key === ' ') {

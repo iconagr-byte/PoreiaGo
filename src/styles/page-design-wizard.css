@@ -1089,9 +1089,9 @@
 .pdw-picker__selected.is-compact {
   padding: 0.4rem 0.55rem;
   border-radius: 10px;
-  /* Sit under sticky .pdw-builder__head while scrolling the popover */
+  /* Page Studio chrome sits outside the scroll pane, so pin to the top. */
   position: sticky;
-  top: 3.35rem;
+  top: 0;
   background: rgba(248, 250, 252, 0.97);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);

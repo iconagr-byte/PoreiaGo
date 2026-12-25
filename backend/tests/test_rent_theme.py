@@ -77,6 +77,27 @@ class RentThemeNormalizeTests(unittest.TestCase):
         )
         self.assertEqual(normalized["rent_accent_color"], "#9a3412")
 
+    def test_light_studio_keeps_saved_card_style(self):
+        normalized = normalize_rent_theme_appearance(
+            {
+                "rent_theme_id": "light_studio",
+                "rent_fleet_card_template": "rent_overlay",
+                "rent_fleet_layout_template": "rent_list",
+            }
+        )
+        self.assertEqual(normalized["rent_fleet_card_template"], "rent_overlay")
+        self.assertEqual(normalized["rent_fleet_layout_template"], "rent_grid_three")
+
+    def test_graphite_drive_keeps_saved_card_style(self):
+        normalized = normalize_rent_theme_appearance(
+            {
+                "rent_theme_id": "graphite_drive",
+                "rent_fleet_card_template": "rent_compact",
+            }
+        )
+        self.assertEqual(normalized["rent_theme_id"], "graphite_drive")
+        self.assertEqual(normalized["rent_fleet_card_template"], "rent_compact")
+
     def test_update_schema_still_accepts_legacy_theme_ids(self):
         body = TenantSiteAppearanceUpdate(rent_theme_id="aegean_coast")
         patch = body.model_dump(exclude_unset=True)
