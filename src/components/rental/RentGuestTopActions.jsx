@@ -3,11 +3,33 @@ import { Link } from 'react-router-dom';
 import { useRentLang } from '../../hooks/useRentLang.js';
 import { markPreferRentLookup } from '../../lib/rental/preferRentLookup.js';
 import { isPlatformMarketingHost } from '../../lib/platform/tenantHost.js';
+import {
+  getCustomerEmail,
+  getCustomerName,
+  getCustomerPicture,
+  getCustomerToken,
+  isCustomer,
+  logoutCustomer,
+} from '../../lib/auth.js';
 
 /** Browse items live only in the Μενού dropdown (no duplicate top-bar links). */
 const BOOKING_NAV_ITEMS = [
-  { id: 'rent-guest-search', el: 'Αναζήτηση', en: 'Search', icon: 'search' },
-  { id: 'rent-guest-fleet', el: 'Στόλος', en: 'Fleet', icon: 'directions_car' },
+  {
+    id: 'rent-guest-search',
+    el: 'Αναζήτηση',
+    en: 'Search',
+    icon: 'search',
+    hintEl: 'Άνοιγμα αναζήτησης',
+    hintEn: 'Jump to search',
+  },
+  {
+    id: 'rent-guest-fleet',
+    el: 'Στόλος',
+    en: 'Fleet',
+    icon: 'directions_car',
+    hintEl: 'Διαθέσιμα οχήματα',
+    hintEn: 'Available vehicles',
+  },
 ];
 
 const MARKETING_NAV_ITEMS = [
@@ -16,15 +38,33 @@ const MARKETING_NAV_ITEMS = [
     el: 'Τι μπορείς',
     en: 'Capabilities',
     icon: 'auto_awesome',
+    hintEl: 'Τι περιλαμβάνει η πλατφόρμα',
+    hintEn: 'What the platform includes',
   },
   {
     id: 'session-rent-contracts',
     el: 'Συμβόλαιο',
     en: 'Contract',
     icon: 'contract',
+    hintEl: 'Όροι πριν την υπογραφή',
+    hintEn: 'Terms before you sign',
   },
-  { id: 'rent-guest-how', el: 'Πώς κλείνεις', en: 'How it works', icon: 'route' },
-  { id: 'rent-guest-services', el: 'Υπηρεσίες', en: 'Services', icon: 'verified_user' },
+  {
+    id: 'rent-guest-how',
+    el: 'Πώς κλείνεις',
+    en: 'How it works',
+    icon: 'route',
+    hintEl: 'Τρία βήματα κράτησης',
+    hintEn: 'Three booking steps',
+  },
+  {
+    id: 'rent-guest-services',
+    el: 'Υπηρεσίες',
+    en: 'Services',
+    icon: 'verified_user',
+    hintEl: 'Ασφάλεια και υποστήριξη',
+    hintEn: 'Cover and support',
+  },
 ];
 
 function phoneHref(phone) {
@@ -32,13 +72,42 @@ function phoneHref(phone) {
   return digits ? `tel:${digits}` : '';
 }
 
+function hasWalletSession() {
+  return Boolean(isCustomer() && getCustomerToken());
+}
+
+function readProfile() {
+  const email = (getCustomerEmail() || '').trim();
+  const name = (getCustomerName() || '').trim() || email.split('@')[0] || '';
+  const picture = (getCustomerPicture() || '').trim();
+  return { email, name, picture };
+}
+
+function initials(name) {
+  const parts = String(name || '')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (!parts.length) return '?';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0] || ''}${parts[1][0] || ''}`.toUpperCase();
+}
+
+function isScrollable(node) {
+  if (!node || node === document.documentElement || node === document.body) return false;
+  const overflowY = window.getComputedStyle(node).overflowY;
+  if (overflowY !== 'auto' && overflowY !== 'scroll' && overflowY !== 'overlay') return false;
+  return node.scrollHeight > node.clientHeight + 2;
+}
+
 function scrollToSection(id) {
   const el = document.getElementById(id);
   if (!el) return;
   const block = id === 'rent-guest-search' ? 'center' : 'start';
-  // Prefer scrolling the guest home scroller (phone chrome); fall back to window.
+  // Prefer the guest home scroller only when it actually scrolls (phone chrome).
+  // Desktop /rent grows with content, so the window is the real scroller.
   const scroller = el.closest?.('.rent-home') || el.closest?.('.rent-main');
-  if (scroller && scroller !== document.documentElement) {
+  if (isScrollable(scroller)) {
     const topBar = document.querySelector('.rent-app--guest .rent-topbar');
     const offset = (topBar?.offsetHeight || 0) + 12;
     const elTop = el.getBoundingClientRect().top;
@@ -50,6 +119,15 @@ function scrollToSection(id) {
   el.scrollIntoView({ behavior: 'smooth', block });
 }
 
+function MenuIcon({ name, live = false }) {
+  return (
+    <span className={`rent-guest-menu-ico${live ? ' rent-guest-menu-ico--live' : ''}`} aria-hidden>
+      {live ? <span className="rent-top-trust-dot" /> : null}
+      <span className="material-symbols-outlined">{name}</span>
+    </span>
+  );
+}
+
 /**
  * Guest header — Menu (left, beside brand) + lang / Sign in / My Wallet.
  * Browse links (Αναζήτηση, Στόλος, …) live only in the Μενού dropdown.
@@ -58,28 +136,53 @@ function scrollToSection(id) {
  */
 export default function RentGuestTopActions({
   brand = null,
+  brandLabel = '',
   onAccount,
   onFindVehicle,
   phone = '',
 } = {}) {
   const { lang, setLang, t } = useRentLang();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [sessionReady, setSessionReady] = useState(() =>
+    typeof window !== 'undefined' ? hasWalletSession() : false,
+  );
+  const [profile, setProfile] = useState(() =>
+    typeof window !== 'undefined' && hasWalletSession()
+      ? readProfile()
+      : { email: '', name: '', picture: '' },
+  );
   const rootRef = useRef(null);
   const menuBtnRef = useRef(null);
   const tel = phoneHref(phone);
   const showMarketingNav = isPlatformMarketingHost();
-  const navItems = useMemo(
-    () =>
-      showMarketingNav ? [...BOOKING_NAV_ITEMS, ...MARKETING_NAV_ITEMS] : BOOKING_NAV_ITEMS,
+  const extraNavItems = useMemo(
+    () => (showMarketingNav ? MARKETING_NAV_ITEMS : []),
     [showMarketingNav],
   );
+
+  const syncSession = () => {
+    const ok = hasWalletSession();
+    setSessionReady(ok);
+    setProfile(ok ? readProfile() : { email: '', name: '', picture: '' });
+  };
 
   useEffect(() => {
     markPreferRentLookup();
   }, []);
 
   useEffect(() => {
+    syncSession();
+    window.addEventListener('storage', syncSession);
+    window.addEventListener('focus', syncSession);
+    return () => {
+      window.removeEventListener('storage', syncSession);
+      window.removeEventListener('focus', syncSession);
+    };
+  }, []);
+
+  useEffect(() => {
     if (!menuOpen) return undefined;
+    syncSession();
     const onDoc = (e) => {
       if (!rootRef.current?.contains(e.target)) setMenuOpen(false);
     };
@@ -107,8 +210,10 @@ export default function RentGuestTopActions({
   const walletTitle = el ? 'My Wallet ενοικιάσεων' : 'Rent My Wallet';
   const supportLabel = t('call');
   const checkInHint = 'Online check-in';
-  const browseKicker = t('browse');
+  const browseKicker = String(brandLabel || '').trim() || t('browse');
   const accountKicker = t('account');
+  const signOutLabel = t('sign_out');
+  const displayName = profile.name || (el ? 'Πελάτης' : 'Customer');
 
   const switchLang = (next) => {
     setLang(next);
@@ -119,6 +224,22 @@ export default function RentGuestTopActions({
   const goSection = (id) => {
     close();
     scrollToSection(id);
+  };
+
+  const goCheckIn = () => {
+    close();
+    if (document.getElementById('rent-online-checkin')) {
+      scrollToSection('rent-online-checkin');
+      return;
+    }
+    window.location.assign('/wallet?tab=rentals');
+  };
+
+  const handleLogout = () => {
+    close();
+    logoutCustomer();
+    syncSession();
+    window.location.assign('/rent');
   };
 
   const menu = (
@@ -139,32 +260,18 @@ export default function RentGuestTopActions({
         <span className="rent-top-chip-label">{menuLabel}</span>
       </button>
       {menuOpen ? (
-        <div className="rent-top-menu rent-top-menu--guest rent-top-menu--left" role="menu">
-          <p className="rent-top-menu-kicker">{browseKicker}</p>
-          {navItems.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              role="menuitem"
-              className="rent-top-menu-item"
-              onClick={() => goSection(item.id)}
+        <div
+          className="rent-top-menu rent-top-menu--guest rent-top-menu--left"
+          role="menu"
+          aria-label={menuLabel}
+        >
+          <div className="rent-guest-menu-head">
+            <p className="rent-guest-menu-kicker">{browseKicker}</p>
+            <div
+              className="rent-top-lang rent-top-lang--menu"
+              role="group"
+              aria-label={t('language')}
             >
-              <span className="material-symbols-outlined" aria-hidden>
-                {item.icon}
-              </span>
-              {el ? item.el : item.en}
-            </button>
-          ))}
-
-          <div
-            className="rent-top-menu-lang"
-            role="group"
-            aria-label={t('language')}
-          >
-            <span className="rent-top-menu-lang-label">
-              {t('language')}
-            </span>
-            <div className="rent-top-lang rent-top-lang--menu">
               <button
                 type="button"
                 className={lang === 'el' ? 'is-active' : ''}
@@ -184,82 +291,198 @@ export default function RentGuestTopActions({
             </div>
           </div>
 
-          <div className="rent-top-menu-sep" role="separator" />
+          <div className="rent-guest-menu-body">
+            <div className="rent-guest-menu-tiles">
+              {BOOKING_NAV_ITEMS.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  role="menuitem"
+                  className="rent-guest-menu-tile"
+                  onClick={() => goSection(item.id)}
+                >
+                  <span className="rent-guest-menu-tile-ico" aria-hidden>
+                    <span className="material-symbols-outlined">{item.icon}</span>
+                  </span>
+                  <span className="rent-guest-menu-tile-copy">
+                    <strong>{el ? item.el : item.en}</strong>
+                    <em>{el ? item.hintEl : item.hintEn}</em>
+                  </span>
+                </button>
+              ))}
+            </div>
 
-          <button
-            type="button"
-            role="menuitem"
-            className="rent-top-menu-item"
-            onClick={() => {
-              close();
-              if (typeof onFindVehicle === 'function') onFindVehicle();
-              else scrollToSection('rent-guest-search');
-            }}
-          >
-            <span className="material-symbols-outlined" aria-hidden>
-              travel_explore
-            </span>
-            {findLabel}
-          </button>
-          <a
-            href="/rent/my-booking"
-            role="menuitem"
-            className="rent-top-menu-item"
-            onClick={close}
-          >
-            <span className="material-symbols-outlined" aria-hidden>
-              confirmation_number
-            </span>
-            {bookingLabel}
-          </a>
-          <span className="rent-top-menu-item rent-top-menu-item--static" role="menuitem">
-            <span className="rent-top-trust-dot" aria-hidden />
-            {checkInHint}
-          </span>
-          {tel ? (
-            <a href={tel} role="menuitem" className="rent-top-menu-item" onClick={close}>
-              <span className="material-symbols-outlined" aria-hidden>
-                call
+            {extraNavItems.length ? (
+              <div className="rent-guest-menu-links">
+                {extraNavItems.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    role="menuitem"
+                    className="rent-guest-menu-link"
+                    onClick={() => goSection(item.id)}
+                  >
+                    <span className="material-symbols-outlined" aria-hidden>
+                      {item.icon}
+                    </span>
+                    <span>{el ? item.el : item.en}</span>
+                  </button>
+                ))}
+              </div>
+            ) : null}
+
+            <div className="rent-guest-menu-group">
+              <button
+                type="button"
+                role="menuitem"
+                className="rent-guest-menu-row"
+                onClick={() => {
+                  close();
+                  if (typeof onFindVehicle === 'function') onFindVehicle();
+                  else scrollToSection('rent-guest-search');
+                }}
+              >
+                <MenuIcon name="travel_explore" />
+                <span className="rent-guest-menu-row-copy">
+                  <strong>{findLabel}</strong>
+                  <em>{t('menu_find_hint')}</em>
+                </span>
+                <span className="rent-guest-menu-chevron" aria-hidden>
+                  →
+                </span>
+              </button>
+              <a
+                href="/rent/my-booking"
+                role="menuitem"
+                className="rent-guest-menu-row"
+                onClick={close}
+              >
+                <MenuIcon name="confirmation_number" />
+                <span className="rent-guest-menu-row-copy">
+                  <strong>{bookingLabel}</strong>
+                  <em>{t('menu_booking_hint')}</em>
+                </span>
+                <span className="rent-guest-menu-chevron" aria-hidden>
+                  →
+                </span>
+              </a>
+              <button
+                type="button"
+                role="menuitem"
+                className="rent-guest-menu-row rent-guest-menu-row--checkin"
+                onClick={goCheckIn}
+              >
+                <MenuIcon name="task_alt" live />
+                <span className="rent-guest-menu-row-copy">
+                  <strong>{checkInHint}</strong>
+                  <em>{t('menu_checkin_hint')}</em>
+                </span>
+                <span className="rent-guest-menu-chevron" aria-hidden>
+                  →
+                </span>
+              </button>
+              {tel ? (
+                <a href={tel} role="menuitem" className="rent-guest-menu-row" onClick={close}>
+                  <MenuIcon name="call" />
+                  <span className="rent-guest-menu-row-copy">
+                    <strong>{supportLabel}</strong>
+                    <em>{t('menu_call_hint')}</em>
+                  </span>
+                  <span className="rent-guest-menu-chevron" aria-hidden>
+                    →
+                  </span>
+                </a>
+              ) : null}
+            </div>
+
+          </div>
+
+          <div className="rent-guest-menu-foot">
+            <div className="rent-guest-menu-account">
+              <p className="rent-guest-menu-kicker">{accountKicker}</p>
+              {sessionReady ? (
+                <div className="rent-guest-menu-user">
+                  <div className="rent-guest-menu-user-card">
+                    {profile.picture ? (
+                      <img
+                        className="rent-guest-menu-avatar"
+                        src={profile.picture}
+                        alt=""
+                      />
+                    ) : (
+                      <span className="rent-guest-menu-avatar" aria-hidden>
+                        {initials(displayName)}
+                      </span>
+                    )}
+                    <span className="rent-guest-menu-user-copy">
+                      <strong>{displayName}</strong>
+                      {profile.email ? <em>{profile.email}</em> : null}
+                    </span>
+                  </div>
+                  <div className="rent-guest-menu-user-links">
+                    <a
+                      href="/wallet?tab=rentals"
+                      role="menuitem"
+                      className="rent-guest-menu-textlink"
+                      onClick={close}
+                    >
+                      {walletLabel}
+                    </a>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="rent-guest-menu-textlink rent-guest-menu-textlink--danger"
+                      onClick={handleLogout}
+                    >
+                      {signOutLabel}
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="rent-guest-menu-auth">
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="rent-guest-menu-auth-btn rent-guest-menu-auth-btn--ghost"
+                    onClick={() => {
+                      close();
+                      onAccount?.();
+                    }}
+                  >
+                    {loginLabel}
+                  </button>
+                  <Link
+                    to="/rent/register"
+                    role="menuitem"
+                    className="rent-guest-menu-auth-btn rent-guest-menu-auth-btn--solid"
+                    state={{ from: '/wallet?tab=rentals', rentEntrance: true }}
+                    onClick={close}
+                  >
+                    {registerLabel}
+                  </Link>
+                </div>
+              )}
+            </div>
+
+            <a
+              href="/wallet?tab=rentals"
+              role="menuitem"
+              className="rent-guest-menu-wallet"
+              title={walletTitle}
+              onClick={close}
+            >
+              <span className="rent-guest-menu-wallet-ico" aria-hidden>
+                <span className="material-symbols-outlined">account_balance_wallet</span>
               </span>
-              {supportLabel}
+              <span className="rent-guest-menu-wallet-copy">
+                <strong>{walletLabel}</strong>
+                <em>{t('menu_wallet_hint')}</em>
+              </span>
+              <span className="rent-guest-menu-chevron" aria-hidden>
+                →
+              </span>
             </a>
-          ) : null}
-
-          <div className="rent-top-menu-sep" role="separator" />
-          <p className="rent-top-menu-kicker">{accountKicker}</p>
-          <button
-            type="button"
-            role="menuitem"
-            className="rent-top-menu-item"
-            onClick={() => {
-              close();
-              onAccount?.();
-            }}
-          >
-            <span className="material-symbols-outlined" aria-hidden>
-              login
-            </span>
-            {loginLabel}
-          </button>
-          <Link
-            to="/rent/register"
-            role="menuitem"
-            className="rent-top-menu-item"
-            state={{ from: '/wallet?tab=rentals', rentEntrance: true }}
-            onClick={close}
-          >
-            <span className="material-symbols-outlined" aria-hidden>
-              person_add
-            </span>
-            {registerLabel}
-          </Link>
-
-          <a href="/wallet?tab=rentals" role="menuitem" className="rent-top-menu-cta" onClick={close}>
-            <span className="material-symbols-outlined" aria-hidden>
-              account_balance_wallet
-            </span>
-            {walletLabel}
-          </a>
+          </div>
         </div>
       ) : null}
     </div>

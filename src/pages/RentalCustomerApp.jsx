@@ -464,6 +464,7 @@ function RentalGuestPreviewApp({ onRequireLogin, onPickVehicle } = {}) {
               brand={
                 <RentStudioBrandButton branding={branding} />
               }
+              brandLabel={branding.brandLabel}
               onAccount={onRequireLogin}
               phone={String(siteAppearance?.footer_contact_phone || '').trim()}
               onFindVehicle={() => {
