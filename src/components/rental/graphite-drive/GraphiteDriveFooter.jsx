@@ -8,7 +8,7 @@ function scrollToId(id) {
   document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
-export default function YellowDriveFooter({ siteAppearance = {}, brandLabel = '' } = {}) {
+export default function GraphiteDriveFooter({ siteAppearance = {}, brandLabel = '' } = {}) {
   const { t } = useRentLang();
   const brand = resolveOfficeBrand(siteAppearance);
   const contact = resolveFooterContact(siteAppearance);

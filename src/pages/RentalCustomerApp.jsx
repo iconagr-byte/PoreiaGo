@@ -74,7 +74,7 @@ import RentCapabilitiesSession from '../components/marketing/RentCapabilitiesSes
 import { isPlatformMarketingHost } from '../lib/platform/tenantHost.js';
 import { officeStorageKey } from '../lib/admin/officeTenantStore.js';
 import StorefrontFooter from '../components/storefront/StorefrontFooter.jsx';
-import YellowDriveStorefront from '../components/rental/yellow-drive/YellowDriveStorefront.jsx';
+import GraphiteDriveStorefront from '../components/rental/graphite-drive/GraphiteDriveStorefront.jsx';
 import LoginPage from './LoginPage.jsx';
 import '../styles/wallet-pass.css';
 import '../styles/rental-pwa.css';
@@ -320,7 +320,7 @@ function RentalGuestPreviewApp({ onRequireLogin, onPickVehicle } = {}) {
         : null;
       const themeFromUrl = themeParam ? getRentThemeById(themeParam) : null;
       const themePatch =
-        themeFromUrl && themeFromUrl.id === themeParam
+        themeFromUrl && (themeFromUrl.id === themeParam || themeParam === 'yellow_drive')
           ? rentThemeToAppearancePatch(themeFromUrl, { includeColors: true })
           : null;
       const appearance = { ...(data || {}), ...(draft || {}), ...(themePatch || {}) };
@@ -444,10 +444,10 @@ function RentalGuestPreviewApp({ onRequireLogin, onPickVehicle } = {}) {
     [siteAppearance],
   );
 
-  if (rentTheme.themeId === 'yellow_drive') {
+  if (rentTheme.themeId === 'graphite_drive') {
     return (
       <PreviewDesignModeProvider appearance={siteAppearance || {}}>
-        <YellowDriveStorefront
+        <GraphiteDriveStorefront
           branding={branding}
           siteAppearance={siteAppearance || {}}
           pickupLocations={pickupLocations}

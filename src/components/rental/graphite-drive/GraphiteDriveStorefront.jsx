@@ -19,17 +19,17 @@ import RentBrandMark from '../RentBrandMark.jsx';
 import RentNewsletterStrip from '../RentNewsletterStrip.jsx';
 import RentVehicleDetailSheet from '../RentVehicleDetailSheet.jsx';
 import { usePreviewDesignMode } from '../../storefront/preview/PreviewDesignMode.jsx';
-import YellowDriveHeader from './YellowDriveHeader.jsx';
-import YellowDriveSearchBar from './YellowDriveSearchBar.jsx';
-import YellowDriveFleetCard from './YellowDriveFleetCard.jsx';
-import YellowDriveFooter from './YellowDriveFooter.jsx';
-import '../../../styles/rent-yellow-drive.css';
+import GraphiteDriveHeader from './GraphiteDriveHeader.jsx';
+import GraphiteDriveSearchBar from './GraphiteDriveSearchBar.jsx';
+import GraphiteDriveFleetCard from './GraphiteDriveFleetCard.jsx';
+import GraphiteDriveFooter from './GraphiteDriveFooter.jsx';
+import '../../../styles/rent-graphite-drive.css';
 
 function scrollToId(id) {
   document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
-export default function YellowDriveStorefront({
+export default function GraphiteDriveStorefront({
   branding = {},
   siteAppearance = {},
   pickupLocations = [],
@@ -97,11 +97,11 @@ export default function YellowDriveStorefront({
   return (
     <div className={`rent-phone-stage rent-phone-stage--desktop`}>
       <div
-        className="rent-app rent-app--guest rent-app--yellow-drive"
-        data-rent-theme="yellow_drive"
+        className="rent-app rent-app--guest rent-app--graphite-drive"
+        data-rent-theme="graphite_drive"
         style={rentThemeVars}
       >
-        <YellowDriveHeader
+        <GraphiteDriveHeader
           branding={liveBrand}
           fleet={homeFleet}
           locations={locations}
@@ -114,7 +114,7 @@ export default function YellowDriveStorefront({
           onRequireLogin={onRequireLogin}
         />
 
-        <YellowDriveSearchBar
+        <GraphiteDriveSearchBar
           brandLabel={liveBrand.brandLabel}
           footerAddress={footerAddress}
           pickupLocations={pickupLocations}
@@ -305,7 +305,7 @@ export default function YellowDriveStorefront({
             ) : filteredFleet.length ? (
               <div className="yd-fleet-grid">
                 {filteredFleet.map((v) => (
-                  <YellowDriveFleetCard
+                  <GraphiteDriveFleetCard
                     key={v.id}
                     vehicle={v}
                     onSelect={onSelectVehicle}
@@ -379,7 +379,7 @@ export default function YellowDriveStorefront({
           <div className="yd-nl-overlap">
             <RentNewsletterStrip appearance={appearance} />
           </div>
-          <YellowDriveFooter siteAppearance={appearance} brandLabel={liveBrand.brandLabel} />
+          <GraphiteDriveFooter siteAppearance={appearance} brandLabel={liveBrand.brandLabel} />
         </div>
 
         <RentVehicleDetailSheet

@@ -5,7 +5,8 @@ from __future__ import annotations
 from typing import Any
 
 DEFAULT_RENT_THEME_ID = "light_studio"
-ACTIVE_RENT_THEME_IDS = frozenset({"light_studio", "yellow_drive"})
+ACTIVE_RENT_THEME_IDS = frozenset({"light_studio", "graphite_drive"})
+THEME_ID_ALIASES = {"yellow_drive": "graphite_drive"}
 LEGACY_RENT_THEME_IDS = frozenset(
     {
         "aegean_coast",
@@ -35,6 +36,7 @@ _LEGACY_RENT_SURFACES = frozenset(
 def normalize_rent_theme_id(value: Any) -> str:
     """Accept legacy / unknown ids and fall back to Light Studio."""
     raw = str(value or "").strip()
+    raw = THEME_ID_ALIASES.get(raw, raw)
     if raw in ACTIVE_RENT_THEME_IDS:
         return raw
     return DEFAULT_RENT_THEME_ID
@@ -60,7 +62,7 @@ def normalize_rent_theme_appearance(data: dict[str, Any] | None) -> dict[str, An
     """
     Keep existing office rows valid for /rent themes.
 
-    Legacy theme ids and unknown ids resolve to Light Studio. Yellow Drive
+    Legacy theme ids and unknown ids resolve to Light Studio. Graphite Drive
     keeps its own appearance fields. Light Studio composition stays locked
     so leftover layout fields cannot change the default theme. Custom hero
     photos and logo-studio fields are left intact.

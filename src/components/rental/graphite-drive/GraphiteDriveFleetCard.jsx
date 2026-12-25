@@ -6,7 +6,7 @@ import {
   rentLuggageDisplay,
 } from '../../../lib/rental/rentI18n.js';
 
-export default function YellowDriveFleetCard({
+export default function GraphiteDriveFleetCard({
   vehicle,
   onSelect,
   onOpenDetails,

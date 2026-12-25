@@ -19,7 +19,7 @@ const MEGA_TABS = [
   { id: 'info', labelKey: 'yd_info' },
 ];
 
-export default function YellowDriveHeader({
+export default function GraphiteDriveHeader({
   branding = {},
   fleet = [],
   locations = [],

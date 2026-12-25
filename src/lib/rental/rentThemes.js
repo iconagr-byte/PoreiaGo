@@ -1,6 +1,6 @@
 /**
  * /rent full-page themes.
- * Light Studio is the default primary theme. Yellow Drive is the second
+ * Light Studio is the default primary theme. Graphite Drive is the second
  * catalog theme and uses its own isolated storefront layout.
  */
 
@@ -176,17 +176,17 @@ export const RENT_THEMES = [
     header_style: 'glass',
   },
   {
-    id: 'yellow_drive',
-    name: 'Yellow Drive',
-    nameEl: 'Yellow Drive',
+    id: 'graphite_drive',
+    name: 'Graphite Drive',
+    nameEl: 'Graphite Drive',
     description:
-      'Έντονη κίτρινη και charcoal διάταξη ενοικίασης: λευκό header, sticky κίτρινη μπάρα αναζήτησης, mega-menu στόλου και κάρτες οχημάτων.',
-    mood: 'Κίτρινο · charcoal',
+      'Μεσαίο-σκούρο graphite και slate με λευκές επιφάνειες: λευκό header, sticky slate μπάρα αναζήτησης, mega-menu στόλου και κάρτες οχημάτων.',
+    mood: 'Graphite · λευκό',
     badge: 'Νέο',
     category: 'bold',
-    tags: ['Yellow', 'Drive', 'Bold', 'Rental'],
-    layoutLabel: 'Yellow Drive',
-    palette: { primary: '#ffd100', secondary: '#2b2b2b', hero: '#1a1a1a', surface: '#f5f5f6' },
+    tags: ['Graphite', 'Drive', 'Bold', 'Rental'],
+    layoutLabel: 'Graphite Drive',
+    palette: { primary: '#2b303b', secondary: '#232730', hero: '#252a34', surface: '#f5f6f8' },
     rent_hero_style: 'cinematic',
     hero_layout: 'cinematic',
     rent_fleet_layout_template: 'rent_grid_three',
@@ -207,7 +207,8 @@ export function isRentThemeCatalogLocked() {
 
 export function getRentThemeById(id) {
   const key = String(id || '').trim();
-  const found = key ? RENT_THEMES.find((t) => t.id === key) : null;
+  const resolvedKey = key === 'yellow_drive' ? 'graphite_drive' : key;
+  const found = resolvedKey ? RENT_THEMES.find((t) => t.id === resolvedKey) : null;
   if (found) return found;
   return RENT_THEMES.find((t) => t.id === DEFAULT_RENT_THEME_ID) || RENT_THEMES[0];
 }

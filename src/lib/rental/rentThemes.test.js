@@ -24,7 +24,7 @@ function hexLuma(hex) {
 }
 
 describe('rent Light Studio catalog', () => {
-  it('keeps Light Studio as the default theme beside Yellow Drive', () => {
+  it('keeps Light Studio as the default theme beside Graphite Drive', () => {
     expect(RENT_THEMES).toHaveLength(2);
     expect(isRentThemeCatalogLocked()).toBe(false);
     expect(DEFAULT_RENT_THEME_ID).toBe('light_studio');
@@ -41,13 +41,13 @@ describe('rent Light Studio catalog', () => {
       surface: '#f4f4f4',
     });
     expect(hexLuma(theme.palette.surface)).toBeGreaterThanOrEqual(180);
-    const yellow = RENT_THEMES[1];
-    expect(yellow.id).toBe('yellow_drive');
-    expect(yellow.name).toBe('Yellow Drive');
-    expect(yellow.category).toBe('bold');
-    expect(yellow.palette.primary).toBe('#ffd100');
-    expect(yellow.palette.secondary).toBe('#2b2b2b');
-    expect(hexLuma(yellow.palette.surface)).toBeGreaterThanOrEqual(180);
+    const graphite = RENT_THEMES[1];
+    expect(graphite.id).toBe('graphite_drive');
+    expect(graphite.name).toBe('Graphite Drive');
+    expect(graphite.category).toBe('bold');
+    expect(graphite.palette.primary).toBe('#2b303b');
+    expect(graphite.palette.secondary).toBe('#232730');
+    expect(hexLuma(graphite.palette.surface)).toBeGreaterThanOrEqual(180);
   });
 
   it('falls back to Light Studio for every legacy or unknown theme id', () => {
@@ -57,15 +57,16 @@ describe('rent Light Studio catalog', () => {
     }
   });
 
-  it('resolves Yellow Drive without falling back to Light Studio', () => {
-    expect(getRentThemeById('yellow_drive').id).toBe('yellow_drive');
-    const resolved = resolveRentTheme({ rent_theme_id: 'yellow_drive' });
-    expect(resolved.themeId).toBe('yellow_drive');
+  it('resolves Graphite Drive without falling back to Light Studio', () => {
+    expect(getRentThemeById('graphite_drive').id).toBe('graphite_drive');
+    expect(getRentThemeById('yellow_drive').id).toBe('graphite_drive');
+    const resolved = resolveRentTheme({ rent_theme_id: 'graphite_drive' });
+    expect(resolved.themeId).toBe('graphite_drive');
     expect(resolved.headerStyle).toBe('solid');
     expect(resolved.fleetLayout).toBe('rent_grid_three');
-    expect(resolved.accent).toBe('#ffd100');
-    expect(resolved.secondary).toBe('#2b2b2b');
-    expect(resolved.surface).toBe('#f5f5f6');
+    expect(resolved.accent).toBe('#2b303b');
+    expect(resolved.secondary).toBe('#232730');
+    expect(resolved.surface).toBe('#f5f6f8');
   });
 
   it('ignores leftover legacy layout fields while Light Studio is locked', () => {
@@ -140,7 +141,7 @@ describe('rent Light Studio catalog', () => {
     expect(filterRentThemes({ category: 'minimal' })).toHaveLength(1);
     expect(filterRentThemes({ query: 'studio' })).toHaveLength(1);
     expect(filterRentThemes({ category: 'bold' })).toHaveLength(1);
-    expect(filterRentThemes({ query: 'yellow' })).toHaveLength(1);
+    expect(filterRentThemes({ query: 'graphite' })).toHaveLength(1);
     expect(filterRentThemes({ category: 'premium' })).toHaveLength(0);
     expect(normalizeRentFleetLayout('rent_scroll')).toBe('rent_grid_three');
     expect(resolveRentTheme({ rent_fleet_layout_template: 'rent_scroll' }).fleetLayout).toBe(

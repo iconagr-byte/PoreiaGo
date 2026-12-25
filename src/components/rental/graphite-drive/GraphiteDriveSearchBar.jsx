@@ -26,9 +26,9 @@ function mergeDateTime(date, time) {
 }
 
 /**
- * Yellow Drive sticky search — same booking prefs as Light Studio, isolated chrome.
+ * Graphite Drive sticky search — same booking prefs as Light Studio, isolated chrome.
  */
-export default function YellowDriveSearchBar({
+export default function GraphiteDriveSearchBar({
   brandLabel = 'Γραφείο',
   footerAddress = '',
   pickupLocations = [],
