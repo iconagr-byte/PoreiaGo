@@ -18,8 +18,14 @@ import {
   rentHomeCategoryFilters,
 } from '../../../lib/rental/rentVehicleCategories.js';
 import { homeCategoryLabel } from '../../../lib/rental/rentFleetEnrichment.js';
+import {
+  EMPTY_RENT_FLEET_FILTERS,
+  applyRentFleetFilters,
+  rentFleetFiltersActive,
+} from '../../../lib/rental/rentFleetFilters.js';
 import SiteHeroSlider from '../../shared/SiteHeroSlider.jsx';
 import RentBrandMark from '../RentBrandMark.jsx';
+import RentFleetFilterSidebar from '../RentFleetFilterSidebar.jsx';
 import RentVehicleDetailSheet from '../RentVehicleDetailSheet.jsx';
 import { usePreviewDesignMode } from '../../storefront/preview/PreviewDesignMode.jsx';
 import GraphiteDriveHeader from './GraphiteDriveHeader.jsx';
@@ -58,6 +64,7 @@ export default function GraphiteDriveStorefront({
   const defaults = rentHeroDefaults(lang);
   const [homeCategory, setHomeCategory] = useState('');
   const [showAll, setShowAll] = useState(false);
+  const [fleetFilters, setFleetFilters] = useState(() => ({ ...EMPTY_RENT_FLEET_FILTERS }));
   const [durationDays, setDurationDays] = useState(() => {
     const prefs = readRentBookingPrefs();
     return rentDurationDays(prefs.start_time, prefs.end_time);
@@ -85,12 +92,28 @@ export default function GraphiteDriveStorefront({
     [liveBrand.brandLabel, footerAddress, pickupLocations],
   );
   const categories = useMemo(() => rentHomeCategoryFilters(homeFleet), [homeFleet]);
+  const categoryScopedFleet = useMemo(
+    () =>
+      homeCategory
+        ? homeFleet.filter((v) => String(v.category || '') === homeCategory)
+        : homeFleet,
+    [homeFleet, homeCategory],
+  );
+  const sidebarFiltersActive = rentFleetFiltersActive(fleetFilters);
+  const matchedFleet = useMemo(
+    () => applyRentFleetFilters(categoryScopedFleet, fleetFilters),
+    [categoryScopedFleet, fleetFilters],
+  );
   const filteredFleet = useMemo(() => {
-    const rows = homeCategory
-      ? homeFleet.filter((v) => String(v.category || '') === homeCategory)
-      : homeFleet;
-    return showAll ? rows : rows.slice(0, 6);
-  }, [homeFleet, homeCategory, showAll]);
+    if (showAll || sidebarFiltersActive) return matchedFleet;
+    return matchedFleet.slice(0, 6);
+  }, [matchedFleet, showAll, sidebarFiltersActive]);
+  const fleetFiltersDirty = Boolean(homeCategory) || sidebarFiltersActive || showAll;
+  const clearFleetFilters = () => {
+    setHomeCategory('');
+    setFleetFilters({ ...EMPTY_RENT_FLEET_FILTERS });
+    setShowAll(false);
+  };
   const handleDatesChange = useCallback(({ durationDays: nextDays }) => {
     setDurationDays(Number(nextDays) || 0);
   }, []);
@@ -300,7 +323,7 @@ export default function GraphiteDriveStorefront({
 
           <section id="rent-guest-fleet" className="yd-fleet" aria-label={t('fleet_rental')}>
             <div className="yd-fleet-head">
-              <h2>{searchActive ? t('available_dates', { n: filteredFleet.length }) : t('fleet')}</h2>
+              <h2>{searchActive ? t('available_dates', { n: matchedFleet.length }) : t('fleet')}</h2>
               <div className="yd-fleet-cats" role="tablist" aria-label={t('fleet')}>
                 {categories.map((c) => (
                   <button
@@ -319,33 +342,55 @@ export default function GraphiteDriveStorefront({
                 ))}
               </div>
             </div>
-            {fleetLoading ? (
-              <p className="yd-fleet-empty">{t('loading_fleet')}</p>
-            ) : filteredFleet.length ? (
-              <div className="yd-fleet-grid">
-                {filteredFleet.map((v) => (
-                  <GraphiteDriveFleetCard
-                    key={v.id}
-                    vehicle={v}
-                    durationDays={durationDays}
-                    appearance={appearance}
-                    onSelect={onSelectVehicle}
-                    onOpenDetails={onDetailVehicle}
-                  />
-                ))}
+            <div className="yd-fleet-shell">
+              <RentFleetFilterSidebar
+                vehicles={categoryScopedFleet}
+                filters={fleetFilters}
+                onChange={setFleetFilters}
+              />
+              <div className="yd-fleet-main">
+                {fleetLoading ? (
+                  <p className="yd-fleet-empty">{t('loading_fleet')}</p>
+                ) : filteredFleet.length ? (
+                  <div className="yd-fleet-grid">
+                    {filteredFleet.map((v) => (
+                      <GraphiteDriveFleetCard
+                        key={v.id}
+                        vehicle={v}
+                        durationDays={durationDays}
+                        appearance={appearance}
+                        onSelect={onSelectVehicle}
+                        onOpenDetails={onDetailVehicle}
+                      />
+                    ))}
+                  </div>
+                ) : (
+                  <div className="yd-fleet-empty-wrap">
+                    <p className="yd-fleet-empty">{searchActive ? t('no_vehicle') : t('no_vehicle_match')}</p>
+                    {fleetFiltersDirty ? (
+                      <button type="button" className="yd-fleet-all" onClick={clearFleetFilters}>
+                        {t('clear_filters')}
+                      </button>
+                    ) : null}
+                  </div>
+                )}
+                {!fleetLoading && filteredFleet.length && (homeFleet.length > 6 || fleetFiltersDirty) ? (
+                  <button
+                    type="button"
+                    className="yd-fleet-all"
+                    onClick={() => {
+                      if (fleetFiltersDirty) {
+                        clearFleetFilters();
+                        return;
+                      }
+                      setShowAll(true);
+                    }}
+                  >
+                    {fleetFiltersDirty ? t('clear_filters') : t('yd_see_all')}
+                  </button>
+                ) : null}
               </div>
-            ) : (
-              <p className="yd-fleet-empty">{searchActive ? t('no_vehicle') : t('no_vehicle_match')}</p>
-            )}
-            {homeFleet.length > 6 ? (
-              <button
-                type="button"
-                className="yd-fleet-all"
-                onClick={() => setShowAll((v) => !v)}
-              >
-                {showAll ? t('clear_filters') : t('yd_see_all')}
-              </button>
-            ) : null}
+            </div>
           </section>
 
           {locations.length ? (
