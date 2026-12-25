@@ -244,6 +244,10 @@ class FleetRentalStoreTests(unittest.TestCase):
         self.assertIn("ΡΕΝΤ-GPS", overlays[0]["label"])
         self.assertNotIn("Ελένη", overlays[0]["label"])
         self.assertEqual(overlays[0]["client_name"], "Ελένη")
+        self.assertIn("photo_url", overlays[0])
+        self.assertIn("photo_urls", overlays[0])
+        self.assertIn("model", overlays[0])
+        self.assertIn("category", overlays[0])
 
     def test_inspection_completes_booking(self) -> None:
         v = self._vehicle()

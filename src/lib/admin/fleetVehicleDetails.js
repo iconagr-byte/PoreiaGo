@@ -3,12 +3,43 @@
 // ~5KB square thumb — NEVER use the 2MB hero PNG as a map avatar.
 export const DEFAULT_FLEET_BUS_IMAGE = '/images/fleet-bus-thumb.jpg';
 
+const PLACEHOLDER_FLEET_IMAGES = [
+  'hero-bus-achillio',
+  'fleet-bus-neutral',
+  'fleet-bus-thumb',
+];
+
+export function isPlaceholderFleetImage(url) {
+  const raw = String(url || '').trim();
+  if (!raw) return true;
+  return PLACEHOLDER_FLEET_IMAGES.some((token) => raw.includes(token));
+}
+
+/** Uploaded vehicle photo, or '' when the office has not added one. */
+export function resolveFleetVehiclePhotoUrl(vehicle) {
+  if (!vehicle) return '';
+  const overlay = vehicle.rental_overlay || {};
+  const candidates = [
+    overlay.photo_urls?.[0],
+    overlay.photo_url,
+    vehicle.vehicle_image_url,
+    vehicle.vehicleImageUrl,
+    vehicle.vehicle_photo_url,
+    vehicle.photo_urls?.[0],
+  ];
+  for (const raw of candidates) {
+    const url = String(raw || '').trim();
+    if (url && !isPlaceholderFleetImage(url)) return url;
+  }
+  return '';
+}
+
 export function resolveFleetMarkerImage(vehicle) {
+  const photo = resolveFleetVehiclePhotoUrl(vehicle);
+  if (photo) return photo;
   const raw =
     vehicle?.vehicle_image_url ||
     vehicle?.vehicleImageUrl ||
-    vehicle?.photo_url ||
-    vehicle?.photoUrl ||
     '';
   // Guard against accidentally pointing markers at the huge hero asset.
   if (!raw || String(raw).includes('hero-bus-achillio')) {
@@ -17,12 +48,48 @@ export function resolveFleetMarkerImage(vehicle) {
   return raw;
 }
 
+/** CAR / VAN / MINIBUS / BUS for silhouette fallbacks. */
+export function resolveFleetVehicleKind(vehicle) {
+  const rental = Boolean(vehicle?.is_rental || vehicle?.rental_overlay);
+  const raw = String(
+    vehicle?.vehicle_category ||
+      vehicle?.rental_overlay?.category ||
+      vehicle?.category ||
+      '',
+  )
+    .trim()
+    .toUpperCase();
+  if (raw.includes('MINIBUS') || raw.includes('MINI BUS')) return 'MINIBUS';
+  if (raw === 'VAN' || raw.includes('VAN')) return 'VAN';
+  if (rental) return 'CAR';
+  if (!raw) return 'BUS';
+  if (
+    raw === 'BUS' ||
+    raw.includes('COACH') ||
+    raw.includes('EXPRESS') ||
+    raw.includes('LUXURY') ||
+    raw === 'STANDARD'
+  ) {
+    return 'BUS';
+  }
+  return 'CAR';
+}
+
+export function resolveFleetVehicleModel(vehicle) {
+  return String(
+    vehicle?.vehicle_model ||
+      vehicle?.rental_overlay?.model ||
+      vehicle?.model ||
+      '',
+  ).trim();
+}
+
 export function formatUpdatedAgo(timestamp) {
   if (!timestamp) return null;
   const t = new Date(timestamp).getTime();
   if (!Number.isFinite(t)) return null;
   const sec = Math.max(0, Math.round((Date.now() - t) / 1000));
-  if (sec < 5) return 'τώρα';
+  if (sec < 5) return 'live';
   if (sec < 60) return `πριν ${sec}δ`;
   const min = Math.round(sec / 60);
   if (min < 60) return `πριν ${min}λ`;

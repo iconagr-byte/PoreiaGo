@@ -32,6 +32,7 @@ export default function DriverOfficeChatPanel({
   driverName,
   tripId,
   compact = false,
+  emptyCompact = false,
 }) {
   const [messages, setMessages] = useState([]);
   const [unread, setUnread] = useState(0);
@@ -112,6 +113,19 @@ export default function DriverOfficeChatPanel({
   };
 
   if (!driverId) {
+    if (emptyCompact) {
+      return (
+        <div className="fleet-chat-empty">
+          <span className="material-symbols-outlined fleet-chat-empty__icon" aria-hidden="true">
+            forum
+          </span>
+          <div>
+            <p className="fleet-chat-empty__title">Συνομιλία</p>
+            <p className="fleet-chat-empty__copy">Διαλέξτε όχημα για chat με τον οδηγό.</p>
+          </div>
+        </div>
+      );
+    }
     return (
       <div className="office-chat messages-inbox-empty-hint">
         <span

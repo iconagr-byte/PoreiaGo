@@ -81,6 +81,13 @@ function EtaRow({ item }) {
   );
 }
 
+function isSoftEtaFailure(err) {
+  const status = Number(err?.status);
+  if (status === 403 || status === 404) return true;
+  const raw = String(err?.message || '');
+  return /αποτυχία φόρτωσης fleet eta|not found|forbidden|δεν υπάρχουν/i.test(raw);
+}
+
 /** Πλευρικό panel ETA — επόμενες στάσεις ενεργών οδηγών. */
 export default function FleetEtaPanel({ activeTripCount = 0 }) {
   const [data, setData] = useState(null);
@@ -93,12 +100,18 @@ export default function FleetEtaPanel({ activeTripCount = 0 }) {
       fetchFleetEtas()
         .then((result) => {
           if (!cancelled) {
-            setData(result);
+            setData(result && typeof result === 'object' ? result : { items: [] });
             setError('');
           }
         })
         .catch((err) => {
-          if (!cancelled) setError(err.message || 'Αποτυχία φόρτωσης ETA');
+          if (cancelled) return;
+          if (isSoftEtaFailure(err)) {
+            setData({ items: [] });
+            setError('');
+            return;
+          }
+          setError(err.message || 'Αποτυχία φόρτωσης ETA');
         })
         .finally(() => {
           if (!cancelled) setLoading(false);
@@ -115,30 +128,30 @@ export default function FleetEtaPanel({ activeTripCount = 0 }) {
   const items = data?.items || [];
 
   return (
-    <aside className="rounded-[24px] border border-black/[0.08] bg-gradient-to-b from-slate-50 to-white p-4 h-full min-h-[280px] xl:max-h-[min(72vh,620px)] overflow-y-auto">
-      <div className="flex items-center justify-between gap-2 mb-4 sticky top-0 bg-gradient-to-b from-slate-50 to-slate-50/95 pb-2 z-10">
+    <aside className="fleet-eta-panel">
+      <div className="mb-3 flex items-center justify-between gap-2">
         <div>
-          <h3 className="font-bold flex items-center gap-1">
-            <span className="material-symbols-outlined text-[18px] text-primary">schedule</span>
+          <h3 className="fleet-console-card__title flex items-center gap-1">
+            <span className="material-symbols-outlined text-[18px] text-[var(--fleet-accent)]">schedule</span>
             Ζωντανό ETA
           </h3>
-          <p className="text-[10px] text-gray-500">
+          <p className="text-[10px] text-[var(--fleet-secondary)]">
             ανανέωση {LIVE_REFRESH_SEC}δ
             {data?.google_maps_configured ? ' · Google Traffic' : ' · εκτίμηση'}
           </p>
         </div>
-        {loading ? <span className="text-[10px] text-gray-400">…</span> : null}
+        {loading ? <span className="text-[10px] text-[var(--fleet-secondary)]">…</span> : null}
       </div>
 
       {error ? (
-        <p className="text-xs text-amber-800 bg-amber-50 border border-amber-100 rounded-xl px-3 py-2 mb-3">
-          {error}
+        <p className="fleet-eta-empty">
+          Δεν υπάρχουν ενεργές διαδρομές για εκτίμηση ETA.
         </p>
       ) : null}
 
-      {!items.length && !loading ? (
-        <p className="text-sm text-gray-500 text-center py-8">
-          Δεν υπάρχουν ενεργά δρομολόγια με ETA. Οι οδηγοί πρέπει να είναι online στον χάρτη.
+      {!items.length && !loading && !error ? (
+        <p className="fleet-eta-empty">
+          Δεν υπάρχουν ενεργές διαδρομές για εκτίμηση ETA.
         </p>
       ) : null}
 

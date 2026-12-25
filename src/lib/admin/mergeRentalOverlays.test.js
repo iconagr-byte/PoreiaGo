@@ -11,6 +11,10 @@ const overlays = [
     plate_number: 'ΡΕΝΤ-001',
     gps_device_id: 'dev-9',
     label: 'Ενοικίαση · Μαρία',
+    model: 'Peugeot 208',
+    category: 'COMPACT',
+    photo_url: '/api/site/rental-photos/peugeot.jpg',
+    photo_urls: ['/api/site/rental-photos/peugeot.jpg'],
   },
 ];
 const out = mergeRentalOverlays(vehicles, overlays);
@@ -20,6 +24,9 @@ assert.equal(out[0].trip_title, 'Ενοικίαση · ΡΕΝΤ-001');
 assert.equal(out[0].driver_name, 'Ενοικίαση · ΡΕΝΤ-001');
 assert.equal(rentalFleetMapLabel({ gps_device_id: 'x1' }), 'Ενοικίαση · device x1');
 assert.doesNotMatch(out[0].trip_title, /Μαρία/);
+assert.equal(out[0].vehicle_model, 'Peugeot 208');
+assert.equal(out[0].vehicle_category, 'COMPACT');
+assert.equal(out[0].vehicle_image_url, '/api/site/rental-photos/peugeot.jpg');
 
 // Overlay-only GPS match by device id (rent cars often share Teltonika IMEI field).
 const byDevice = mergeRentalOverlays(

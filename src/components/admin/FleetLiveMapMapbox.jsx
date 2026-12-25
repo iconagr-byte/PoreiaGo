@@ -17,9 +17,9 @@ import FleetLiveVehiclePopupCard from './FleetLiveVehiclePopupCard.jsx';
 import {
   formatHeadingLabel,
   formatSpeedKmh,
-  resolveFleetMarkerImage,
   resolveVehicleHeadingDeg,
 } from '../../lib/admin/fleetVehicleDetails.js';
+import FleetVehicleThumb from './FleetVehicleThumb.jsx';
 import {
   formatFleetBusPillLabel,
   formatFleetExcursionBadge,
@@ -28,7 +28,6 @@ import {
   formatFleetGpsSourceChipLabel,
   resolveFleetGpsSources,
 } from '../../lib/admin/fleetGpsSourceBadge.js';
-import { resolveSiteAssetUrl } from '../../services/siteAppearanceApi.js';
 import { resolveFleetFitMaxZoom } from '../../lib/admin/fleetMapFit.js';
 import { boundsBoxFromMapbox } from '../../lib/admin/fleetMapFollow.js';
 
@@ -77,14 +76,14 @@ function HeatmapDots({ points = [], visible = true }) {
   });
 }
 
-function BusMarker({ vehicle, onVehicleHistory, onPopupOpenChange }) {
+function BusMarker({ vehicle, compact = false, onVehicleHistory, onPopupOpenChange }) {
   const [open, setOpen] = useState(false);
   const mapRef = useMap();
-  const img = resolveSiteAssetUrl(resolveFleetMarkerImage(vehicle));
   const pillLabel = formatFleetBusPillLabel(vehicle);
-  const excursion = formatFleetExcursionBadge(vehicle);
-  const gpsSources = resolveFleetGpsSources(vehicle);
+  const excursion = compact ? '' : formatFleetExcursionBadge(vehicle);
+  const gpsSources = compact ? [] : resolveFleetGpsSources(vehicle);
   const speed = formatSpeedKmh(vehicle);
+  const moving = speed >= 8;
   const headingLabel = formatHeadingLabel(vehicle);
   const headingDeg = resolveVehicleHeadingDeg(vehicle);
   const openHistory = (e) => {
@@ -118,7 +117,7 @@ function BusMarker({ vehicle, onVehicleHistory, onPopupOpenChange }) {
         onClick={openPopup}
         onDoubleClick={openHistory}
       >
-        <div className="fleet-apple-bus-pin">
+        <div className={`fleet-apple-bus-pin${moving ? ' is-moving' : ''}${compact ? ' is-compact' : ''}`}>
           {gpsSources.length ? (
             <div
               className={`fleet-apple-bus-gps-sources${gpsSources.length > 1 ? ' is-dual' : ''}`}
@@ -137,6 +136,7 @@ function BusMarker({ vehicle, onVehicleHistory, onPopupOpenChange }) {
           <div className="fleet-apple-bus-pill fleet-apple-bus-pill--above">
             {pillLabel}
           </div>
+          {compact ? null : (
           <div
             className="fleet-apple-bus-hud"
             role="status"
@@ -158,9 +158,10 @@ function BusMarker({ vehicle, onVehicleHistory, onPopupOpenChange }) {
               {headingLabel || '—'}
             </span>
           </div>
+          )}
           <div className="fleet-apple-bus-pin__ring">
             <div className="fleet-apple-bus-pin__avatar">
-              <img src={img} alt="" decoding="async" width={40} height={40} />
+              <FleetVehicleThumb vehicle={vehicle} width={46} height={46} live={false} className="fleet-vehicle-thumb--pin" />
             </div>
             <div
               className="fleet-apple-bus-pin__heading"
@@ -192,10 +193,12 @@ function BusMarker({ vehicle, onVehicleHistory, onPopupOpenChange }) {
 }
 
 function MapboxAnimatedMarkers({ vehicles, onVehicleHistory, onPopupOpenChange }) {
+  const compact = vehicles.length > 3;
   return vehicles.map((v) => (
     <BusMarker
       key={v.id}
       vehicle={v}
+      compact={compact}
       onVehicleHistory={onVehicleHistory}
       onPopupOpenChange={onPopupOpenChange}
     />

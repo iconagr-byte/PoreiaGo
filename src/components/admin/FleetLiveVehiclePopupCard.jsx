@@ -6,15 +6,14 @@ import {
   formatPassengerNames,
   formatSpeedKmh,
   formatUpdatedAgo,
-  resolveFleetMarkerImage,
 } from '../../lib/admin/fleetVehicleDetails.js';
+import FleetVehicleThumb from './FleetVehicleThumb.jsx';
 import { resolveVehicleTripTitle } from '../../lib/admin/fleetBusPillLabel.js';
 import {
   formatFleetGpsSourceChipLabel,
   resolveFleetGpsSources,
 } from '../../lib/admin/fleetGpsSourceBadge.js';
 import { reverseGeocodeRoad } from '../../lib/maps/reverseGeocodeRoad.js';
-import { resolveSiteAssetUrl } from '../../services/siteAppearanceApi.js';
 
 function isMoving(vehicle) {
   // Match live-pin freeze threshold — GPS noise often reports 3–7 km/h when parked.
@@ -46,7 +45,6 @@ function resizeHostPopup(node) {
 
 export default function FleetLiveVehiclePopupCard({ vehicle, onOpenHistory }) {
   const rootRef = useRef(null);
-  const img = resolveSiteAssetUrl(resolveFleetMarkerImage(vehicle));
   const tripTitle = resolveVehicleTripTitle(vehicle);
   const gpsSources = resolveFleetGpsSources(vehicle);
   const updated = formatUpdatedAgo(vehicle?.timestamp || vehicle?.updated_at) || '—';
@@ -100,13 +98,12 @@ export default function FleetLiveVehiclePopupCard({ vehicle, onOpenHistory }) {
   return (
     <div className="fleet-live-popup-card" ref={rootRef}>
       <div className="fleet-live-popup-card__hero">
-        <img
-          src={img}
-          alt=""
-          decoding="async"
+        <FleetVehicleThumb
+          vehicle={vehicle}
+          width={52}
+          height={40}
+          live={false}
           className="fleet-live-popup-card__photo"
-          width={44}
-          height={44}
         />
         <div className="fleet-live-popup-card__identity">
           <div className="fleet-live-popup-card__title-row">

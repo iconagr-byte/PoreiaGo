@@ -52,6 +52,8 @@ class LiveVehicleResponse(BaseModel):
     app_driver_id: str | None = None
     photo_url: str | None = None
     vehicle_image_url: str | None = None
+    vehicle_model: str | None = None
+    vehicle_category: str | None = None
     trip_title: str | None = None
     tracking_started_at: str | None = None
     trail: list[dict[str, Any]] = Field(default_factory=list)
