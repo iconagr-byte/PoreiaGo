@@ -35,6 +35,7 @@ import {
   PDW_BRIDGE,
   postPdwBridge,
   postPdwCloseBuilder,
+  postPdwEditorStatus,
   postPdwOpenBuilder,
   postPdwScrollToSection,
   subscribePdwBridge,
@@ -595,10 +596,16 @@ export default function HomepageSettingsPanel({ initialDesignPage, onOpenMenu } 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
+  const [saveError, setSaveError] = useState('');
+  const [savedRecently, setSavedRecently] = useState(false);
   const [previewRefreshToken, setPreviewRefreshToken] = useState(0);
   const [uploadingLogo, setUploadingLogo] = useState(false);
   const [uploadingHero, setUploadingHero] = useState(false);
   const savedSnapshotRef = useRef(null);
+  const saveAllRef = useRef(null);
+  const revertUnsavedRef = useRef(null);
+  const savedRecentlyTimerRef = useRef(null);
+  const seenBridgeRef = useRef(new Set());
 
   useEffect(() => {
     let cancelled = false;
@@ -699,8 +706,34 @@ export default function HomepageSettingsPanel({ initialDesignPage, onOpenMenu } 
           return JSON.stringify(next) === JSON.stringify(prev) ? prev : next;
         });
       }
+      if (
+        msg.type === PDW_BRIDGE.SAVE ||
+        msg.type === PDW_BRIDGE.REVERT ||
+        msg.type === PDW_BRIDGE.REQUEST_EDITOR_STATUS
+      ) {
+        const key = `${msg.type}:${msg._at || ''}`;
+        if (seenBridgeRef.current.has(key)) return;
+        seenBridgeRef.current.add(key);
+        if (seenBridgeRef.current.size > 40) seenBridgeRef.current = new Set([key]);
+      }
+      if (msg.type === PDW_BRIDGE.SAVE) {
+        saveAllRef.current?.({ refreshPreview: false });
+        return;
+      }
+      if (msg.type === PDW_BRIDGE.REVERT) {
+        revertUnsavedRef.current?.();
+        return;
+      }
+      if (msg.type === PDW_BRIDGE.REQUEST_EDITOR_STATUS) {
+        postPdwEditorStatus({
+          hasUnsavedChanges: dirty,
+          saving,
+          saveError,
+          savedRecently,
+        });
+      }
     });
-  }, [designPage, selectSection]);
+  }, [designPage, selectSection, dirty, saving, saveError, savedRecently]);
 
   useEffect(() => {
     const raw = sectionFromQuery || DEFAULT_SECTION;
@@ -789,20 +822,46 @@ export default function HomepageSettingsPanel({ initialDesignPage, onOpenMenu } 
     }
   }, [form, loading]);
 
-  const markSaved = useCallback((nextForm) => {
+  useEffect(() => {
+    if (dirty) setSavedRecently(false);
+  }, [dirty]);
+
+  useEffect(() => {
+    if (designPage !== 'home' && designPage !== 'rent') return undefined;
+    postPdwEditorStatus({
+      hasUnsavedChanges: dirty,
+      saving,
+      saveError,
+      savedRecently,
+    });
+    return undefined;
+  }, [designPage, dirty, saving, saveError, savedRecently, previewRefreshToken]);
+
+  useEffect(() => {
+    return () => {
+      if (savedRecentlyTimerRef.current) window.clearTimeout(savedRecentlyTimerRef.current);
+    };
+  }, []);
+
+  const markSaved = useCallback((nextForm, { refreshPreview = true } = {}) => {
     const snapshot = JSON.stringify(nextForm);
     savedSnapshotRef.current = snapshot;
     setDirty(false);
-    setPreviewRefreshToken((n) => n + 1);
+    setSaveError('');
+    setSavedRecently(true);
+    if (savedRecentlyTimerRef.current) window.clearTimeout(savedRecentlyTimerRef.current);
+    savedRecentlyTimerRef.current = window.setTimeout(() => setSavedRecently(false), 2400);
+    if (refreshPreview) setPreviewRefreshToken((n) => n + 1);
   }, []);
 
-  const saveAll = useCallback(async () => {
+  const saveAll = useCallback(async ({ refreshPreview = true } = {}) => {
     setSaving(true);
+    setSaveError('');
     try {
       const result = await updateSiteAppearance(form);
       const next = { ...form, ...result.data };
       setForm(next);
-      markSaved(next);
+      markSaved(next, { refreshPreview });
       if (result.offline) {
         toast.success('Αποθηκεύτηκε τοπικά — ο server δεν είναι διαθέσιμος αυτή τη στιγμή', {
           id: 'homepage-save-all-offline',
@@ -812,11 +871,31 @@ export default function HomepageSettingsPanel({ initialDesignPage, onOpenMenu } 
       }
     } catch (err) {
       if (err.message === 'AUTH_EXPIRED') return;
-      toast.error(err.message || 'Αποτυχία αποθήκευσης', { id: 'homepage-save-all-err' });
+      const message = err.message || 'Αποτυχία αποθήκευσης';
+      setSaveError(message);
+      toast.error(message, { id: 'homepage-save-all-err' });
     } finally {
       setSaving(false);
     }
   }, [form, markSaved]);
+
+  const revertUnsaved = useCallback(() => {
+    if (!savedSnapshotRef.current) return;
+    try {
+      const saved = JSON.parse(savedSnapshotRef.current);
+      if (!saved || typeof saved !== 'object') return;
+      setForm(saved);
+      pushHomepagePreviewDraft(saved);
+      setDirty(false);
+      setSaveError('');
+      setSavedRecently(false);
+    } catch {
+      /* ignore malformed snapshot */
+    }
+  }, []);
+
+  saveAllRef.current = saveAll;
+  revertUnsavedRef.current = revertUnsaved;
 
   const handleThemePreview = (theme, { includeColors = false } = {}) => {
     // Sync draft to localStorage BEFORE the live preview iframe mounts
@@ -1443,7 +1522,7 @@ export default function HomepageSettingsPanel({ initialDesignPage, onOpenMenu } 
         brandName={brandName}
         saving={saving}
         dirty={designPage === 'wallet' ? false : dirty}
-        onSave={designPage === 'wallet' ? undefined : saveAll}
+        onSave={designPage === 'wallet' ? undefined : () => saveAll()}
         previewRefreshToken={previewRefreshToken}
       >
         {sectionContent}

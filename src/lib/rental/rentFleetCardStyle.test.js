@@ -37,6 +37,15 @@ describe('rent fleet card style wiring', () => {
     const preview = read('../../components/storefront/preview/PreviewDesignMode.jsx');
     expect(preview).toContain('PDW_BRIDGE.APPEARANCE_SYNC');
     expect(preview).toContain('pushHomepagePreviewDraft');
+    expect(preview).toContain('Αποθήκευση');
+    expect(preview).toContain('Ακύρωση');
+    expect(preview).toContain('Προεπισκόπηση');
+    expect(preview).toContain('postPdwSave');
+    expect(preview).toContain('postPdwRevert');
+    const panel = read('../../components/admin/HomepageSettingsPanel.jsx');
+    expect(panel).toContain('PDW_BRIDGE.SAVE');
+    expect(panel).toContain('PDW_BRIDGE.REVERT');
+    expect(panel).toContain('postPdwEditorStatus');
   });
 
   it('lets Light Studio flagship CSS paint non-premium card styles', () => {

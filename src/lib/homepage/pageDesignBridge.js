@@ -23,6 +23,14 @@ export const PDW_BRIDGE = {
   OPEN_BUILDER: 'open-builder',
   /** parent → iframe: close the Builder drawer */
   CLOSE_BUILDER: 'close-builder',
+  /** iframe → parent: persist the current draft */
+  SAVE: 'save',
+  /** iframe → parent: discard unsaved draft back to last saved snapshot */
+  REVERT: 'revert',
+  /** parent → iframe: dirty / saving / error / saved chrome for the drawer */
+  EDITOR_STATUS: 'editor-status',
+  /** iframe → parent: ask for the current editor status */
+  REQUEST_EDITOR_STATUS: 'request-editor-status',
 };
 
 /**
@@ -163,6 +171,35 @@ export function postPdwOpenBuilder(sectionId) {
 /** Parent helper: close the preview Builder drawer. */
 export function postPdwCloseBuilder() {
   postPdwBridge({ type: PDW_BRIDGE.CLOSE_BUILDER });
+}
+
+/** Iframe helper: ask the Admin Page Designer to save the current draft. */
+export function postPdwSave() {
+  postPdwBridge({ type: PDW_BRIDGE.SAVE });
+}
+
+/** Iframe helper: ask the Admin Page Designer to revert unsaved draft changes. */
+export function postPdwRevert() {
+  postPdwBridge({ type: PDW_BRIDGE.REVERT });
+}
+
+/** Iframe helper: request the latest dirty / saving / saved status. */
+export function postPdwRequestEditorStatus() {
+  postPdwBridge({ type: PDW_BRIDGE.REQUEST_EDITOR_STATUS });
+}
+
+/**
+ * Parent helper: publish editor save chrome into the preview drawer.
+ * @param {{ hasUnsavedChanges?: boolean, saving?: boolean, saveError?: string, savedRecently?: boolean }} status
+ */
+export function postPdwEditorStatus(status = {}) {
+  postPdwBridge({
+    type: PDW_BRIDGE.EDITOR_STATUS,
+    hasUnsavedChanges: Boolean(status.hasUnsavedChanges),
+    saving: Boolean(status.saving),
+    saveError: status.saveError ? String(status.saveError) : '',
+    savedRecently: Boolean(status.savedRecently),
+  });
 }
 
 /**

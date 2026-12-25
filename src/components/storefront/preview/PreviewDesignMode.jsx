@@ -17,9 +17,17 @@ import {
 import {
   PDW_BRIDGE,
   postPdwBridge,
+  postPdwRequestEditorStatus,
+  postPdwRevert,
+  postPdwSave,
   scrollPreviewToSection,
   subscribePdwBridge,
 } from '../../../lib/homepage/pageDesignBridge.js';
+import {
+  normalizeEditorStatus,
+  studioSaveActionsEnabled,
+  studioSaveStatusLabel,
+} from '../../../lib/homepage/pageStudioSave.js';
 import PageDesignBuilderPanel from '../../admin/homepage/PageDesignBuilderPanel.jsx';
 import '../../../styles/page-design-wizard.css';
 import '../../../styles/storefront-preview-builder.css';
@@ -75,6 +83,13 @@ export function PreviewDesignModeProvider({ children, appearance }) {
   const openTitle = openBuilderState.title;
   const openTab = openBuilderState.initialTab;
   const syncingFromParent = useRef(false);
+  const formRef = useRef(form);
+  const [editorStatus, setEditorStatus] = useState(null);
+  const [savedBaseline, setSavedBaseline] = useState(null);
+
+  useEffect(() => {
+    formRef.current = form;
+  }, [form]);
 
   useEffect(() => {
     if (!enabled) return undefined;
@@ -133,8 +148,31 @@ export function PreviewDesignModeProvider({ children, appearance }) {
           initialTab: null,
         });
       }
+      if (msg.type === PDW_BRIDGE.EDITOR_STATUS) {
+        const next = normalizeEditorStatus(msg);
+        setEditorStatus(next);
+        if (!next.hasUnsavedChanges && !next.saving) {
+          const current = formRef.current || {};
+          if (Object.keys(current).length) {
+            setSavedBaseline(JSON.stringify(current));
+          }
+        }
+      }
     });
   }, [enabled]);
+
+  useEffect(() => {
+    if (!enabled) return undefined;
+    postPdwRequestEditorStatus();
+    return undefined;
+  }, [enabled]);
+
+  useEffect(() => {
+    if (!enabled || savedBaseline != null) return;
+    if (!appearance || typeof appearance !== 'object') return;
+    if (!Object.keys(appearance).length) return;
+    setSavedBaseline(JSON.stringify({ ...(formRef.current || {}), ...appearance }));
+  }, [enabled, appearance, savedBaseline]);
 
   const setForm = useCallback((updater) => {
     setFormState((prev) => {
@@ -209,6 +247,38 @@ export function PreviewDesignModeProvider({ children, appearance }) {
     closeBuilder();
   }, [closeBuilder]);
 
+  const localDirty =
+    savedBaseline != null && JSON.stringify(form) !== savedBaseline;
+  const dirty = Boolean(editorStatus?.hasUnsavedChanges) || localDirty;
+  const saving = Boolean(editorStatus?.saving);
+  const saveError = editorStatus?.saveError || '';
+  const savedRecently = Boolean(editorStatus?.savedRecently) && !dirty && !saving;
+
+  const requestSave = useCallback(() => {
+    if (saving) return;
+    postPdwSave();
+  }, [saving]);
+
+  const requestRevert = useCallback(() => {
+    if (saving) return;
+    if (savedBaseline) {
+      try {
+        const saved = JSON.parse(savedBaseline);
+        if (saved && typeof saved === 'object') {
+          syncingFromParent.current = true;
+          setForm(() => saved);
+          pushHomepagePreviewDraft(saved);
+          queueMicrotask(() => {
+            syncingFromParent.current = false;
+          });
+        }
+      } catch {
+        /* parent revert still runs */
+      }
+    }
+    postPdwRevert();
+  }, [saving, savedBaseline, setForm]);
+
   const value = useMemo(() => {
     if (!enabled) return null;
     return {
@@ -224,6 +294,12 @@ export function PreviewDesignModeProvider({ children, appearance }) {
       closeBuilder,
       selectSection,
       requestThemes,
+      dirty,
+      saving,
+      saveError,
+      savedRecently,
+      requestSave,
+      requestRevert,
       sectionLabel: (id) => SECTION_LABELS[id] || id,
       isBuilderOpen: (sectionId, instanceId = null) =>
         openSection === sectionId && openInstance === instanceId,
@@ -241,6 +317,12 @@ export function PreviewDesignModeProvider({ children, appearance }) {
     closeBuilder,
     selectSection,
     requestThemes,
+    dirty,
+    saving,
+    saveError,
+    savedRecently,
+    requestSave,
+    requestRevert,
   ]);
 
   if (!enabled) return children;
@@ -259,6 +341,12 @@ export function PreviewDesignModeProvider({ children, appearance }) {
           onClose={closeBuilder}
           onSelectThemes={requestThemes}
           initialTab={openTab}
+          dirty={dirty}
+          saving={saving}
+          saveError={saveError}
+          savedRecently={savedRecently}
+          onSave={requestSave}
+          onRevert={requestRevert}
         />
       ) : null}
     </PreviewDesignCtx.Provider>
@@ -371,19 +459,36 @@ function PreviewBuilderStudio({
   onClose,
   onSelectThemes,
   initialTab = null,
+  dirty = false,
+  saving = false,
+  saveError = '',
+  savedRecently = false,
+  onSave,
+  onRevert,
 }) {
   const panelRef = useRef(null);
   const closeBtnRef = useRef(null);
+  const peekBtnRef = useRef(null);
+  const [peeking, setPeeking] = useState(false);
+  const actionsEnabled = studioSaveActionsEnabled({ dirty, saving });
+  const statusLabel = studioSaveStatusLabel({ dirty, saving, savedRecently, saveError });
+
   useEffect(() => {
-    closeBtnRef.current?.focus?.({ preventScroll: true });
+    if (peeking) peekBtnRef.current?.focus?.({ preventScroll: true });
+    else closeBtnRef.current?.focus?.({ preventScroll: true });
 
     const onKey = (e) => {
       if (e.key === 'Escape') {
         e.preventDefault();
+        if (peeking) {
+          setPeeking(false);
+          return;
+        }
         onClose();
       }
     };
     const onDoc = (e) => {
+      if (peeking) return;
       const t = e.target;
       if (panelRef.current?.contains(t)) return;
       if (t?.closest?.('.sf-preview-builder, [data-pdw-block], .sf-studio')) return;
@@ -395,69 +500,152 @@ function PreviewBuilderStudio({
       document.removeEventListener('keydown', onKey);
       document.removeEventListener('mousedown', onDoc);
     };
-  }, [onClose]);
+  }, [onClose, peeking]);
 
   if (typeof document === 'undefined') return null;
 
-  return createPortal(
-    <div className="sf-studio" role="presentation">
+  const saveActions = (
+    <>
       <button
         type="button"
-        className="sf-studio__backdrop"
-        aria-label="Κλείσιμο studio"
+        className="sf-studio__btn sf-studio__btn--ghost"
+        disabled={!actionsEnabled}
         onClick={(e) => {
           e.preventDefault();
           e.stopPropagation();
-          onClose();
+          onRevert?.();
         }}
-      />
-      <aside
-        ref={panelRef}
-        className="sf-studio__panel"
-        role="dialog"
-        aria-modal="true"
-        aria-label={`Studio · ${title}`}
-        onClick={(e) => e.stopPropagation()}
-        onMouseDown={(e) => e.stopPropagation()}
       >
-        <header className="sf-studio__chrome">
-          <div className="sf-studio__chrome-copy min-w-0">
-            <p className="sf-studio__eyebrow">Page Studio</p>
-            <h2 className="sf-studio__heading truncate">{title}</h2>
-          </div>
+        Ακύρωση
+      </button>
+      <button
+        type="button"
+        className="sf-studio__btn sf-studio__btn--save"
+        disabled={!actionsEnabled}
+        onClick={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          onSave?.();
+        }}
+      >
+        {saving ? 'Αποθήκευση…' : 'Αποθήκευση'}
+      </button>
+    </>
+  );
+
+  return createPortal(
+    <div className={`sf-studio${peeking ? ' is-peek' : ''}`} role="presentation">
+      {peeking ? null : (
+        <button
+          type="button"
+          className="sf-studio__backdrop"
+          aria-label="Κλείσιμο studio"
+          onClick={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            onClose();
+          }}
+        />
+      )}
+      {peeking ? (
+        <div
+          ref={panelRef}
+          className="sf-studio__peek"
+          role="dialog"
+          aria-label="Page Studio · προεπισκόπηση"
+          onClick={(e) => e.stopPropagation()}
+          onMouseDown={(e) => e.stopPropagation()}
+        >
           <button
-            ref={closeBtnRef}
+            ref={peekBtnRef}
             type="button"
-            className="sf-studio__close"
-            aria-label="Κλείσιμο"
+            className="sf-studio__peek-open"
             onClick={(e) => {
               e.preventDefault();
-              onClose();
+              setPeeking(false);
             }}
           >
             <span className="material-symbols-outlined" aria-hidden>
-              close
+              tune
             </span>
+            Page Studio
           </button>
-        </header>
-        <div className="sf-studio__scroll">
-          <PageDesignBuilderPanel
-            section={sectionId}
-            focusId={focusId}
-            form={form}
-            setForm={setForm}
-            onSelectThemes={onSelectThemes}
-            onClose={onClose}
-            studio
-            initialTab={initialTab}
-          />
+          {dirty || saving ? (
+            <div className="sf-studio__peek-actions">
+              {saveActions}
+            </div>
+          ) : null}
         </div>
-        <footer className="sf-studio__footer">
-          <p className="sf-studio__hint">
-            Οι αλλαγές φαίνονται αμέσως στο preview · πάτα «Αποθήκευση» στη γραμμή εργαλείων.
-          </p>
-        </footer>
-      </aside>
+      ) : (
+        <aside
+          ref={panelRef}
+          className="sf-studio__panel"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Studio · ${title}`}
+          onClick={(e) => e.stopPropagation()}
+          onMouseDown={(e) => e.stopPropagation()}
+        >
+          <header className="sf-studio__chrome">
+            <div className="sf-studio__chrome-copy min-w-0">
+              <p className="sf-studio__eyebrow">Page Studio</p>
+              <h2 className="sf-studio__heading truncate">{title}</h2>
+            </div>
+            <button
+              type="button"
+              className="sf-studio__peek-toggle"
+              aria-label="Προεπισκόπηση"
+              title="Προεπισκόπηση"
+              onClick={(e) => {
+                e.preventDefault();
+                setPeeking(true);
+              }}
+            >
+              <span className="material-symbols-outlined" aria-hidden>
+                visibility
+              </span>
+              <span className="sf-studio__peek-toggle-label">Προεπισκόπηση</span>
+            </button>
+            <button
+              ref={closeBtnRef}
+              type="button"
+              className="sf-studio__close"
+              aria-label="Κλείσιμο"
+              onClick={(e) => {
+                e.preventDefault();
+                onClose();
+              }}
+            >
+              <span className="material-symbols-outlined" aria-hidden>
+                close
+              </span>
+            </button>
+          </header>
+          <div className="sf-studio__scroll">
+            <PageDesignBuilderPanel
+              section={sectionId}
+              focusId={focusId}
+              form={form}
+              setForm={setForm}
+              onSelectThemes={onSelectThemes}
+              onClose={onClose}
+              studio
+              initialTab={initialTab}
+            />
+          </div>
+          <footer className="sf-studio__footer">
+            <p
+              className={`sf-studio__status${dirty ? ' is-dirty' : ''}${
+                saving ? ' is-saving' : ''
+              }${saveError ? ' is-error' : ''}${savedRecently ? ' is-saved' : ''}`}
+              role="status"
+            >
+              {statusLabel}
+            </p>
+            <div className="sf-studio__footer-actions">{saveActions}</div>
+          </footer>
+        </aside>
+      )}
     </div>,
     document.body,
   );

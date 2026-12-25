@@ -13,6 +13,7 @@ import {
   normalizeRentFleetLayout,
   rentThemeStyleVars,
   rentThemeToAppearancePatch,
+  resolveRentPreviewTheme,
   resolveRentTheme,
 } from './rentThemes.js';
 
@@ -89,6 +90,16 @@ describe('rent Light Studio catalog', () => {
     expect(resolved.fleetCard).toBe('rent_premium');
     expect(resolved.headerCompact).toBe(false);
     expect(resolved.heroImageUrl).toBe('/uploads/office-rent-hero.jpg');
+  });
+
+  it('lets Page Studio preview paint a card pick even on leftover theme ids', () => {
+    const leftover = {
+      rent_theme_id: 'aegean_coast',
+      rent_fleet_card_template: 'rent_overlay',
+    };
+    expect(resolveRentTheme(leftover).fleetCard).toBe('rent_premium');
+    expect(resolveRentPreviewTheme(leftover).themeId).toBe('light_studio');
+    expect(resolveRentPreviewTheme(leftover).fleetCard).toBe('rent_overlay');
   });
 
   it('honors a saved Light Studio vehicle card style', () => {

@@ -8,7 +8,7 @@ import { resolveRentGuestHeroBenefits } from '../../../lib/rental/rentGuestHero.
 import { resolveRentServicesMosaic, followRentServicesMosaicHref } from '../../../lib/rental/rentServicesMosaic.js';
 import { resolveSiteAssetUrl } from '../../../services/siteAppearanceApi.js';
 import { readPageSlider } from '../../../lib/homepage/pageSlider.js';
-import { rentHeroPhoto, resolveRentTheme } from '../../../lib/rental/rentThemes.js';
+import { rentHeroPhoto, resolveRentPreviewTheme, resolveRentTheme } from '../../../lib/rental/rentThemes.js';
 import { rentDurationDays } from './graphiteDriveDuration.js';
 import {
   buildRentLocationOptions,
@@ -61,7 +61,9 @@ export default function GraphiteDriveStorefront({
   const preview = usePreviewDesignMode();
   const liveBrand = preview?.form ? resolveRentAppBranding(preview.form, { guest: true }) : branding;
   const appearance = preview?.form || siteAppearance || {};
-  const rentTheme = resolveRentTheme(appearance);
+  const rentTheme = preview?.enabled
+    ? resolveRentPreviewTheme(appearance)
+    : resolveRentTheme(appearance);
   const fleetCard = rentTheme.fleetCard || 'rent_premium';
   const defaults = rentHeroDefaults(lang);
   const [homeCategory, setHomeCategory] = useState('');

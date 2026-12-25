@@ -17,6 +17,7 @@ export default defineConfig({
       'src/lib/rental/rentFleetCardStyle.test.js',
       'src/lib/homepage/rentPageThemes.test.js',
       'src/lib/homepage/pageDesignBridge.test.js',
+      'src/lib/homepage/pageStudioSave.test.js',
       'src/services/officeModulesApi.test.js',
       'src/services/officeTripsApi.test.js',
       'src/lib/rental/rentPayment.test.js',

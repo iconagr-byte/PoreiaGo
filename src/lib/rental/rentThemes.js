@@ -227,10 +227,24 @@ export function normalizeRentFleetCard(value) {
 }
 
 /** Retired catalog ids fall back to Light Studio and must not keep leftover card chrome. */
-function isLeftoverLegacyRentThemeId(value) {
+export function isLeftoverLegacyRentThemeId(value) {
   const raw = String(value || '').trim();
   if (!raw || raw === DEFAULT_RENT_THEME_ID || raw === 'yellow_drive') return false;
   return getRentThemeById(raw).id === DEFAULT_RENT_THEME_ID && raw !== DEFAULT_RENT_THEME_ID;
+}
+
+/**
+ * Page Studio preview: leftover theme ids still map to Light Studio, but a
+ * live card-style pick must paint immediately instead of being forced premium.
+ */
+export function resolveRentPreviewTheme(appearance = {}) {
+  if (!isLeftoverLegacyRentThemeId(appearance.rent_theme_id)) {
+    return resolveRentTheme(appearance);
+  }
+  return resolveRentTheme({
+    ...appearance,
+    rent_theme_id: DEFAULT_RENT_THEME_ID,
+  });
 }
 
 export function normalizeRentHeroStyle(value) {
