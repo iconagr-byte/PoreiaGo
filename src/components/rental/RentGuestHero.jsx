@@ -1,7 +1,5 @@
 import { useMemo } from 'react';
 import {
-  OBSOLETE_RENT_GUEST_HERO_ACCENTS_STOCK,
-  OBSOLETE_RENT_GUEST_HERO_TITLES,
   RENT_GUEST_HERO,
   RENT_GUEST_HERO_IMAGE,
   resolveRentGuestHeroBenefits,
@@ -55,19 +53,12 @@ export default function RentGuestHero({
   const rawTitle = String((liveBrand && liveBrand.title) || title || '').trim();
   const rawAccent = String((liveBrand && liveBrand.titleAccent) || titleAccent || '').trim();
   const headline =
-    !rawTitle ||
-    rawTitle === RENT_GUEST_HERO.title ||
-    OBSOLETE_RENT_GUEST_HERO_TITLES.has(rawTitle)
-      ? defaults.title
-      : rawTitle;
+    !rawTitle || rawTitle === RENT_GUEST_HERO.title ? defaults.title : rawTitle;
   const accent =
-    !rawAccent ||
-    rawAccent === RENT_GUEST_HERO.titleAccent ||
-    OBSOLETE_RENT_GUEST_HERO_ACCENTS_STOCK.has(rawAccent)
+    !rawAccent || rawAccent === RENT_GUEST_HERO.titleAccent
       ? defaults.titleAccent
       : rawAccent;
-  const subtitle =
-    String((liveBrand && liveBrand.copy) || copy || '').trim() || t('flagship_hero_copy');
+  const subtitle = String((liveBrand && liveBrand.copy) || copy || '').trim();
   const guestFirst = String(welcomeName || '')
     .trim()
     .split(/\s+/)[0];
@@ -175,7 +166,7 @@ export default function RentGuestHero({
           />
         </div>
 
-        <p className="rent-hero-welcome rent-flagship-hero-kicker">{welcomeLine}</p>
+        <p className="rent-hero-welcome">{welcomeLine}</p>
 
         <h1 className="rent-hero-landing-title rent-hero-booking-title">
           <span className="rent-hero-title-main">{headline}</span>

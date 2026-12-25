@@ -1,5 +1,4 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { useRentLang } from '../../hooks/useRentLang.js';
 
 function normalize(text) {
   return String(text || '')
@@ -9,14 +8,12 @@ function normalize(text) {
     .trim();
 }
 
-function optionMeta(loc, t) {
+function optionMeta(loc) {
   if (!loc) return '';
   const hint = String(loc.hint || '').trim();
-  if (hint && hint !== 'Κύριο σημείο γραφείου' && hint !== 'Σημείο παραλαβής / παράδοσης') {
-    return hint;
-  }
-  if (loc.kind === 'office') return t ? t('office_main_point') : 'Κύριο σημείο γραφείου';
-  return t ? t('pickup_dropoff_point') : 'Σημείο παραλαβής / παράδοσης';
+  if (hint) return hint;
+  if (loc.kind === 'office') return 'Κύριο σημείο γραφείου';
+  return 'Σημείο παραλαβής / παράδοσης';
 }
 
 /**
@@ -28,12 +25,9 @@ export default function RentLocationPicker({
   value,
   locations = [],
   onChange,
-  placeholder,
-  emptyLabel,
+  placeholder = 'Αναζήτηση τόπου…',
+  emptyLabel = 'Κανένα σημείο',
 } = {}) {
-  const { t } = useRentLang();
-  const searchPlaceholder = placeholder || t('search');
-  const emptyText = emptyLabel || t('no_vehicle_match');
   const listId = useId();
   const rootRef = useRef(null);
   const searchRef = useRef(null);
@@ -50,10 +44,10 @@ export default function RentLocationPicker({
     const q = normalize(query);
     if (!q) return locations;
     return locations.filter((loc) => {
-      const hay = normalize(`${loc.label} ${loc.value} ${optionMeta(loc, t)}`);
+      const hay = normalize(`${loc.label} ${loc.value} ${optionMeta(loc)}`);
       return hay.includes(q);
     });
-  }, [locations, query, t]);
+  }, [locations, query]);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -154,10 +148,10 @@ export default function RentLocationPicker({
       >
         <span className="rent-loc-picker-trigger-text">
           <span className="rent-loc-picker-value">
-            {selected?.label || emptyText}
+            {selected?.label || emptyLabel}
           </span>
           {selected ? (
-            <span className="rent-loc-picker-meta">{optionMeta(selected, t)}</span>
+            <span className="rent-loc-picker-meta">{optionMeta(selected)}</span>
           ) : null}
         </span>
         <span className="rent-loc-picker-chevron material-symbols-outlined" aria-hidden>
@@ -177,8 +171,8 @@ export default function RentLocationPicker({
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder={searchPlaceholder}
-                aria-label={searchPlaceholder}
+                placeholder={placeholder}
+                aria-label={placeholder}
                 autoComplete="off"
               />
             </label>
@@ -193,7 +187,7 @@ export default function RentLocationPicker({
           >
             {filtered.length === 0 ? (
               <li className="rent-loc-picker-empty" role="presentation">
-                {t('no_location_found')}
+                Δεν βρέθηκε σημείο
               </li>
             ) : (
               filtered.map((loc, idx) => {
@@ -222,7 +216,7 @@ export default function RentLocationPicker({
                       </span>
                       <span className="rent-loc-picker-option-copy">
                         <span className="rent-loc-picker-option-label">{loc.label}</span>
-                        <span className="rent-loc-picker-option-meta">{optionMeta(loc, t)}</span>
+                        <span className="rent-loc-picker-option-meta">{optionMeta(loc)}</span>
                       </span>
                       {isSelected ? (
                         <span className="material-symbols-outlined rent-loc-picker-check" aria-hidden>

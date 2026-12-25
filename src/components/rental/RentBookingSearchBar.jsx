@@ -44,14 +44,12 @@ export default function RentBookingSearchBar({
   showPromo = true,
   submitLabel = 'Δες οχήματα',
 } = {}) {
-  const { t, dateLocale, lang } = useRentLang();
+  const { t, dateLocale } = useRentLang();
   const isHero = variant === 'hero';
-  const rawCta = String(submitLabel || '').trim();
-  const stockCta = !rawCta || rawCta === 'Δες οχήματα' || rawCta === 'See vehicles';
-  const ctaLabel = stockCta ? t('see_vehicles') : rawCta;
+  const ctaLabel = String(submitLabel || '').trim() || t('see_vehicles');
   const locations = useMemo(
-    () => buildRentLocationOptions({ brandLabel, footerAddress, pickupLocations, lang }),
-    [brandLabel, footerAddress, pickupLocations, lang],
+    () => buildRentLocationOptions({ brandLabel, footerAddress, pickupLocations }),
+    [brandLabel, footerAddress, pickupLocations],
   );
 
   const [differentDropoff, setDifferentDropoff] = useState(false);

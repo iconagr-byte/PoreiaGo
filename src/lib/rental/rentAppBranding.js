@@ -29,8 +29,8 @@ export const DEFAULT_RENT_APP_BRANDING = {
   rent_hero_title: 'Το όχημά σας, σε λίγα βήματα',
   rent_hero_copy:
     'Κράτηση, ημερολόγιο και χάρτης παραλαβής — όλα σε μία σελίδα.',
-  rent_guest_hero_title: 'Ενοικίαση για το εξαιρετικό',
-  rent_guest_hero_title_accent: 'από το αεροδρόμιο στην ακτή',
+  rent_guest_hero_title: 'Ενοικίαση αυτοκινήτου',
+  rent_guest_hero_title_accent: 'στον στόλο του γραφείου',
   rent_guest_hero_copy: '',
   rent_guest_hero_benefits: [...RENT_GUEST_HERO_BENEFITS],
   rent_search_show_dropoff_toggle: RENT_GUEST_SEARCH_DEFAULTS.show_dropoff_toggle,
@@ -52,13 +52,6 @@ const OBSOLETE_RENT_GUEST_HERO_ACCENTS = new Set([
   '— αναζήτησε, σύγκρινε & κλείσε',
   '— αναζήτησε, σύγκρινε & κλείσε.',
   '— στόλος γραφείου · κράτηση σε λεπτά',
-  'στον στόλο του γραφείου',
-  'from the office fleet',
-]);
-
-const OBSOLETE_RENT_GUEST_HERO_TITLES = new Set([
-  'Ενοικίαση αυτοκινήτου',
-  'Car rental',
 ]);
 
 export function isGenericRentOfficeLabel(name) {
@@ -95,11 +88,9 @@ export function resolveRentAppBranding(appearance = {}, opts = {}) {
   const rawLogo = appearance.rent_logo_url || appearance.logo_url || '';
   const logoUrl = isPlatformPlaceholderLogo(rawLogo) ? '' : String(rawLogo).trim();
 
-  const rawGuestTitle = String(appearance.rent_guest_hero_title || '').trim();
   const title = guest
-    ? !rawGuestTitle || OBSOLETE_RENT_GUEST_HERO_TITLES.has(rawGuestTitle)
-      ? DEFAULT_RENT_APP_BRANDING.rent_guest_hero_title
-      : rawGuestTitle
+    ? String(appearance.rent_guest_hero_title || '').trim() ||
+      DEFAULT_RENT_APP_BRANDING.rent_guest_hero_title
     : String(appearance.rent_hero_title || '').trim() ||
       DEFAULT_RENT_APP_BRANDING.rent_hero_title;
 

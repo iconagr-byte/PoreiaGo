@@ -15,8 +15,7 @@ try {
   assert.equal(getRentLang(), 'en');
   assert.equal(t('fleet'), 'Fleet');
   assert.equal(t('welcome_named', { name: 'Anna' }), 'Welcome, Anna');
-  assert.equal(rentHeroDefaults('en').title, 'Rental for the extraordinary');
-  assert.equal(t('flagship_bento_title'), 'What’s included');
+  assert.equal(rentHeroDefaults('en').title, 'Car rental');
   assert.equal(rentHomeSteps('en')[0].title, 'Pick a vehicle');
 
   setRentLang('el');

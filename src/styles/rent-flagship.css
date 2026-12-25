@@ -125,7 +125,7 @@
 .rent-app--flagship .rent-top-menu-lang-label {
   color: rgba(244, 247, 248, 0.48);
   letter-spacing: 0.12em;
-  text-transform: uppercase;
+  text-transform: none;
 }
 
 .rent-app--flagship .rent-top-menu-item,
@@ -172,11 +172,11 @@
 .rent-app--flagship .rent-hero-welcome,
 .rent-app--flagship .rent-flagship-hero-kicker {
   margin: 0;
-  font-size: 0.72rem;
-  font-weight: 700;
-  letter-spacing: 0.22em;
-  text-transform: uppercase;
-  color: var(--rent-flagship-teal);
+  font-size: clamp(1.02rem, 2.2vw, 1.28rem);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  text-transform: none;
+  color: rgba(244, 247, 248, 0.92);
   text-shadow: none;
 }
 
@@ -187,7 +187,7 @@
   font-weight: 750;
   letter-spacing: -0.055em;
   line-height: 0.94;
-  text-transform: uppercase;
+  text-transform: none;
   color: #fff;
 }
 
@@ -319,7 +319,7 @@
   background: var(--rent-flagship-teal);
   color: #04110f;
   letter-spacing: 0.08em;
-  text-transform: uppercase;
+  text-transform: none;
   font-size: 0.92rem;
   box-shadow: 0 0 28px rgba(20, 184, 166, 0.28);
 }
@@ -388,7 +388,7 @@
 
 .rent-app--flagship .rent-pick-eyebrow {
   letter-spacing: 0.18em;
-  text-transform: uppercase;
+  text-transform: none;
   font-size: 0.72rem;
   font-weight: 700;
   color: var(--rent-flagship-teal);
@@ -396,7 +396,7 @@
 
 .rent-app--flagship .rent-pick-head-title {
   letter-spacing: -0.045em;
-  text-transform: uppercase;
+  text-transform: none;
 }
 
 .rent-app--flagship .rent-pick-count {
@@ -499,7 +499,7 @@
   font-size: 0.72rem;
   font-weight: 700;
   letter-spacing: 0.22em;
-  text-transform: uppercase;
+  text-transform: none;
   color: var(--rent-flagship-teal, #14b8a6);
 }
 
@@ -510,7 +510,7 @@
   font-weight: 750;
   letter-spacing: -0.055em;
   line-height: 0.94;
-  text-transform: uppercase;
+  text-transform: none;
   color: #fff;
 }
 
@@ -524,7 +524,7 @@
   font-size: clamp(1.7rem, 3.4vw, 2.8rem);
   font-weight: 720;
   letter-spacing: -0.045em;
-  text-transform: uppercase;
+  text-transform: none;
   color: #fff;
 }
 
@@ -596,7 +596,7 @@
   margin: 0 0 0.75rem;
   font-size: clamp(1.5rem, 3vw, 2.3rem);
   letter-spacing: -0.04em;
-  text-transform: uppercase;
+  text-transform: none;
   color: #fff;
 }
 
@@ -632,7 +632,7 @@
 .rent-flagship-stat span {
   color: rgba(244, 247, 248, 0.55);
   letter-spacing: 0.08em;
-  text-transform: uppercase;
+  text-transform: none;
   font-size: 0.78rem;
   font-weight: 650;
 }
@@ -669,7 +669,7 @@
   font-size: 1.02rem;
   font-weight: 700;
   letter-spacing: 0.04em;
-  text-transform: uppercase;
+  text-transform: none;
   cursor: pointer;
 }
 
@@ -704,7 +704,7 @@
   margin: 0 0 0.55rem;
   font-size: 1.35rem;
   letter-spacing: -0.03em;
-  text-transform: uppercase;
+  text-transform: none;
   color: #fff;
 }
 
@@ -931,6 +931,53 @@
 .rent-app--flagship .rent-show-hub-brand,
 .rent-app--flagship .rent-show-hub-support,
 .rent-app--flagship .rent-show-hub-micro {
+  color: #f4f7f8;
+}
+
+.rent-app--flagship .rent-show-hub-cta-primary {
+  background: var(--rent-flagship-teal);
+  color: #04110f;
+}
+
+.rent-app--flagship .rent-show-hub-cta-secondary {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: var(--rent-flagship-line);
+  color: #f4f7f8;
+}
+
+.rent-app--flagship .rent-show-hub-cta-secondary:hover {
+  background: rgba(20, 184, 166, 0.14);
+  border-color: rgba(20, 184, 166, 0.35);
+  color: #fff;
+}
+
+.rent-app--flagship .rent-cap-session,
+.rent-app--flagship .rent-stripe-session,
+.rent-app--flagship .pg-session--rent-contracts,
+.rent-app--flagship .rent-land--stripe {
+  background: #090b0e;
+  color: #f4f7f8;
+}
+
+.rent-app--flagship .rent-cap-hook,
+.rent-app--flagship .rent-cap-support,
+.rent-app--flagship .rent-cap-kicker,
+.rent-app--flagship .rent-stripe-title,
+.rent-app--flagship .rent-stripe-sub,
+.rent-app--flagship .rent-stripe-kicker,
+.rent-app--flagship .rent-stripe-card h3,
+.rent-app--flagship .rent-stripe-card-copy,
+.rent-app--flagship .pg-session--rent-contracts .pg-session-hook,
+.rent-app--flagship .pg-session--rent-contracts .pg-session-support,
+.rent-app--flagship .pg-session--rent-contracts .pg-session-kicker {
+  color: #f4f7f8;
+}
+
+.rent-app--flagship .rent-stripe-card,
+.rent-app--flagship .rent-cap-col,
+.rent-app--flagship .rent-stripe-step {
+  background: #0e1116;
+  border: 1px solid var(--rent-flagship-line);
   color: #f4f7f8;
 }
 
