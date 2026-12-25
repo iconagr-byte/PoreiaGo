@@ -25,6 +25,7 @@ class GoogleAdminLoginRequest(BaseModel):
     id_token: str = Field(min_length=10)
     tenant_id: UUID | None = None
     tenant_slug: str | None = Field(default=None, max_length=64)
+    mfa_code: str | None = None
 
 
 class TokenResponse(BaseModel):
@@ -46,7 +47,7 @@ class MfaEnrollResponse(BaseModel):
 
 
 class MfaVerifyRequest(BaseModel):
-    code: str = Field(min_length=6, max_length=8)
+    code: str = Field(min_length=6, max_length=16)
 
 
 class BookingCreate(BaseModel):

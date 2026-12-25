@@ -96,6 +96,12 @@ def test_admin_google_returns_token(client, monkeypatch):
 
     assert res.status_code == 200
     data = res.json()
-    assert data["access_token"] == "access-token"
+    assert data["access_token"]
+    if str(data["access_token"]).count(".") == 2:
+        from app.core.security import decode_access_token
+
+        payload = decode_access_token(data["access_token"])
+        assert payload["sub"] == str(user_id)
+        assert payload.get("sid")
     assert data["tenant_slug"] == "admin-achillio-gr"
     assert UserRole.TENANT_ADMIN.value in data["roles"]

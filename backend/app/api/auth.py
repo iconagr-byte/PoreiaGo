@@ -20,10 +20,16 @@ from app.core.config import get_settings
 from app.core.security import create_access_token
 from app.models.tenant import Tenant
 from app.models.user import User, UserRole
-from app.services.auth_service import AuthService
+from app.services.auth_service import AuthService, MfaRequiredError
 from app.services.mfa_service import MfaService
 from app.services.refresh_token_service import RefreshTokenService
 from sqlalchemy import select
+from travel_platform.settings.admin_session_store import (
+    get_token_version,
+    open_session_from_request,
+    record_security_event_from_request,
+    set_mfa_pending,
+)
 
 router = APIRouter(prefix="/auth", tags=["SaaS Auth"])
 
@@ -53,6 +59,61 @@ def _token_response(
         tenant_slug=tenant_slug,
         roles=roles,
     )
+
+
+def _mfa_required_http() -> HTTPException:
+    return HTTPException(
+        status.HTTP_401_UNAUTHORIZED,
+        detail={
+            "code": "mfa_required",
+            "message": "Απαιτείται κωδικός από την εφαρμογή επαλήθευσης",
+        },
+    )
+
+
+def _bind_admin_session(
+    request: Request,
+    *,
+    user_id: UUID,
+    tenant_id: UUID,
+    tenant_slug: str,
+    roles: list,
+    email: str | None,
+    method: str,
+    mfa_verified: bool,
+    extra: dict | None = None,
+) -> str:
+    """Create a server-side session and mint an access JWT bound to it."""
+    session = open_session_from_request(
+        request,
+        user_id=str(user_id),
+        tenant_id=str(tenant_id),
+        email=email,
+        method=method,
+    )
+    claims = {
+        "tenant_slug": tenant_slug,
+        "sid": session["id"],
+        "tv": get_token_version(str(user_id)),
+    }
+    if extra:
+        claims.update(extra)
+    token = create_access_token(
+        user_id=user_id,
+        tenant_id=tenant_id,
+        roles=roles,
+        mfa_verified=mfa_verified,
+        extra=claims,
+    )
+    record_security_event_from_request(
+        request,
+        user_id=str(user_id),
+        tenant_id=str(tenant_id),
+        kind="login",
+        detail=method,
+        session_id=session["id"],
+    )
+    return token
 
 
 @router.post("/dev-login", response_model=TokenResponse)
@@ -102,12 +163,15 @@ async def dev_login(request: Request, body: LoginRequest):
         refresh_token = None
 
     roles = [UserRole.SUPERADMIN.value, UserRole.TENANT_ADMIN.value, UserRole.DISPATCHER.value]
-    token = create_access_token(
+    token = _bind_admin_session(
+        request,
         user_id=user_id,
         tenant_id=tenant_id,
+        tenant_slug=tenant_slug,
         roles=[UserRole.SUPERADMIN, UserRole.TENANT_ADMIN, UserRole.DISPATCHER],
+        email=email,
+        method="dev-login",
         mfa_verified=True,
-        extra={"tenant_slug": tenant_slug},
     )
     from travel_platform.settings.login_audit_store import record_login_from_request
 
@@ -224,12 +288,25 @@ async def login(request: Request, body: LoginRequest):
             # A leftover undefined reject flag here caused NameError → 500 after
             # a valid password (wrong password still 401'd earlier).
             await db.commit()
+        except MfaRequiredError as exc:
+            await db.rollback()
+            record_login_from_request(
+                request,
+                actor_type="admin",
+                identity=email,
+                success=False,
+                method="password",
+                detail="mfa_required",
+            )
+            raise _mfa_required_http() from exc
         except ValueError as exc:
             await db.rollback()
             raw = str(exc).strip() or "Λάθος email ή κωδικός"
             # Keep Greek UX for generic auth failures from AuthService.
             if raw.lower() in {"invalid credentials", "unauthorized"}:
                 raw = "Λάθος email ή κωδικός"
+            if raw.lower() in {"invalid mfa code"}:
+                raw = "Μη έγκυρος κωδικός επαλήθευσης"
             record_login_from_request(
                 request,
                 actor_type="admin",
@@ -240,6 +317,20 @@ async def login(request: Request, body: LoginRequest):
             )
             raise HTTPException(status.HTTP_401_UNAUTHORIZED, detail=raw) from exc
         role_values = [r for r in (user.roles or []) if r in {e.value for e in UserRole}]
+        role_enums = [UserRole(r) for r in role_values] or [UserRole.TENANT_ADMIN]
+        try:
+            token = _bind_admin_session(
+                request,
+                user_id=user.id,
+                tenant_id=tenant.id,
+                tenant_slug=tenant.slug,
+                roles=role_enums,
+                email=getattr(user, "email", None) or email,
+                method="password",
+                mfa_verified=True,
+            )
+        except Exception:
+            pass
         record_login_from_request(
             request,
             actor_type="admin",
@@ -316,8 +407,20 @@ async def google_login(request: Request, body: GoogleAdminLoginRequest):
                 tenant_id=forced_tenant_id,
                 tenant_slug=body.tenant_slug,
                 google_name=claims.get("name"),
+                mfa_code=body.mfa_code,
             )
             await db.commit()
+        except MfaRequiredError as exc:
+            await db.rollback()
+            record_login_from_request(
+                request,
+                actor_type="admin",
+                identity=email,
+                success=False,
+                method="google",
+                detail="mfa_required",
+            )
+            raise _mfa_required_http() from exc
         except ValueError as exc:
             await db.rollback()
             record_login_from_request(
@@ -331,6 +434,21 @@ async def google_login(request: Request, body: GoogleAdminLoginRequest):
             raise HTTPException(status.HTTP_401_UNAUTHORIZED, detail=str(exc)) from exc
 
         role_values = [r for r in (user.roles or []) if r in {e.value for e in UserRole}]
+        role_enums = [UserRole(r) for r in role_values] or [UserRole.TENANT_ADMIN]
+        try:
+            token = _bind_admin_session(
+                request,
+                user_id=user.id,
+                tenant_id=tenant.id,
+                tenant_slug=tenant.slug,
+                roles=role_enums,
+                email=getattr(user, "email", None) or email,
+                method="google",
+                mfa_verified=True,
+                extra={"provider": "google"},
+            )
+        except Exception:
+            pass
         record_login_from_request(
             request,
             actor_type="admin",
@@ -352,18 +470,40 @@ async def google_login(request: Request, body: GoogleAdminLoginRequest):
 
 
 @router.post("/refresh", response_model=TokenResponse)
-async def refresh_tokens(body: RefreshTokenRequest):
+async def refresh_tokens(request: Request, body: RefreshTokenRequest):
     """Rotate refresh token and issue a new access token."""
     async with AsyncSessionLocal() as db:
         try:
             new_refresh, user, tenant = await RefreshTokenService(db).rotate(body.refresh_token)
             roles = RefreshTokenService.user_roles(user)
+            from travel_platform.settings.admin_session_store import (
+                SessionRevoked,
+                assert_access_token_active,
+            )
+
+            try:
+                assert_access_token_active(
+                    {"sub": str(user.id), "tv": get_token_version(str(user.id))}
+                )
+            except SessionRevoked as exc:
+                raise ValueError(str(exc)) from exc
+            session = open_session_from_request(
+                request,
+                user_id=str(user.id),
+                tenant_id=str(tenant.id),
+                email=user.email,
+                method="refresh",
+            )
             access = create_access_token(
                 user_id=user.id,
                 tenant_id=tenant.id,
                 roles=roles or [UserRole.CUSTOMER],
                 mfa_verified=True,
-                extra={"tenant_slug": tenant.slug},
+                extra={
+                    "tenant_slug": tenant.slug,
+                    "sid": session["id"],
+                    "tv": get_token_version(str(user.id)),
+                },
             )
             await db.commit()
         except ValueError as exc:
@@ -389,13 +529,18 @@ async def mfa_enroll(
     user = result.scalar_one_or_none()
     if not user:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="User not found")
+    if user.mfa_enabled and user.mfa_secret_encrypted:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, detail="Η επαλήθευση δύο βημάτων είναι ήδη ενεργή")
     enrollment = MfaService().enroll(user_email=user.email)
     settings = get_settings()
-    user.mfa_secret_encrypted = MfaService.encrypt_secret_for_storage(
-        enrollment.secret,
-        pepper=settings.auth_jwt_secret,
+    # Keep MFA off until /auth/mfa/confirm — never lock the account on enroll alone.
+    set_mfa_pending(
+        str(user.id),
+        MfaService.encrypt_secret_for_storage(
+            enrollment.secret,
+            pepper=settings.auth_jwt_secret,
+        ),
     )
-    user.mfa_enabled = True
     return MfaEnrollResponse(
         provisioning_uri=enrollment.provisioning_uri,
         secret=enrollment.secret,

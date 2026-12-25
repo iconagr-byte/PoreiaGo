@@ -28,9 +28,26 @@ async def get_token_payload(request: Request) -> dict:
     if not auth.startswith("Bearer "):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, detail="Missing bearer token")
     try:
-        return decode_access_token(auth[7:].strip())
+        payload = decode_access_token(auth[7:].strip())
     except TokenError as exc:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, detail=str(exc)) from exc
+    try:
+        from travel_platform.settings.admin_session_store import (
+            SessionRevoked,
+            assert_access_token_active,
+        )
+
+        assert_access_token_active(payload)
+    except SessionRevoked as exc:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, detail=str(exc)) from exc
+    except Exception:
+        # Store/read failures must not lock out legacy sessions.
+        if payload.get("sid") or payload.get("tv") is not None:
+            raise HTTPException(
+                status.HTTP_401_UNAUTHORIZED,
+                detail="Η σύνδεση δεν είναι έγκυρη — συνδεθείτε ξανά στο γραφείο",
+            )
+    return payload
 
 
 async def get_current_tenant_id(payload: Annotated[dict, Depends(get_token_payload)]) -> UUID:
@@ -131,6 +148,15 @@ async def resolve_tenant_from_jwt_or_api_key(
     if auth.startswith("Bearer "):
         try:
             payload = decode_access_token(auth[7:].strip())
+            try:
+                from travel_platform.settings.admin_session_store import (
+                    SessionRevoked,
+                    assert_access_token_active,
+                )
+
+                assert_access_token_active(payload)
+            except SessionRevoked as exc:
+                raise HTTPException(status.HTTP_401_UNAUTHORIZED, detail=str(exc)) from exc
             return UUID(str(payload["tenant_id"]))
         except (TokenError, ValueError) as exc:
             raise HTTPException(status.HTTP_401_UNAUTHORIZED, detail="Invalid token") from exc

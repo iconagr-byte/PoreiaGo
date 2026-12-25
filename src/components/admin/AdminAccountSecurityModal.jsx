@@ -11,7 +11,6 @@ import {
   getSaasTenantId,
   getSaasToken,
   getSaasUserEmail,
-  setSaasSession,
 } from '../../services/saasApi.js';
 import {
   fetchPlatformUsers,
@@ -57,14 +56,15 @@ function sessionExpiryLabel() {
 }
 
 /**
- * Inline account / security form for the header dropdown (no separate modal window).
- * focus: 'account' shows name + optional password; 'security' focuses password change.
+ * Inline account profile form for the header dropdown.
+ * Password / 2FA / sessions live in the Security Center.
  */
 export default function AdminAccountInlinePanel({
   open,
   focus = 'account',
   onBack,
   onProfileSaved,
+  onOpenSecurity,
 }) {
   const { t } = useUiLang();
   const [loading, setLoading] = useState(true);
@@ -73,9 +73,6 @@ export default function AdminAccountInlinePanel({
   const [accountEmail, setAccountEmail] = useState('');
   const [name, setName] = useState('');
   const [savedName, setSavedName] = useState('');
-  const [password, setPassword] = useState('');
-  const [password2, setPassword2] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
 
   const sessionEmail = getSaasUserEmail();
   const tenantId = getSaasTenantId();
@@ -85,16 +82,12 @@ export default function AdminAccountInlinePanel({
   const role = roleLabel(t);
   const isSuper = canAccessPlatformOperatorUi();
   const impersonating = isImpersonating();
-  const securityFocus = focus === 'security';
   const displayEmail = accountEmail || sessionEmail;
 
   useEffect(() => {
     if (!open) return undefined;
     let cancelled = false;
     setLoading(true);
-    setPassword('');
-    setPassword2('');
-    setShowPassword(false);
     (async () => {
       try {
         const list = await fetchPlatformUsers({ allOffices: isSuper });
@@ -109,8 +102,6 @@ export default function AdminAccountInlinePanel({
         const nextName = String(
           me?.name || displayNameFromEmail(nextEmail || sessionEmail) || '',
         ).trim();
-        // Never fall back to JWT sub while impersonating — that id is the
-        // SuperAdmin and PATCH /users/{id} 404s in the target office.
         setUserId(me?.id ? String(me.id) : impersonating ? '' : jwtSub);
         setAccountEmail(nextEmail);
         setName(nextName);
@@ -136,49 +127,25 @@ export default function AdminAccountInlinePanel({
 
   const saveProfile = async () => {
     const nextName = name.trim();
-    const pwd = password.trim();
     const uid = userId || (!impersonating ? jwtSub : '');
     if (!uid) {
       toast.error(impersonating ? t('security_no_office_admin') : t('security_reset_unavailable'));
       return;
     }
-    if (!securityFocus && nextName.length < 2) {
+    if (nextName.length < 2) {
       toast.error(t('account_name_short'));
       return;
     }
-    if (pwd) {
-      if (pwd.length < 6) {
-        toast.error(t('account_password_short'));
-        return;
-      }
-      if (pwd !== password2.trim()) {
-        toast.error(t('account_password_mismatch'));
-        return;
-      }
-    }
-    const nameDirty = !securityFocus && nextName !== savedName.trim();
-    if (!nameDirty && !pwd) {
+    if (nextName === savedName.trim()) {
       toast.success(t('account_nothing_to_save'));
       return;
     }
     setBusy(true);
     try {
-      const patch = {};
-      if (nameDirty) patch.name = nextName;
-      if (pwd) patch.password = pwd;
-      await updatePlatformUser(uid, patch);
-      if (nameDirty) {
-        setSavedName(nextName);
-        onProfileSaved?.(nextName);
-      }
-      setPassword('');
-      setPassword2('');
-      setSaasSession({
-        accessToken: getSaasToken(),
-        tenantId: getSaasTenantId(),
-        email: sessionEmail,
-      });
-      toast.success(pwd ? t('account_saved_with_password') : t('account_saved'));
+      await updatePlatformUser(uid, { name: nextName });
+      setSavedName(nextName);
+      onProfileSaved?.(nextName);
+      toast.success(t('account_saved'));
     } catch (err) {
       toast.error(err.message || t('account_save_failed'));
     } finally {
@@ -217,7 +184,7 @@ export default function AdminAccountInlinePanel({
   };
 
   return (
-    <div className="admin-acct-panel" role="group" aria-label={securityFocus ? t('security') : t('my_account')}>
+    <div className="admin-acct-panel" role="group" aria-label={t('my_account')}>
       <div className="admin-acct-panel-head">
         <button
           type="button"
@@ -230,7 +197,7 @@ export default function AdminAccountInlinePanel({
           </span>
           <span>{t('account')}</span>
         </button>
-        <p className="admin-acct-panel-title">{securityFocus ? t('security') : t('my_account')}</p>
+        <p className="admin-acct-panel-title">{t('my_account')}</p>
       </div>
 
       <div className="admin-acct-panel-body">
@@ -254,63 +221,17 @@ export default function AdminAccountInlinePanel({
               ) : null}
             </div>
 
-            {!securityFocus ? (
-              <label className="admin-acct-field">
-                <span className="admin-acct-field-label">{t('account_display_name')}</span>
-                <input
-                  className="admin-acct-input"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder={t('account_display_name_ph')}
-                  disabled={busy}
-                  autoComplete="name"
-                />
-              </label>
-            ) : null}
-
-            <div className="admin-acct-password-block">
-              <p className="admin-acct-field-label">{t('security_change_password')}</p>
-              <label className="admin-acct-field">
-                <span className="admin-acct-field-label is-soft">{t('account_new_password')}</span>
-                <div className="admin-acct-password-row">
-                  <input
-                    className="admin-acct-input"
-                    type={showPassword ? 'text' : 'password'}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="••••••••"
-                    disabled={busy}
-                    autoComplete="new-password"
-                    autoFocus={securityFocus}
-                  />
-                  <button
-                    type="button"
-                    className="admin-acct-eye"
-                    onClick={() => setShowPassword((v) => !v)}
-                    aria-label={showPassword ? t('hide_password') : t('show_password')}
-                    aria-pressed={showPassword}
-                    tabIndex={-1}
-                  >
-                    <span className="material-symbols-outlined" aria-hidden>
-                      {showPassword ? 'visibility_off' : 'visibility'}
-                    </span>
-                  </button>
-                </div>
-              </label>
-              <label className="admin-acct-field">
-                <span className="admin-acct-field-label is-soft">{t('account_confirm_password')}</span>
-                <input
-                  className="admin-acct-input"
-                  type={showPassword ? 'text' : 'password'}
-                  value={password2}
-                  onChange={(e) => setPassword2(e.target.value)}
-                  placeholder="••••••••"
-                  disabled={busy}
-                  autoComplete="new-password"
-                />
-              </label>
-              <p className="admin-acct-field-hint">{t('account_password_hint')}</p>
-            </div>
+            <label className="admin-acct-field">
+              <span className="admin-acct-field-label">{t('account_display_name')}</span>
+              <input
+                className="admin-acct-input"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder={t('account_display_name_ph')}
+                disabled={busy}
+                autoComplete="name"
+              />
+            </label>
 
             <div className="admin-acct-panel-actions">
               <button
@@ -328,6 +249,17 @@ export default function AdminAccountInlinePanel({
                 type="button"
                 className="admin-acct-btn is-ghost"
                 disabled={busy}
+                onClick={() => onOpenSecurity?.()}
+              >
+                <span className="material-symbols-outlined" aria-hidden>
+                  shield_lock
+                </span>
+                {t('security_center')}
+              </button>
+              <button
+                type="button"
+                className="admin-acct-btn is-ghost"
+                disabled={busy}
                 onClick={requestPasswordReset}
               >
                 <span className="material-symbols-outlined" aria-hidden>
@@ -335,7 +267,7 @@ export default function AdminAccountInlinePanel({
                 </span>
                 {t('security_email_reset')}
               </button>
-              <p className="admin-acct-field-hint">{t('security_change_password_hint')}</p>
+              <p className="admin-acct-field-hint">{t('account_password_hint')}</p>
             </div>
           </>
         )}

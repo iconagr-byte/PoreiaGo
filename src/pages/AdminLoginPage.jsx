@@ -42,6 +42,9 @@ export default function AdminLoginPage() {
   const [showAgency, setShowAgency] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [tenantSlug, setTenantSlug] = useState('');
+  const [mfaRequired, setMfaRequired] = useState(false);
+  const [mfaCode, setMfaCode] = useState('');
+  const [pendingLogin, setPendingLogin] = useState(null);
 
   const finishAdminSession = (data) => {
     localStorage.setItem('userRole', 'admin');
@@ -73,6 +76,7 @@ export default function AdminLoginPage() {
           email,
           password,
           tenantSlug: slug || undefined,
+          mfaCode: mfaRequired ? mfaCode : undefined,
         });
       } catch (primaryErr) {
         const isDemoAdmin =
@@ -95,10 +99,16 @@ export default function AdminLoginPage() {
         !raw || /failed to fetch|networkerror|load failed/i.test(raw)
           ? 'Δεν υπάρχει σύνδεση με τον server (πιθανό deploy). Περιμένετε ~1 λεπτό και δοκιμάστε ξανά.'
           : raw;
-      if (msg.includes('πολλές εταιρείες')) {
-        setShowAgency(true);
+      if (apiErr?.code === 'mfa_required' || /επαλήθευσης|mfa code required/i.test(msg)) {
+        setMfaRequired(true);
+        setPendingLogin({ kind: 'password', email, password, slug });
+        setError('Απαιτείται κωδικός από την εφαρμογή επαλήθευσης');
+      } else {
+        if (msg.includes('πολλές εταιρείες')) {
+          setShowAgency(true);
+        }
+        setError(msg);
       }
-      setError(msg);
     } finally {
       setLoading(false);
     }
@@ -112,6 +122,7 @@ export default function AdminLoginPage() {
       const data = await saasGoogleLogin({
         idToken: credential,
         tenantSlug: slug || undefined,
+        mfaCode: mfaRequired ? mfaCode : undefined,
       });
       finishAdminSession(data);
     } catch (apiErr) {
@@ -120,12 +131,47 @@ export default function AdminLoginPage() {
         !raw || /failed to fetch|networkerror|load failed/i.test(raw)
           ? 'Δεν υπάρχει σύνδεση με τον server (πιθανό deploy). Περιμένετε ~1 λεπτό και δοκιμάστε ξανά.'
           : raw;
-      if (msg.includes('πολλές εταιρείες')) {
-        setShowAgency(true);
+      if (apiErr?.code === 'mfa_required' || /επαλήθευσης|mfa code required/i.test(msg)) {
+        setMfaRequired(true);
+        setPendingLogin({ kind: 'google', credential, slug });
+        setError('Απαιτείται κωδικός από την εφαρμογή επαλήθευσης');
+      } else {
+        if (msg.includes('πολλές εταιρείες')) {
+          setShowAgency(true);
+        }
+        setError(msg);
       }
-      setError(msg);
     } finally {
       setGoogleLoading(false);
+    }
+  };
+
+  const submitMfa = async (e) => {
+    e.preventDefault();
+    if (!pendingLogin) return;
+    setError('');
+    setLoading(true);
+    try {
+      let data;
+      if (pendingLogin.kind === 'google') {
+        data = await saasGoogleLogin({
+          idToken: pendingLogin.credential,
+          tenantSlug: pendingLogin.slug || undefined,
+          mfaCode,
+        });
+      } else {
+        data = await saasLogin({
+          email: pendingLogin.email,
+          password: pendingLogin.password,
+          tenantSlug: pendingLogin.slug || undefined,
+          mfaCode,
+        });
+      }
+      finishAdminSession(data);
+    } catch (apiErr) {
+      setError(String(apiErr?.message || 'Μη έγκυρος κωδικός επαλήθευσης'));
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -164,6 +210,27 @@ export default function AdminLoginPage() {
 
             {error ? <p className="pg-login-error">{error}</p> : null}
 
+            {mfaRequired ? (
+              <form onSubmit={submitMfa} className="pg-login-form">
+                <div className="pg-login-field">
+                  <label htmlFor="mfa_code">Κωδικός επαλήθευσης</label>
+                  <input
+                    id="mfa_code"
+                    name="mfa_code"
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    value={mfaCode}
+                    onChange={(e) => setMfaCode(e.target.value)}
+                    placeholder="123456 ή κωδικός ανάκτησης"
+                    required
+                  />
+                </div>
+                <button type="submit" className="pg-login-submit" disabled={busy}>
+                  {loading ? 'Έλεγχος…' : 'Επιβεβαίωση'}
+                </button>
+              </form>
+            ) : (
             <form onSubmit={handleLogin} className="pg-login-form">
               <div className="pg-login-field">
                 <label htmlFor="email">Email</label>
@@ -237,6 +304,7 @@ export default function AdminLoginPage() {
                 {loading ? 'Σύνδεση…' : 'Είσοδος'}
               </button>
             </form>
+            )}
 
             <div className="pg-login-forgot-wrap">
               <Link to="/admin/forgot-password" className="pg-login-forgot">

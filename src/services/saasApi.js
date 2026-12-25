@@ -18,6 +18,7 @@ import { handleAuthFailure, isAuthFailureStatus } from '../lib/authSession.js';
 import { localIdFromReference } from '../lib/ticketing/bookingIds.js';
 
 const TOKEN_KEY = 'saas_access_token';
+const REFRESH_KEY = 'saas_refresh_token';
 const TENANT_KEY = 'saas_tenant_id';
 const EMAIL_KEY = 'saas_user_email';
 const IMPERSONATION_ORIGINAL_TOKEN_KEY = 'saas_impersonation_original_token';
@@ -82,12 +83,17 @@ export function getSaasUserEmail() {
   return String(localStorage.getItem(EMAIL_KEY) || '').trim();
 }
 
-export function setSaasSession({ accessToken, tenantId, email }) {
+export function getSaasRefreshToken() {
+  return localStorage.getItem(REFRESH_KEY);
+}
+
+export function setSaasSession({ accessToken, tenantId, email, refreshToken }) {
   const previousTenantId = localStorage.getItem(TENANT_KEY) || '';
   if (accessToken) {
     localStorage.setItem(TOKEN_KEY, accessToken);
     storeSaasRolesFromToken(accessToken);
   }
+  if (refreshToken) localStorage.setItem(REFRESH_KEY, refreshToken);
   if (tenantId) localStorage.setItem(TENANT_KEY, tenantId);
   if (email) localStorage.setItem(EMAIL_KEY, email);
   if (tenantId && previousTenantId !== tenantId) {
@@ -101,6 +107,7 @@ export function setSaasSession({ accessToken, tenantId, email }) {
 
 export function clearSaasSession() {
   localStorage.removeItem(TOKEN_KEY);
+  localStorage.removeItem(REFRESH_KEY);
   localStorage.removeItem(TENANT_KEY);
   localStorage.removeItem(EMAIL_KEY);
   forgetCachedAdminOfficeModules();
@@ -235,6 +242,7 @@ export async function saasLogin({ email, password, tenantSlug, tenantId, mfaCode
     accessToken: data.access_token,
     tenantId: resolvedTenantId,
     email,
+    refreshToken: data.refresh_token || undefined,
   });
   if (Array.isArray(data.roles) && data.roles.length) {
     storeSaasRoles(data.roles);
@@ -250,7 +258,7 @@ function emailFromGoogleIdToken(idToken) {
 }
 
 /** POST /api/v1/auth/google — admin Back Office Google Sign-In. */
-export async function saasGoogleLogin({ idToken, tenantSlug, tenantId, email }) {
+export async function saasGoogleLogin({ idToken, tenantSlug, tenantId, email, mfaCode }) {
   let res;
   try {
     res = await fetch(`${apiBase()}/api/v1/auth/google`, {
@@ -260,6 +268,7 @@ export async function saasGoogleLogin({ idToken, tenantSlug, tenantId, email }) 
         id_token: idToken,
         tenant_slug: tenantSlug || undefined,
         tenant_id: tenantId || undefined,
+        mfa_code: mfaCode || undefined,
       }),
     });
   } catch (err) {
@@ -278,6 +287,7 @@ export async function saasGoogleLogin({ idToken, tenantSlug, tenantId, email }) 
     accessToken: data.access_token,
     tenantId: resolvedTenantId,
     email: resolvedEmail,
+    refreshToken: data.refresh_token || undefined,
   });
   if (Array.isArray(data.roles) && data.roles.length) {
     storeSaasRoles(data.roles);
@@ -314,6 +324,7 @@ export async function saasDevLogin({ email, password, tenantSlug }) {
     accessToken: data.access_token,
     tenantId: resolvedTenantId,
     email,
+    refreshToken: data.refresh_token || undefined,
   });
   if (Array.isArray(data.roles) && data.roles.length) {
     storeSaasRoles(data.roles);
