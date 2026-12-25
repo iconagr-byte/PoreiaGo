@@ -1,7 +1,7 @@
 /**
  * /rent full-page themes.
- * Light Studio is the locked primary theme. Additional themes can be appended
- * to RENT_THEMES later without changing gallery or resolve helpers.
+ * Light Studio is the default primary theme. Yellow Drive is the second
+ * catalog theme and uses its own isolated storefront layout.
  */
 
 export const RENT_THEME_CATEGORIES = [
@@ -175,6 +175,26 @@ export const RENT_THEMES = [
     hero_image_url: '/images/rent-hero-coastal-v2.jpg',
     header_style: 'glass',
   },
+  {
+    id: 'yellow_drive',
+    name: 'Yellow Drive',
+    nameEl: 'Yellow Drive',
+    description:
+      'Έντονη κίτρινη και charcoal διάταξη ενοικίασης: λευκό header, sticky κίτρινη μπάρα αναζήτησης, mega-menu στόλου και κάρτες οχημάτων.',
+    mood: 'Κίτρινο · charcoal',
+    badge: 'Νέο',
+    category: 'bold',
+    tags: ['Yellow', 'Drive', 'Bold', 'Rental'],
+    layoutLabel: 'Yellow Drive',
+    palette: { primary: '#ffd100', secondary: '#2b2b2b', hero: '#1a1a1a', surface: '#f5f5f6' },
+    rent_hero_style: 'cinematic',
+    hero_layout: 'cinematic',
+    rent_fleet_layout_template: 'rent_grid_three',
+    rent_fleet_card_template: 'rent_premium',
+    rent_header_compact: false,
+    hero_image_url: '/images/rent-hero-coastal-road-4k.jpg',
+    header_style: 'solid',
+  },
 ];
 
 export const DEFAULT_RENT_THEME_ID = 'light_studio';
@@ -289,7 +309,9 @@ function themeHeroLayout(theme) {
 /** Resolve active rent theme + colors from site appearance. */
 export function resolveRentTheme(appearance = {}) {
   const theme = getRentThemeById(appearance.rent_theme_id || DEFAULT_RENT_THEME_ID);
-  const lockComposition = theme.id === DEFAULT_RENT_THEME_ID && isRentThemeCatalogLocked();
+  // Light Studio composition stays locked even after a second catalog theme exists,
+  // so leftover appearance fields cannot change a single pixel of the default theme.
+  const lockComposition = theme.id === DEFAULT_RENT_THEME_ID;
   const accent = lockComposition
     ? lockedLightStudioColor(appearance.rent_accent_color, theme.palette.primary, LEGACY_RENT_ACCENTS)
     : normalizeHex(appearance.rent_accent_color || theme.palette.primary, theme.palette.primary);

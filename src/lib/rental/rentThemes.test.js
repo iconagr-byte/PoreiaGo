@@ -24,9 +24,9 @@ function hexLuma(hex) {
 }
 
 describe('rent Light Studio catalog', () => {
-  it('exposes Light Studio as the sole locked primary theme', () => {
-    expect(RENT_THEMES).toHaveLength(1);
-    expect(isRentThemeCatalogLocked()).toBe(true);
+  it('keeps Light Studio as the default theme beside Yellow Drive', () => {
+    expect(RENT_THEMES).toHaveLength(2);
+    expect(isRentThemeCatalogLocked()).toBe(false);
     expect(DEFAULT_RENT_THEME_ID).toBe('light_studio');
     const theme = RENT_THEMES[0];
     expect(theme.id).toBe('light_studio');
@@ -41,6 +41,13 @@ describe('rent Light Studio catalog', () => {
       surface: '#f4f4f4',
     });
     expect(hexLuma(theme.palette.surface)).toBeGreaterThanOrEqual(180);
+    const yellow = RENT_THEMES[1];
+    expect(yellow.id).toBe('yellow_drive');
+    expect(yellow.name).toBe('Yellow Drive');
+    expect(yellow.category).toBe('bold');
+    expect(yellow.palette.primary).toBe('#ffd100');
+    expect(yellow.palette.secondary).toBe('#2b2b2b');
+    expect(hexLuma(yellow.palette.surface)).toBeGreaterThanOrEqual(180);
   });
 
   it('falls back to Light Studio for every legacy or unknown theme id', () => {
@@ -48,6 +55,17 @@ describe('rent Light Studio catalog', () => {
       expect(getRentThemeById(id).id).toBe('light_studio');
       expect(resolveRentTheme({ rent_theme_id: id }).themeId).toBe('light_studio');
     }
+  });
+
+  it('resolves Yellow Drive without falling back to Light Studio', () => {
+    expect(getRentThemeById('yellow_drive').id).toBe('yellow_drive');
+    const resolved = resolveRentTheme({ rent_theme_id: 'yellow_drive' });
+    expect(resolved.themeId).toBe('yellow_drive');
+    expect(resolved.headerStyle).toBe('solid');
+    expect(resolved.fleetLayout).toBe('rent_grid_three');
+    expect(resolved.accent).toBe('#ffd100');
+    expect(resolved.secondary).toBe('#2b2b2b');
+    expect(resolved.surface).toBe('#f5f5f6');
   });
 
   it('ignores leftover legacy layout fields while Light Studio is locked', () => {
@@ -118,9 +136,11 @@ describe('rent Light Studio catalog', () => {
     expect(vars['--rent-fill']).toBe('#f4f4f4');
   });
 
-  it('keeps catalog helpers ready for a later second theme', () => {
+  it('keeps catalog helpers ready for both rent themes', () => {
     expect(filterRentThemes({ category: 'minimal' })).toHaveLength(1);
     expect(filterRentThemes({ query: 'studio' })).toHaveLength(1);
+    expect(filterRentThemes({ category: 'bold' })).toHaveLength(1);
+    expect(filterRentThemes({ query: 'yellow' })).toHaveLength(1);
     expect(filterRentThemes({ category: 'premium' })).toHaveLength(0);
     expect(normalizeRentFleetLayout('rent_scroll')).toBe('rent_grid_three');
     expect(resolveRentTheme({ rent_fleet_layout_template: 'rent_scroll' }).fleetLayout).toBe(

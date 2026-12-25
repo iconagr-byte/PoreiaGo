@@ -1,11 +1,11 @@
-"""Canonical /rent theme ids — Light Studio is the locked primary theme."""
+"""Canonical /rent theme ids — Light Studio is the default primary theme."""
 
 from __future__ import annotations
 
 from typing import Any
 
 DEFAULT_RENT_THEME_ID = "light_studio"
-ACTIVE_RENT_THEME_IDS = frozenset({"light_studio"})
+ACTIVE_RENT_THEME_IDS = frozenset({"light_studio", "yellow_drive"})
 LEGACY_RENT_THEME_IDS = frozenset(
     {
         "aegean_coast",
@@ -58,16 +58,17 @@ def _locked_color(stored: Any, fallback: str, legacy: frozenset[str]) -> str:
 
 def normalize_rent_theme_appearance(data: dict[str, Any] | None) -> dict[str, Any]:
     """
-    Keep existing office rows valid while Light Studio is the sole /rent theme.
+    Keep existing office rows valid for /rent themes.
 
-    Legacy theme ids, leftover default palettes, and unknown ids resolve to
-    Light Studio. Custom hero photos and logo-studio fields are left intact.
+    Legacy theme ids and unknown ids resolve to Light Studio. Yellow Drive
+    keeps its own appearance fields. Light Studio composition stays locked
+    so leftover layout fields cannot change the default theme. Custom hero
+    photos and logo-studio fields are left intact.
     """
     out = dict(data or {})
     theme_id = normalize_rent_theme_id(out.get("rent_theme_id"))
     out["rent_theme_id"] = theme_id
-    catalog_locked = len(ACTIVE_RENT_THEME_IDS) <= 1
-    if theme_id != DEFAULT_RENT_THEME_ID or not catalog_locked:
+    if theme_id != DEFAULT_RENT_THEME_ID:
         return out
     out["rent_hero_style"] = "coastal"
     out["rent_hero_layout"] = "strip"

@@ -202,7 +202,118 @@ function FleetMock({ theme, ink }) {
   );
 }
 
+function YellowDriveMiniPreview({ theme, selected = false, size = 'sm' }) {
+  const large = size === 'lg';
+  const photo = theme?.hero_image_url || '/images/rent-hero-coastal-road-4k.jpg';
+  return (
+    <div
+      className={`relative overflow-hidden border transition ${
+        large ? 'rounded-2xl' : 'rounded-xl'
+      } ${
+        selected
+          ? 'border-[#111315]/30 ring-2 ring-[#111315]/10 shadow-md'
+          : 'border-black/[0.06] shadow-sm group-hover:border-black/10'
+      }`}
+      style={{ background: '#f5f5f6' }}
+    >
+      <div className={large ? 'px-3 pt-3' : 'px-1.5 pt-1.5'}>
+        <div
+          className={`overflow-hidden border border-black/5 shadow-sm ${
+            large ? 'rounded-2xl' : 'rounded-lg'
+          }`}
+          style={{ background: '#ffffff' }}
+        >
+          <div
+            className={`flex items-center justify-between gap-1 bg-white ${
+              large ? 'px-3 py-2.5' : 'px-1.5 py-1'
+            }`}
+          >
+            <div className="flex items-center gap-1.5 min-w-0">
+              <span
+                className={`shrink-0 rounded ${large ? 'h-4 w-4' : 'h-2.5 w-2.5'}`}
+                style={{ background: '#2b2b2b' }}
+              />
+              <span
+                className={`rounded ${large ? 'h-1.5 w-20' : 'h-0.5 w-8'}`}
+                style={{ background: '#2b2b2b' }}
+              />
+            </div>
+            <span
+              className={`shrink-0 rounded-full ${large ? 'h-3.5 w-14' : 'h-2 w-6'}`}
+              style={{ background: '#ffd100' }}
+            />
+          </div>
+          <div
+            className={`flex items-center gap-1 ${large ? 'px-3 py-2' : 'px-1.5 py-1'}`}
+            style={{ background: '#ffd100' }}
+          >
+            <span className={`flex-1 rounded bg-white ${large ? 'h-5' : 'h-2.5'}`} />
+            <span className={`rounded bg-white ${large ? 'h-5 w-16' : 'h-2.5 w-7'}`} />
+            <span
+              className={`rounded border border-black ${large ? 'h-5 w-20' : 'h-2.5 w-8'}`}
+              style={{ background: '#ffd100' }}
+            />
+          </div>
+          <div
+            className={`relative overflow-hidden ${large ? 'h-28 px-3 py-3' : 'h-12 px-1.5 py-1.5'}`}
+            style={{
+              backgroundImage: `linear-gradient(90deg, rgba(0,0,0,0.55) 0%, rgba(0,0,0,0.15) 70%), url(${photo})`,
+              backgroundSize: 'cover',
+              backgroundPosition: 'center',
+            }}
+          >
+            <div className={`space-y-1 max-w-[70%] ${large ? 'space-y-2' : ''}`}>
+              <div className={`rounded bg-white ${large ? 'h-3 w-40' : 'h-1.5 w-16'}`} />
+              <div
+                className={`rounded opacity-80 ${large ? 'h-2 w-28' : 'h-1 w-12'}`}
+                style={{ background: 'rgba(255,255,255,0.75)' }}
+              />
+              <div
+                className={`rounded ${large ? 'h-4 w-24' : 'h-2 w-10'}`}
+                style={{ background: '#ffd100' }}
+              />
+            </div>
+          </div>
+          <div className={`bg-[#f5f5f6] ${large ? 'px-3 py-2' : 'px-1.5 py-1'}`}>
+            <div className="grid grid-cols-3 gap-1">
+              {[0, 1, 2].map((n) => (
+                <div key={n} className="overflow-hidden rounded-md bg-white shadow-sm">
+                  <div className={large ? 'h-8 bg-slate-200' : 'h-5 bg-slate-200'} />
+                  <div className="p-1 space-y-0.5">
+                    <div className="h-0.5 w-full rounded bg-slate-200" />
+                    <div
+                      className={`rounded ${large ? 'h-2' : 'h-1'}`}
+                      style={{ background: '#ffd100' }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+          <div className={`grid grid-cols-2 ${large ? 'h-8' : 'h-4'}`}>
+            <div className="bg-slate-300" />
+            <div style={{ background: '#ffd100' }} />
+          </div>
+          <div className={large ? 'h-6' : 'h-3'} style={{ background: '#2b2b2b' }} />
+        </div>
+      </div>
+      <div className={`flex gap-0.5 ${large ? 'px-3 py-2.5 gap-1' : 'px-2 py-1.5'}`}>
+        {['#ffd100', '#2b2b2b', '#1a1a1a', '#f5f5f6'].map((c) => (
+          <span
+            key={c}
+            className={`flex-1 rounded-sm border border-black/5 ${large ? 'h-3 rounded' : 'h-2'}`}
+            style={{ background: c }}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export default function RentThemeMiniPreview({ theme, selected = false, size = 'sm' }) {
+  if (theme?.id === 'yellow_drive') {
+    return <YellowDriveMiniPreview theme={theme} selected={selected} size={size} />;
+  }
   const ink = inkOf(theme);
   const lightStudio = theme?.id === 'light_studio';
   const darkHero =

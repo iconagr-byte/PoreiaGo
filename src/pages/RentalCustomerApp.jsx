@@ -74,6 +74,7 @@ import RentCapabilitiesSession from '../components/marketing/RentCapabilitiesSes
 import { isPlatformMarketingHost } from '../lib/platform/tenantHost.js';
 import { officeStorageKey } from '../lib/admin/officeTenantStore.js';
 import StorefrontFooter from '../components/storefront/StorefrontFooter.jsx';
+import YellowDriveStorefront from '../components/rental/yellow-drive/YellowDriveStorefront.jsx';
 import LoginPage from './LoginPage.jsx';
 import '../styles/wallet-pass.css';
 import '../styles/rental-pwa.css';
@@ -354,8 +355,7 @@ function RentalGuestPreviewApp({ onRequireLogin, onPickVehicle } = {}) {
       .catch(() => {
         if (cancelled) return;
         if (!isStorefrontPreviewMode()) return;
-        const draft = readHomepagePreviewDraft();
-        if (!draft) return;
+        const draft = readHomepagePreviewDraft() || {};
         baseAppearance = draft;
         applyAppearance(draft);
       });
@@ -443,6 +443,67 @@ function RentalGuestPreviewApp({ onRequireLogin, onPickVehicle } = {}) {
     () => rentThemeStyleVars(siteAppearance || {}),
     [siteAppearance],
   );
+
+  if (rentTheme.themeId === 'yellow_drive') {
+    return (
+      <PreviewDesignModeProvider appearance={siteAppearance || {}}>
+        <YellowDriveStorefront
+          branding={branding}
+          siteAppearance={siteAppearance || {}}
+          pickupLocations={pickupLocations}
+          footerAddress={footerAddress}
+          homeFleet={homeFleet}
+          fleetLoading={fleetLoading}
+          searchActive={searchActive}
+          preferredPickup={heroPickup}
+          onPreferredPickup={setHeroPickup}
+          rentThemeVars={rentThemeVars}
+          detailVehicle={detailVehicle}
+          onDetailVehicle={setDetailVehicle}
+          onRequireLogin={onRequireLogin}
+          onSelectVehicle={goToServicesStep}
+          onSearch={async (prefs) => {
+            const prior = readRentBookingPrefs();
+            const resumeServices =
+              prior.wizard_step === 'services' &&
+              Boolean(prior.vehicle_id || readRentVehicleSnapshot()?.id);
+            writeRentBookingPrefs({
+              ...(prefs || {}),
+              wizard_step: resumeServices ? 'services' : 'vehicle',
+            });
+            setSearchActive(true);
+            setFleetLoading(true);
+            try {
+              const rows = await fetchPublicRentalAvailability({
+                startTime: new Date(prefs.start_time).toISOString(),
+                endTime: new Date(prefs.end_time).toISOString(),
+                pickupLocation: prefs.pickup_location,
+                dropoffLocation: prefs.dropoff_location || prefs.pickup_location,
+              });
+              setHomeFleet(
+                enrichRentFleet(
+                  withDemoRentFleet(Array.isArray(rows) ? rows : [], {
+                    allowShowcase: false,
+                  }).slice(0, 24),
+                ),
+              );
+            } catch {
+              /* keep current catalog if availability fails */
+            } finally {
+              setFleetLoading(false);
+              if (resumeServices) {
+                navigate('/rent/book/services');
+              } else {
+                document
+                  .getElementById('rent-guest-fleet')
+                  ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              }
+            }
+          }}
+        />
+      </PreviewDesignModeProvider>
+    );
+  }
 
   return (
     <PreviewDesignModeProvider appearance={siteAppearance || {}}>

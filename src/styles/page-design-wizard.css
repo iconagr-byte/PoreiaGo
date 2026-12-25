@@ -1626,6 +1626,10 @@
   gap: 0.75rem;
 }
 
+.pdw-theme-grid:has(.pdw-theme-card--rent) {
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+}
+
 @media (min-width: 768px) {
   .pdw-theme-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
