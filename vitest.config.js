@@ -20,6 +20,8 @@ export default defineConfig({
       'src/lib/admin/driverChatInboxLoad.test.js',
       'src/lib/admin/adminTelemetryWs.test.js',
       'src/lib/admin/excursionsTableLayout.test.js',
+      'src/lib/admin/dashboardKpis.test.js',
+      'src/lib/admin/dashboardAgenda.test.js',
     ],
   },
 });

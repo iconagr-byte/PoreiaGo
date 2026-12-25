@@ -21,8 +21,33 @@
   background: transparent;
 }
 
-.dash-apple-shell .dash-apple-hero {
-  margin-bottom: 1.5rem;
+.dash-apple-shell .dash-apple-hero,
+.dash-apple-shell .dash-apple-header {
+  margin-bottom: 1.35rem;
+}
+
+.dash-apple-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem 1.25rem;
+}
+
+.dash-apple-kicker {
+  margin: 0 0 0.28rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--dash-secondary);
+  text-transform: capitalize;
+}
+
+.dash-apple-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
 }
 
 .dash-apple-shell .dash-apple-title {
@@ -44,14 +69,13 @@
 
 .dash-apple-kpi-grid {
   display: grid;
-  grid-template-columns: 1fr;
-  gap: 0.75rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.7rem;
   margin-bottom: 1rem;
 }
 
 @media (min-width: 768px) {
   .dash-apple-kpi-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0.85rem;
   }
 }
@@ -70,14 +94,16 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 0.7rem;
-  padding: 1.05rem 1.15rem 1.15rem;
+  gap: 0.55rem;
+  width: 100%;
+  padding: 1rem 1.1rem 1.05rem;
   border-radius: 12px;
   border: 1px solid var(--dash-stroke);
   background: var(--dash-panel);
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
   overflow: hidden;
+  text-align: left;
   font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI',
     sans-serif;
 }
@@ -85,6 +111,39 @@
 .dash-apple-kpi:hover {
   border-color: #cbd5e1;
   box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+}
+
+.dash-apple-kpi--clickable {
+  cursor: pointer;
+}
+
+.dash-apple-kpi--clickable:hover {
+  border-color: #cbd5e1;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.06);
+}
+
+.dash-apple-kpi--clickable:focus-visible {
+  outline: 2px solid #0f172a;
+  outline-offset: 2px;
+}
+
+.dash-apple-kpi__go {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.1rem;
+  margin-top: 0.1rem;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: #94a3b8;
+}
+
+.dash-apple-kpi__go .material-symbols-outlined {
+  font-size: 0.95rem;
+}
+
+.dash-apple-kpi--clickable:hover .dash-apple-kpi__go {
+  color: #334155;
 }
 
 .dash-apple-kpi__top {
@@ -116,7 +175,21 @@
   color: #047857;
   border-color: #d1fae5;
 }
-.dash-apple-kpi--sky .dash-apple-kpi__icon,
+.dash-apple-kpi--sky .dash-apple-kpi__icon {
+  background: #f0f9ff;
+  color: #0369a1;
+  border-color: #e0f2fe;
+}
+.dash-apple-kpi--teal .dash-apple-kpi__icon {
+  background: #f0fdfa;
+  color: #0f766e;
+  border-color: #ccfbf1;
+}
+.dash-apple-kpi--violet .dash-apple-kpi__icon {
+  background: #f5f3ff;
+  color: #6d28d9;
+  border-color: #ede9fe;
+}
 .dash-apple-kpi--slate .dash-apple-kpi__icon {
   background: #f8fafc;
   color: #334155;
@@ -130,6 +203,7 @@
 
 .dash-apple-kpi__label {
   margin: 0;
+  min-height: 2.1em;
   font-size: 0.75rem;
   font-weight: 550;
   letter-spacing: -0.01em;
@@ -198,12 +272,16 @@
 
 .dash-apple-panel__head {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: flex-start;
   justify-content: space-between;
   gap: 0.75rem;
   padding: 1rem 1.15rem 0.9rem;
   border-bottom: 1px solid #eef2f6;
+}
+
+.dash-apple-panel__head > div:first-child {
+  min-width: 0;
 }
 
 .dash-apple-panel__title {
@@ -532,6 +610,16 @@
   background: #fef2f2;
   border-color: #fecaca;
 }
+.dash-apple-status--info {
+  color: #0369a1;
+  background: #f0f9ff;
+  border-color: #e0f2fe;
+}
+.dash-apple-status--neutral {
+  color: #475569;
+  background: #f8fafc;
+  border-color: #e2e8f0;
+}
 
 .dash-apple-table {
   width: 100%;
@@ -621,6 +709,29 @@
   text-align: center;
 }
 
+.dash-apple-empty--compact {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 0.9rem;
+  padding: 1rem 1.15rem 1.1rem;
+  text-align: left;
+}
+
+.dash-apple-empty--compact .material-symbols-outlined {
+  font-size: 1.25rem;
+  color: #94a3b8;
+}
+
+.dash-apple-empty--compact .dash-apple-empty__title,
+.dash-apple-empty--compact .dash-apple-empty__meta {
+  margin: 0;
+}
+
+.dash-apple-empty--compact .dash-apple-btn {
+  margin-left: auto;
+}
+
 .dash-apple-empty .material-symbols-outlined {
   font-size: 1.75rem;
   color: #cbd5e1;
@@ -650,4 +761,331 @@
 
 .dash-apple-chat-list > li + li {
   border-top: 1px solid #f1f5f9;
+}
+
+.dash-apple-ops {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.85rem;
+  margin-bottom: 0.85rem;
+  align-items: stretch;
+}
+
+@media (min-width: 1100px) {
+  .dash-apple-ops {
+    grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+  }
+}
+
+.dash-apple-ops--secondary {
+  margin-bottom: 0.85rem;
+}
+
+.dash-apple-panel--compact .dash-apple-panel__head {
+  padding: 0.85rem 1.05rem 0.75rem;
+}
+
+.dash-apple-agenda,
+.dash-apple-bookings,
+.dash-apple-fleet {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.dash-apple-agenda > li + li,
+.dash-apple-bookings > li + li,
+.dash-apple-fleet > li + li {
+  border-top: 1px solid #f1f5f9;
+}
+
+.dash-apple-agenda__row,
+.dash-apple-fleet__row,
+.dash-apple-booking__main {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.8rem 1.15rem;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.12s ease;
+}
+
+.dash-apple-agenda__row:hover,
+.dash-apple-fleet__row:hover,
+.dash-apple-booking__main:hover {
+  background: #f8fafc;
+}
+
+.dash-apple-agenda__time {
+  width: 3.4rem;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.dash-apple-agenda__time strong,
+.dash-apple-booking__side strong,
+.dash-apple-agenda__body strong,
+.dash-apple-booking__body strong {
+  font-size: 0.875rem;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  color: #0f172a;
+}
+
+.dash-apple-agenda__time em,
+.dash-apple-agenda__body em,
+.dash-apple-booking__body em {
+  font-style: normal;
+  font-size: 0.75rem;
+  color: #64748b;
+  letter-spacing: -0.01em;
+}
+
+.dash-apple-agenda__body,
+.dash-apple-booking__body {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.12rem;
+}
+
+.dash-apple-agenda__body strong,
+.dash-apple-agenda__body em,
+.dash-apple-booking__body strong,
+.dash-apple-booking__body em {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dash-apple-agenda__seats {
+  flex-shrink: 0;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #0369a1;
+  font-variant-numeric: tabular-nums;
+}
+
+.dash-apple-booking {
+  display: flex;
+  flex-direction: column;
+}
+
+.dash-apple-booking__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.5rem;
+  margin-top: 0.15rem;
+  font-size: 0.6875rem;
+  color: #94a3b8;
+}
+
+.dash-apple-booking__id {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-weight: 650;
+  color: #0369a1;
+}
+
+.dash-apple-booking__side {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.25rem;
+}
+
+.dash-apple-booking__cash {
+  align-self: flex-end;
+  margin: 0 1.15rem 0.7rem;
+  padding: 0.32rem 0.6rem;
+  font-size: 0.72rem;
+}
+
+.dash-apple-fleet__row {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+
+.dash-apple-quickgrid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.55rem;
+  padding: 0.9rem 1.05rem 1.05rem;
+}
+
+@media (min-width: 720px) {
+  .dash-apple-quickgrid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.dash-apple-quick {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.7rem;
+  padding: 0.85rem 0.9rem;
+  border-radius: 10px;
+  border: 1px solid #e5e7eb;
+  background: #fff;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.dash-apple-quick:hover {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+}
+
+.dash-apple-quick .material-symbols-outlined {
+  color: #0f766e;
+  font-size: 1.2rem;
+}
+
+.dash-apple-quick strong,
+.dash-apple-quick em {
+  display: block;
+}
+
+.dash-apple-quick strong {
+  font-size: 0.84rem;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  color: #0f172a;
+}
+
+.dash-apple-quick em {
+  margin-top: 0.12rem;
+  font-style: normal;
+  font-size: 0.75rem;
+  color: #64748b;
+}
+
+.dash-apple-wallet--compact {
+  padding: 0.85rem 1.05rem 1rem;
+}
+
+.dash-apple-wallet--compact .dash-apple-wallet__qr {
+  width: 4.6rem;
+  height: 4.6rem;
+  padding: 0.4rem;
+}
+
+button.dash-apple-wallet__qr {
+  cursor: pointer;
+}
+
+.dash-apple-wallet__qr:disabled {
+  cursor: default;
+}
+
+.dash-apple-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.25rem;
+  background: rgba(15, 23, 42, 0.38);
+}
+
+.dash-apple-modal__card {
+  width: min(100%, 26rem);
+  padding: 1.15rem 1.2rem 1.25rem;
+  border-radius: 14px;
+  background: #fff;
+  border: 1px solid #e5e7eb;
+  box-shadow: 0 18px 50px rgba(15, 23, 42, 0.18);
+}
+
+.dash-apple-modal__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.dash-apple-modal__qr {
+  width: 13.5rem;
+  height: 13.5rem;
+  margin: 0 auto 0.9rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+  border: 1px solid #e5e7eb;
+  background: #fff;
+}
+
+.dash-apple-modal__url {
+  display: block;
+  margin-bottom: 0.9rem;
+  padding: 0.65rem 0.75rem;
+  border-radius: 8px;
+  background: #f8fafc;
+  border: 1px solid #e5e7eb;
+  font-size: 0.75rem;
+  word-break: break-all;
+  color: #0f172a;
+}
+
+@media (max-width: 639px) {
+  .dash-apple-header {
+    align-items: stretch;
+  }
+
+  .dash-apple-kpi {
+    padding: 0.85rem 0.85rem 0.9rem;
+    gap: 0.4rem;
+  }
+
+  .dash-apple-kpi__value {
+    font-size: 1.35rem;
+  }
+
+  .dash-apple-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
+
+  .dash-apple-actions .dash-apple-btn {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .dash-apple-agenda__body strong {
+    white-space: normal;
+  }
+
+  .dash-apple-empty--compact .dash-apple-btn {
+    margin-left: 0;
+    width: 100%;
+    justify-content: center;
+  }
+
+  .dash-apple-agenda__row,
+  .dash-apple-booking__main {
+    align-items: flex-start;
+  }
+
+  .dash-apple-panel__head {
+    align-items: center;
+    flex-wrap: nowrap;
+  }
+
+  .dash-apple-panel__title {
+    font-size: 0.9rem;
+  }
 }

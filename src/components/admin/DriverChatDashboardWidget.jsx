@@ -57,7 +57,7 @@ export default function DriverChatDashboardWidget({ onOpenInbox, onOpenLiveMap }
   }, []);
 
   return (
-    <section className="dash-apple-panel">
+    <section className="dash-apple-panel dash-apple-panel--compact">
       <div className="dash-apple-panel__head">
         <div>
           <h3 className="dash-apple-panel__title">
@@ -85,10 +85,15 @@ export default function DriverChatDashboardWidget({ onOpenInbox, onOpenLiveMap }
       </div>
       <ul className="dash-apple-chat-list">
         {threads.length === 0 ? (
-          <li className="dash-apple-empty">
+          <li className="dash-apple-empty dash-apple-empty--compact">
             <span className="material-symbols-outlined">chat_bubble</span>
-            <p className="dash-apple-empty__title">Χωρίς μηνύματα ακόμα</p>
-            <p className="dash-apple-empty__meta">Άνοιξε το chat για να γράψεις σε οδηγό.</p>
+            <div>
+              <p className="dash-apple-empty__title">Χωρίς μηνύματα ακόμα</p>
+              <p className="dash-apple-empty__meta">Άνοιξε το chat για να γράψεις σε οδηγό.</p>
+            </div>
+            <button type="button" onClick={onOpenInbox} className="dash-apple-btn dash-apple-btn--ghost">
+              Άνοιγμα chat
+            </button>
           </li>
         ) : (
           threads.map((t) => (

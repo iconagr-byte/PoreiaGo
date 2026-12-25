@@ -10,36 +10,55 @@ import {
 /**
  * Dashboard card: per-office My Wallet QR + public link for customers.
  */
-export default function OfficeWalletShareCard() {
+export default function OfficeWalletShareCard({ compact = false }) {
   const [walletUrl, setWalletUrl] = useState('');
   const [officeName, setOfficeName] = useState('');
   const [loading, setLoading] = useState(true);
+  const [expanded, setExpanded] = useState(false);
   const qrRef = useRef(null);
+  const modalQrRef = useRef(null);
 
   useEffect(() => {
     let cancelled = false;
     const contextHost =
       typeof window !== 'undefined' ? window.location.hostname : '';
+    const applyFallback = () => {
+      setWalletUrl(getOfficeWalletUrl({}, { contextHost }));
+      setOfficeName((prev) => prev || 'Γραφείο');
+      setLoading(false);
+    };
+    const timeoutId = window.setTimeout(() => {
+      if (!cancelled) applyFallback();
+    }, 2200);
     fetchTenantBrandingSettings()
       .then((branding) => {
         if (cancelled) return;
         const office = branding || {};
         setWalletUrl(getOfficeWalletUrl(office, { contextHost }));
         setOfficeName(getOfficeShareDisplayName(office));
+        setLoading(false);
       })
       .catch(() => {
-        if (!cancelled) {
-          setWalletUrl(getOfficeWalletUrl({}, { contextHost }));
-          setOfficeName('Γραφείο');
-        }
+        if (!cancelled) applyFallback();
       })
       .finally(() => {
+        window.clearTimeout(timeoutId);
         if (!cancelled) setLoading(false);
       });
     return () => {
       cancelled = true;
+      window.clearTimeout(timeoutId);
     };
   }, []);
+
+  useEffect(() => {
+    if (!expanded) return undefined;
+    const onKey = (event) => {
+      if (event.key === 'Escape') setExpanded(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [expanded]);
 
   const copyLink = async () => {
     if (!walletUrl) return;
@@ -64,7 +83,8 @@ export default function OfficeWalletShareCard() {
       return;
     }
     const title = officeName ? `My Wallet — ${officeName}` : 'My Wallet';
-    const svg = qrRef.current?.querySelector('svg');
+    const svg =
+      modalQrRef.current?.querySelector('svg') || qrRef.current?.querySelector('svg');
     const qrHtml = svg
       ? new XMLSerializer().serializeToString(svg)
       : `<p style="font-family:monospace;font-size:12px;word-break:break-all">${walletUrl}</p>`;
@@ -91,47 +111,118 @@ export default function OfficeWalletShareCard() {
     w.print();
   };
 
-  return (
-    <section className="dash-apple-panel">
-      <div className="dash-apple-panel__head">
-        <div>
-          <h3 className="dash-apple-panel__title">My Wallet — QR</h3>
-          <p className="dash-apple-panel__meta">
-            {officeName ? `${officeName} · ` : ''}
-            Σύνδεσμος εισιτηρίων λεωφορείου για πελάτες
-          </p>
-        </div>
-      </div>
+  const qrSize = compact ? 56 : 88;
 
-      <div className="dash-apple-wallet">
-        <div ref={qrRef} className="dash-apple-wallet__qr">
-          {loading || !walletUrl ? (
-            <span className="text-xs font-semibold text-[#94a3b8]">Φόρτωση…</span>
-          ) : (
-            <QRCode value={walletUrl} size={88} bgColor="transparent" />
-          )}
-        </div>
-        <div className="dash-apple-wallet__body">
-          <div className="dash-apple-wallet__url">
-            <p className="dash-apple-wallet__url-label">Σύνδεσμος</p>
-            <code>{loading ? '…' : walletUrl || '—'}</code>
+  return (
+    <>
+      <section className={`dash-apple-panel${compact ? ' dash-apple-panel--compact' : ''}`}>
+        <div className="dash-apple-panel__head">
+          <div>
+            <h3 className="dash-apple-panel__title">My Wallet — QR</h3>
+            <p className="dash-apple-panel__meta">
+              {officeName ? `${officeName} · ` : ''}
+              Σύνδεσμος εισιτηρίων για πελάτες
+            </p>
           </div>
-          <div className="dash-apple-wallet__actions">
-            <button type="button" onClick={copyLink} disabled={!walletUrl} className="dash-apple-btn dash-apple-btn--primary">
-              <span className="material-symbols-outlined">content_copy</span>
-              Αντιγραφή
+          {compact ? (
+            <button
+              type="button"
+              onClick={() => setExpanded(true)}
+              disabled={!walletUrl}
+              className="dash-apple-link"
+            >
+              Μεγέθυνση
+              <span className="material-symbols-outlined">open_in_full</span>
             </button>
-            <button type="button" onClick={openLink} disabled={!walletUrl} className="dash-apple-btn dash-apple-btn--secondary">
-              <span className="material-symbols-outlined">open_in_new</span>
-              Άνοιγμα
-            </button>
-            <button type="button" onClick={printSheet} disabled={!walletUrl} className="dash-apple-btn dash-apple-btn--ghost">
-              <span className="material-symbols-outlined">print</span>
-              Εκτύπωση
-            </button>
+          ) : null}
+        </div>
+
+        <div className={`dash-apple-wallet${compact ? ' dash-apple-wallet--compact' : ''}`}>
+          <button
+            type="button"
+            ref={qrRef}
+            className="dash-apple-wallet__qr"
+            onClick={() => walletUrl && setExpanded(true)}
+            disabled={!walletUrl}
+            aria-label="Μεγέθυνση QR My Wallet"
+          >
+            {loading || !walletUrl ? (
+              <span className="text-xs font-semibold text-[#94a3b8]">Φόρτωση…</span>
+            ) : (
+              <QRCode value={walletUrl} size={qrSize} bgColor="transparent" />
+            )}
+          </button>
+          <div className="dash-apple-wallet__body">
+            <div className="dash-apple-wallet__url">
+              <p className="dash-apple-wallet__url-label">Σύνδεσμος</p>
+              <code>{loading ? '…' : walletUrl || '—'}</code>
+            </div>
+            <div className="dash-apple-wallet__actions">
+              <button type="button" onClick={copyLink} disabled={!walletUrl} className="dash-apple-btn dash-apple-btn--primary">
+                <span className="material-symbols-outlined">content_copy</span>
+                Αντιγραφή
+              </button>
+              <button type="button" onClick={openLink} disabled={!walletUrl} className="dash-apple-btn dash-apple-btn--secondary">
+                <span className="material-symbols-outlined">open_in_new</span>
+                Άνοιγμα
+              </button>
+              <button type="button" onClick={printSheet} disabled={!walletUrl} className="dash-apple-btn dash-apple-btn--ghost">
+                <span className="material-symbols-outlined">print</span>
+                Εκτύπωση
+              </button>
+            </div>
           </div>
         </div>
-      </div>
-    </section>
+      </section>
+
+      {expanded ? (
+        <div
+          className="dash-apple-modal"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="wallet-qr-title"
+          onClick={() => setExpanded(false)}
+        >
+          <div className="dash-apple-modal__card" onClick={(event) => event.stopPropagation()}>
+            <div className="dash-apple-modal__head">
+              <div>
+                <h3 id="wallet-qr-title" className="dash-apple-panel__title">
+                  My Wallet — QR
+                </h3>
+                <p className="dash-apple-panel__meta">
+                  {officeName ? `${officeName} · ` : ''}
+                  Σκανάρετε για είσοδο πελατών
+                </p>
+              </div>
+              <button
+                type="button"
+                className="dash-apple-pill"
+                onClick={() => setExpanded(false)}
+              >
+                Κλείσιμο
+              </button>
+            </div>
+            <div ref={modalQrRef} className="dash-apple-modal__qr">
+              {walletUrl ? <QRCode value={walletUrl} size={196} bgColor="transparent" /> : null}
+            </div>
+            <code className="dash-apple-modal__url">{walletUrl}</code>
+            <div className="dash-apple-wallet__actions">
+              <button type="button" onClick={copyLink} disabled={!walletUrl} className="dash-apple-btn dash-apple-btn--primary">
+                <span className="material-symbols-outlined">content_copy</span>
+                Αντιγραφή
+              </button>
+              <button type="button" onClick={openLink} disabled={!walletUrl} className="dash-apple-btn dash-apple-btn--secondary">
+                <span className="material-symbols-outlined">open_in_new</span>
+                Άνοιγμα
+              </button>
+              <button type="button" onClick={printSheet} disabled={!walletUrl} className="dash-apple-btn dash-apple-btn--ghost">
+                <span className="material-symbols-outlined">print</span>
+                Εκτύπωση
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+    </>
   );
 }
