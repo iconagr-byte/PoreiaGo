@@ -65,7 +65,10 @@ export const DEFAULT_SITE_APPEARANCE = {
   footer_instagram_url: '',
   rent_office_name: '',
   rent_logo_url: '',
+  rent_logo_cleared: false,
   rent_logo_show_name: true,
+  rent_logo_show_in_header: true,
+  rent_logo_show_in_hero: true,
   rent_logo_height_px: 64,
   rent_logo_max_width_px: 240,
   rent_logo_radius_px: 0,
@@ -76,6 +79,8 @@ export const DEFAULT_SITE_APPEARANCE = {
   rent_logo_zoom_pct: 100,
   rent_logo_shape: 'wide',
   rent_logo_fit: 'contain',
+  rent_logo_tagline: '',
+  rent_logo_hero_align: 'left',
   rent_header_compact: false,
   rent_hero_title: 'Το όχημά σας, σε λίγα βήματα',
   rent_hero_copy:
@@ -312,6 +317,12 @@ export async function updateSiteAppearance(patch) {
       const merged = finalizeAppearance({ ...data, ...patch });
       if (Object.prototype.hasOwnProperty.call(patch, 'logo_url') && patch.logo_url) {
         merged.logo_url = patch.logo_url;
+      }
+      if (Object.prototype.hasOwnProperty.call(patch, 'rent_logo_url')) {
+        merged.rent_logo_url = patch.rent_logo_url || '';
+      }
+      if (Object.prototype.hasOwnProperty.call(patch, 'rent_logo_cleared')) {
+        merged.rent_logo_cleared = patch.rent_logo_cleared === true;
       }
       if (Object.prototype.hasOwnProperty.call(patch, 'hero_image_url') && patch.hero_image_url) {
         merged.hero_image_url = patch.hero_image_url;

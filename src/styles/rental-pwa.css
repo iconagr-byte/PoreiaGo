@@ -878,7 +878,7 @@
    Do not read --rent-logo-bg here — when mode is "none" that var is intentionally unset. */
 .rent-brand-mark--on-dark:not(.rent-brand-mark--bg-white):not(.rent-brand-mark--bg-soft):not(
     .rent-brand-mark--bg-dark
-  ):not(.rent-brand-mark--bg-custom)
+  ):not(.rent-brand-mark--bg-custom):not(.rent-brand-mark--bg-glass)
   .rent-brand-mark-logo-wrap {
   background: rgba(255, 255, 255, 0.96);
   padding: max(var(--rent-logo-pad, 0px), 4px);
@@ -887,8 +887,28 @@
 .rent-brand-mark--on-dark.rent-brand-mark--bg-white .rent-brand-mark-logo-wrap,
 .rent-brand-mark--on-dark.rent-brand-mark--bg-soft .rent-brand-mark-logo-wrap,
 .rent-brand-mark--on-dark.rent-brand-mark--bg-dark .rent-brand-mark-logo-wrap,
-.rent-brand-mark--on-dark.rent-brand-mark--bg-custom .rent-brand-mark-logo-wrap {
+.rent-brand-mark--on-dark.rent-brand-mark--bg-custom .rent-brand-mark-logo-wrap,
+.rent-brand-mark--on-dark.rent-brand-mark--bg-glass .rent-brand-mark-logo-wrap {
   background: var(--rent-logo-bg, transparent);
+}
+
+.rent-brand-mark--bg-glass .rent-brand-mark-logo-wrap {
+  background: rgba(255, 255, 255, 0.22);
+  border: 1px solid rgba(255, 255, 255, 0.38);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
+}
+
+.rent-brand-mark--shape-pill .rent-brand-mark-logo-wrap,
+.rent-brand-mark--shape-rounded .rent-brand-mark-logo-wrap {
+  border-radius: var(--rent-logo-radius, 16px);
+}
+
+.rent-hero-booking-brand--center {
+  display: flex;
+  justify-content: center;
+  width: 100%;
 }
 
 .rent-hero-brand {

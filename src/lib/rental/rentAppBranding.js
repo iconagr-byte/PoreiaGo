@@ -85,8 +85,17 @@ export function resolveRentAppBranding(appearance = {}, opts = {}) {
   const office = candidates[0] || DEFAULT_RENT_APP_BRANDING.rent_brand_label;
 
   // Prefer rent-specific logo so dual offices (buses + rent) can brand /rent alone.
-  const rawLogo = appearance.rent_logo_url || appearance.logo_url || '';
-  const logoUrl = isPlatformPlaceholderLogo(rawLogo) ? '' : String(rawLogo).trim();
+  // Explicit clear must NOT fall back to the office / PoreiaGo logo.
+  const logoCleared = appearance.rent_logo_cleared === true;
+  const rentLogoRaw = String(appearance.rent_logo_url || '').trim();
+  const officeLogoRaw = String(appearance.logo_url || '').trim();
+  let rawLogo = '';
+  if (rentLogoRaw && !isPlatformPlaceholderLogo(rentLogoRaw)) {
+    rawLogo = rentLogoRaw;
+  } else if (!logoCleared && officeLogoRaw && !isPlatformPlaceholderLogo(officeLogoRaw)) {
+    rawLogo = officeLogoRaw;
+  }
+  const logoUrl = rawLogo;
 
   const title = guest
     ? String(appearance.rent_guest_hero_title || '').trim() ||
@@ -166,14 +175,32 @@ export function resolveRentAppBranding(appearance = {}, opts = {}) {
   const logoShape = normalizeLogoShape(appearance.rent_logo_shape ?? appearance.logo_shape);
   const logoFit = normalizeLogoFit(appearance.rent_logo_fit ?? appearance.logo_fit);
   const headerCompact = appearance.rent_header_compact === true;
-  const brandSubtitle = String(appearance.logo_tagline || '').trim();
-
+  const rentTagline = String(appearance.rent_logo_tagline || '').trim();
+  const brandSubtitle = rentTagline || String(appearance.logo_tagline || '').trim();
+  const showLogoInHeader = appearance.rent_logo_show_in_header !== false;
+  const showLogoInHero = appearance.rent_logo_show_in_hero !== false;
+  const logoHeaderHeightPx = clampRentHeaderLogoHeight(
+    appearance.rent_logo_header_height_px ?? rawHeight ?? 64,
+  );
+  const logoHeroHeightPx = clampLogoHeight(
+    appearance.rent_logo_hero_height_px ?? rawHeight ?? 64,
+  );
+  const heroAlign =
+    String(appearance.rent_logo_hero_align || 'left').trim().toLowerCase() === 'center'
+      ? 'center'
+      : 'left';
   return {
     officeName: office,
     brandLabel: office,
     logoUrl,
+    logoCleared,
     showName,
+    showLogoInHeader,
+    showLogoInHero,
+    hideFallbackBadge: logoCleared,
     logoHeightPx,
+    logoHeaderHeightPx,
+    logoHeroHeightPx,
     logoMaxWidthPx,
     logoRadiusPx,
     logoPaddingPx,
@@ -184,6 +211,7 @@ export function resolveRentAppBranding(appearance = {}, opts = {}) {
     logoShape,
     logoFit,
     headerCompact,
+    heroAlign,
     brandSubtitle,
     title,
     titleAccent,
@@ -220,7 +248,8 @@ export function rentBrandMarkStyleVars(branding = {}) {
     padding = 0;
     bgMode = 'none';
   }
-  if (shape === 'circle') radius = 999;
+  if (shape === 'rounded' && radius === 0) radius = 16;
+  if (shape === 'circle' || shape === 'pill') radius = 999;
   const squareish = shape === 'square' || shape === 'circle';
   const shadow =
     shape !== 'frameless' &&
@@ -228,8 +257,13 @@ export function rentBrandMarkStyleVars(branding = {}) {
   const zoom = clampLogoZoom(branding.logoZoomPct ?? branding.rent_logo_zoom_pct ?? 100) / 100;
   const fit = normalizeLogoFit(branding.logoFit ?? branding.rent_logo_fit);
   const custom = branding.logoBgColor ?? branding.rent_logo_bg_color;
-  const renderedHeight =
+  const maxHeightCap =
+    branding.maxHeightPx != null && branding.maxHeightPx !== ''
+      ? Math.max(20, Math.round(Number(branding.maxHeightPx) || 56))
+      : null;
+  let renderedHeight =
     fit === 'contain' ? Math.min(168, Math.max(20, Math.round(height * zoom))) : height;
+  if (maxHeightCap != null) renderedHeight = Math.min(renderedHeight, maxHeightCap);
   const renderedMaxW = squareish
     ? renderedHeight
     : fit === 'contain'
@@ -250,16 +284,48 @@ export function rentBrandMarkStyleVars(branding = {}) {
   if (bgMode !== 'none') {
     vars['--rent-logo-bg'] = logoBgColor(bgMode, custom);
   }
+  if (bgMode === 'glass') {
+    vars['--rent-logo-glass'] = '1';
+  }
   return vars;
 }
+
+export function clampRentHeaderLogoHeight(value) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return 40;
+  return Math.max(20, Math.min(56, Math.round(n)));
+}
+
+export const RENT_LOGO_STUDIO_RESET = {
+  rent_logo_show_name: true,
+  rent_logo_show_in_header: true,
+  rent_logo_show_in_hero: true,
+  rent_logo_height_px: 64,
+  rent_logo_header_height_px: 40,
+  rent_logo_hero_height_px: 64,
+  rent_logo_max_width_px: 240,
+  rent_logo_radius_px: 0,
+  rent_logo_padding_px: 0,
+  rent_logo_bg_mode: 'none',
+  rent_logo_bg_color: '#ffffff',
+  rent_logo_shadow: false,
+  rent_logo_zoom_pct: 100,
+  rent_logo_shape: 'wide',
+  rent_logo_fit: 'contain',
+  rent_logo_hero_align: 'left',
+  rent_header_compact: false,
+};
 
 export function rentBrandMarkProps(branding = {}) {
   return {
     label: branding.brandLabel,
     logoUrl: branding.logoUrl,
     showName: branding.showName,
+    showLogo: branding.showLogoInHeader !== false,
+    hideFallbackBadge: branding.hideFallbackBadge === true || branding.logoCleared === true,
     subtitle: branding.brandSubtitle,
-    logoHeightPx: branding.logoHeightPx,
+    logoHeightPx: branding.logoHeaderHeightPx ?? branding.logoHeightPx,
+    maxHeightPx: 56,
     logoMaxWidthPx: branding.logoMaxWidthPx,
     logoRadiusPx: branding.logoRadiusPx,
     logoPaddingPx: branding.logoPaddingPx,

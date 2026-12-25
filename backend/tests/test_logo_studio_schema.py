@@ -40,6 +40,9 @@ class LogoStudioSchemaTests(unittest.TestCase):
         self.assertEqual(patch["rent_logo_shape"], "circle")
         self.assertIn("logo_tagline", TenantSiteAppearanceResponse.model_fields)
         self.assertIn("rent_logo_url", TenantSiteAppearanceResponse.model_fields)
+        self.assertIn("rent_logo_cleared", TenantSiteAppearanceResponse.model_fields)
+        self.assertIn("rent_logo_show_in_header", TenantSiteAppearanceUpdate.model_fields)
+        self.assertIn("rent_logo_show_in_hero", TenantSiteAppearanceUpdate.model_fields)
 
     def test_normalize_rejects_invalid_studio_values(self):
         updated = {

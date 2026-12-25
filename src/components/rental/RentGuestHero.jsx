@@ -30,6 +30,10 @@ export default function RentGuestHero({
   logoZoomPct,
   logoShape,
   logoFit,
+  showName = true,
+  showLogo = true,
+  hideFallbackBadge = false,
+  heroAlign = 'left',
   heroStyle = 'coastal',
   heroLayout: heroLayoutProp = 'strip',
   heroImageUrl = '',
@@ -48,6 +52,11 @@ export default function RentGuestHero({
   const liveBrand = preview?.form
     ? resolveRentAppBranding(preview.form, { guest: true })
     : null;
+  const brandShowName = liveBrand ? liveBrand.showName : showName;
+  const brandShowLogo = liveBrand ? liveBrand.showLogoInHero !== false : showLogo;
+  const brandHideBadge = liveBrand ? liveBrand.hideFallbackBadge === true : hideFallbackBadge;
+  const brandLogoUrl = liveBrand ? liveBrand.logoUrl : logoUrl;
+  const brandAlign = liveBrand?.heroAlign || heroAlign || 'left';
   const liveSliderAppearance = preview?.form || siteAppearance;
 
   const rawTitle = String((liveBrand && liveBrand.title) || title || '').trim();
@@ -131,7 +140,9 @@ export default function RentGuestHero({
 
       <div className="rent-hero-landing-inner rent-hero-booking-inner">
         <div
-          className={`rent-hero-booking-brand${preview?.enabled ? ' pdw-click-block' : ''}`}
+          className={`rent-hero-booking-brand${
+            brandAlign === 'center' ? ' rent-hero-booking-brand--center' : ''
+          }${preview?.enabled ? ' pdw-click-block' : ''}`}
           data-pdw-block={preview?.enabled ? '1' : undefined}
           onClick={
             preview?.enabled && preview.openBlock
@@ -149,17 +160,19 @@ export default function RentGuestHero({
         >
           <RentBrandMark
             label={liveBrand?.brandLabel || brandLabel}
-            logoUrl={liveBrand?.logoUrl || logoUrl}
-            showName
-            subtitle={brandSubtitle}
+            logoUrl={brandLogoUrl}
+            showName={brandShowName}
+            showLogo={brandShowLogo}
+            hideFallbackBadge={brandHideBadge}
+            subtitle={liveBrand?.brandSubtitle || brandSubtitle}
             variant="onDark"
-            logoHeightPx={logoHeightPx}
-            logoMaxWidthPx={logoMaxWidthPx}
-            logoRadiusPx={logoRadiusPx}
-            logoPaddingPx={logoPaddingPx}
-            logoBgMode={logoBgMode}
+            logoHeightPx={liveBrand?.logoHeroHeightPx ?? logoHeightPx}
+            logoMaxWidthPx={liveBrand?.logoMaxWidthPx ?? logoMaxWidthPx}
+            logoRadiusPx={liveBrand?.logoRadiusPx ?? logoRadiusPx}
+            logoPaddingPx={liveBrand?.logoPaddingPx ?? logoPaddingPx}
+            logoBgMode={liveBrand?.logoBgMode || logoBgMode}
             logoBgColor={liveBrand?.logoBgColor || logoBgColor}
-            logoShadow={logoShadow}
+            logoShadow={liveBrand?.logoShadow ?? logoShadow}
             logoZoomPct={liveBrand?.logoZoomPct ?? logoZoomPct}
             logoShape={liveBrand?.logoShape || logoShape}
             logoFit={liveBrand?.logoFit || logoFit}

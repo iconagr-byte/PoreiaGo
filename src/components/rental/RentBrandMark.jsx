@@ -17,6 +17,8 @@ export default function RentBrandMark({
   label = DEFAULT_LABEL,
   logoUrl = '',
   showName = true,
+  showLogo = true,
+  hideFallbackBadge = false,
   subtitle = '',
   compact = false,
   variant = 'default',
@@ -30,11 +32,12 @@ export default function RentBrandMark({
   logoZoomPct,
   logoShape,
   logoFit,
+  maxHeightPx,
 } = {}) {
   const [imgBroken, setImgBroken] = useState(false);
   const name = String(label || '').trim() || DEFAULT_LABEL;
   const { primary, accent } = splitRentBrandLabel(name);
-  const src = !imgBroken && logoUrl ? resolveSiteAssetUrl(logoUrl) : '';
+  const src = showLogo && !imgBroken && logoUrl ? resolveSiteAssetUrl(logoUrl) : '';
   const sub = String(subtitle || '').trim();
   const showSub = Boolean(sub) && sub.toLowerCase() !== name.toLowerCase();
   const onDark = variant === 'onDark';
@@ -61,6 +64,7 @@ export default function RentBrandMark({
     logoZoomPct,
     logoShape,
     logoFit,
+    maxHeightPx,
   });
 
   const wordmark = (
@@ -72,6 +76,8 @@ export default function RentBrandMark({
       {showSub ? <span className="rent-brand-mark-sub">{sub}</span> : null}
     </span>
   );
+
+  if (!showLogo && !showName) return null;
 
   if (src) {
     return (
@@ -89,12 +95,17 @@ export default function RentBrandMark({
     );
   }
 
+  const showBadge = showLogo && !hideFallbackBadge;
+  if (!showBadge && !showName) return null;
+
   return (
     <span className={rootClass} style={sizeStyle}>
-      <span className="rent-brand-mark-badge" aria-hidden>
-        <span className="material-symbols-outlined rent-brand-mark-icon">directions_car</span>
-      </span>
-      {wordmark}
+      {showBadge ? (
+        <span className="rent-brand-mark-badge" aria-hidden>
+          <span className="material-symbols-outlined rent-brand-mark-icon">directions_car</span>
+        </span>
+      ) : null}
+      {showName ? wordmark : null}
     </span>
   );
 }

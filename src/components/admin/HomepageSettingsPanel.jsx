@@ -1136,13 +1136,15 @@ export default function HomepageSettingsPanel({ initialDesignPage } = {}) {
                           rent_logo_url: logo,
                         }));
                       }
-                      if (logo && !logo.startsWith('data:')) patch.rent_logo_url = logo;
+                      patch.rent_logo_url = logo && !logo.startsWith('data:') ? logo : '';
+                      patch.rent_logo_cleared = !patch.rent_logo_url;
                       const result = await updateSiteAppearance(patch);
                       setForm((p) => ({
                         ...p,
                         ...result.data,
                         ...patch,
-                        rent_logo_url: logo || p.rent_logo_url,
+                        rent_logo_url: patch.rent_logo_url,
+                        rent_logo_cleared: patch.rent_logo_cleared,
                       }));
                       toast.success('Η μάρκα /rent αποθηκεύτηκε', { id: 'rent-brand-save-ok' });
                     } catch (err) {

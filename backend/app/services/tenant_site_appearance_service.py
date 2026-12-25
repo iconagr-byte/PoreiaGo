@@ -91,8 +91,13 @@ _BRAND_LOGO_PATCH_KEYS = frozenset(
         "rent_office_name",
         "logo_url",
         "rent_logo_url",
+        "rent_logo_cleared",
         "rent_logo_show_name",
+        "rent_logo_show_in_header",
+        "rent_logo_show_in_hero",
         "rent_logo_height_px",
+        "rent_logo_header_height_px",
+        "rent_logo_hero_height_px",
         "rent_logo_max_width_px",
         "rent_logo_radius_px",
         "rent_logo_padding_px",
@@ -102,6 +107,8 @@ _BRAND_LOGO_PATCH_KEYS = frozenset(
         "rent_logo_zoom_pct",
         "rent_logo_shape",
         "rent_logo_fit",
+        "rent_logo_tagline",
+        "rent_logo_hero_align",
         "rent_header_compact",
         "hero_image_url",
         "logo_height_px",
@@ -131,8 +138,8 @@ def _is_brand_logo_only_patch(patch: dict[str, Any]) -> bool:
     return set(patch).issubset(_BRAND_LOGO_PATCH_KEYS)
 
 
-_LOGO_BG_MODES = frozenset({"none", "white", "soft", "dark", "custom"})
-_LOGO_SHAPES = frozenset({"wide", "square", "circle", "frameless"})
+_LOGO_BG_MODES = frozenset({"none", "white", "soft", "dark", "custom", "glass"})
+_LOGO_SHAPES = frozenset({"wide", "square", "circle", "frameless", "rounded", "pill"})
 _LOGO_FITS = frozenset({"contain", "cover"})
 _HEX_COLOR_RE = re.compile(r"^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$")
 
@@ -172,14 +179,35 @@ def _normalize_logo_studio_fields(updated: dict[str, Any]) -> None:
             updated[mode_key] = mode if mode in _LOGO_BG_MODES else "none"
     if "logo_tagline" in updated:
         updated["logo_tagline"] = str(updated.get("logo_tagline") or "").strip()[:80]
+    if "rent_logo_tagline" in updated:
+        updated["rent_logo_tagline"] = str(updated.get("rent_logo_tagline") or "").strip()[:80]
+    if "rent_logo_hero_align" in updated:
+        align = str(updated.get("rent_logo_hero_align") or "left").strip().lower()
+        updated["rent_logo_hero_align"] = "center" if align == "center" else "left"
 
 
 def coerce_appearance_for_response(data: dict[str, Any] | None) -> dict[str, Any]:
     """Replace nulls with defaults so response models never see None for required fields."""
-    merged = {**DEFAULT_SITE_APPEARANCE, **(data or {})}
+    raw = data or {}
+    merged = {**DEFAULT_SITE_APPEARANCE, **raw}
     for key, default in DEFAULT_SITE_APPEARANCE.items():
         if merged.get(key) is None:
             merged[key] = default
+    # Legacy tenants never stored separate header/hero sizes — keep the old shared height.
+    if "rent_logo_header_height_px" not in raw or raw.get("rent_logo_header_height_px") is None:
+        try:
+            merged["rent_logo_header_height_px"] = max(
+                20, min(56, int(merged.get("rent_logo_height_px") or 40))
+            )
+        except (TypeError, ValueError):
+            merged["rent_logo_header_height_px"] = 40
+    if "rent_logo_hero_height_px" not in raw or raw.get("rent_logo_hero_height_px") is None:
+        try:
+            merged["rent_logo_hero_height_px"] = max(
+                20, min(120, int(merged.get("rent_logo_height_px") or 64))
+            )
+        except (TypeError, ValueError):
+            merged["rent_logo_hero_height_px"] = 64
     return merged
 
 
@@ -290,8 +318,13 @@ DEFAULT_SITE_APPEARANCE: dict[str, Any] = {
     "footer_instagram_url": "",
     "rent_office_name": "",
     "rent_logo_url": "",
+    "rent_logo_cleared": False,
     "rent_logo_show_name": True,
+    "rent_logo_show_in_header": True,
+    "rent_logo_show_in_hero": True,
     "rent_logo_height_px": 40,
+    "rent_logo_header_height_px": 40,
+    "rent_logo_hero_height_px": 64,
     "rent_logo_max_width_px": 160,
     "rent_logo_radius_px": 0,
     "rent_logo_padding_px": 0,
@@ -301,6 +334,8 @@ DEFAULT_SITE_APPEARANCE: dict[str, Any] = {
     "rent_logo_zoom_pct": 100,
     "rent_logo_shape": "wide",
     "rent_logo_fit": "contain",
+    "rent_logo_tagline": "",
+    "rent_logo_hero_align": "left",
     "rent_header_compact": False,
     "rent_hero_title": "Το όχημά σας, σε λίγα βήματα",
     "rent_hero_copy": "Κράτηση, ημερολόγιο και χάρτης παραλαβής — όλα σε μία σελίδα.",
@@ -723,8 +758,19 @@ class TenantSiteAppearanceService:
                 updated["rent_logo_url"] = explicit_rent
             elif "rent_logo_url" in patch and not explicit_rent:
                 updated["rent_logo_url"] = ""
+                updated["rent_logo_cleared"] = True
+            if explicit_rent:
+                updated["rent_logo_cleared"] = False
+        if "rent_logo_cleared" in patch:
+            updated["rent_logo_cleared"] = bool(patch.get("rent_logo_cleared"))
+            if updated["rent_logo_cleared"]:
+                updated["rent_logo_url"] = ""
         if "rent_logo_show_name" in patch:
             updated["rent_logo_show_name"] = bool(patch.get("rent_logo_show_name"))
+        if "rent_logo_show_in_header" in patch:
+            updated["rent_logo_show_in_header"] = bool(patch.get("rent_logo_show_in_header"))
+        if "rent_logo_show_in_hero" in patch:
+            updated["rent_logo_show_in_hero"] = bool(patch.get("rent_logo_show_in_hero"))
         if "rent_header_compact" in patch:
             updated["rent_header_compact"] = bool(patch.get("rent_header_compact"))
         try:
@@ -757,6 +803,20 @@ class TenantSiteAppearanceService:
             updated["rent_logo_padding_px"] = 0
         if "rent_logo_shadow" in updated:
             updated["rent_logo_shadow"] = bool(updated["rent_logo_shadow"])
+        try:
+            if "rent_logo_header_height_px" in updated:
+                updated["rent_logo_header_height_px"] = max(
+                    20, min(56, int(updated["rent_logo_header_height_px"]))
+                )
+        except (TypeError, ValueError):
+            updated["rent_logo_header_height_px"] = 40
+        try:
+            if "rent_logo_hero_height_px" in updated:
+                updated["rent_logo_hero_height_px"] = max(
+                    20, min(120, int(updated["rent_logo_hero_height_px"]))
+                )
+        except (TypeError, ValueError):
+            updated["rent_logo_hero_height_px"] = 64
         if "hero_image_url" in patch:
             explicit_hero = str(patch.get("hero_image_url") or "").strip()
             if explicit_hero and (
@@ -849,6 +909,13 @@ class TenantSiteAppearanceService:
                 "rent_logo_shape",
                 "rent_logo_fit",
                 "rent_logo_show_name",
+                "rent_logo_show_in_header",
+                "rent_logo_show_in_hero",
+                "rent_logo_cleared",
+                "rent_logo_header_height_px",
+                "rent_logo_hero_height_px",
+                "rent_logo_tagline",
+                "rent_logo_hero_align",
                 "rent_header_compact",
                 "hero_image_focal",
                 "hero_overlay_opacity",
@@ -975,6 +1042,7 @@ class TenantSiteAppearanceService:
             appearance["logo_url"] = str(logo_url).strip()
         if rent_logo_url is not None:
             appearance["rent_logo_url"] = str(rent_logo_url).strip()
+            appearance["rent_logo_cleared"] = not bool(appearance["rent_logo_url"])
         if hero_image_url is not None:
             appearance["hero_image_url"] = str(hero_image_url).strip()
         # Do not run platform Achillio scrub here — upload already scoped to JWT tenant.

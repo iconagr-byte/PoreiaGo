@@ -128,8 +128,13 @@ DEFAULT_SITE_APPEARANCE = {
     "footer_instagram_url": "",
     "rent_office_name": "",
     "rent_logo_url": "",
+    "rent_logo_cleared": False,
     "rent_logo_show_name": True,
+    "rent_logo_show_in_header": True,
+    "rent_logo_show_in_hero": True,
     "rent_logo_height_px": 40,
+    "rent_logo_header_height_px": 40,
+    "rent_logo_hero_height_px": 64,
     "rent_logo_max_width_px": 160,
     "rent_logo_radius_px": 0,
     "rent_logo_padding_px": 0,
@@ -139,6 +144,8 @@ DEFAULT_SITE_APPEARANCE = {
     "rent_logo_zoom_pct": 100,
     "rent_logo_shape": "wide",
     "rent_logo_fit": "contain",
+    "rent_logo_tagline": "",
+    "rent_logo_hero_align": "left",
     "rent_header_compact": False,
     "rent_hero_title": "Το όχημά σας, σε λίγα βήματα",
     "rent_hero_copy": "Κράτηση, ημερολόγιο και χάρτης παραλαβής — όλα σε μία σελίδα.",
@@ -306,8 +313,13 @@ class SiteAppearanceResponse(BaseModel):
     footer_instagram_url: str = ""
     rent_office_name: str = ""
     rent_logo_url: str = ""
+    rent_logo_cleared: bool = False
     rent_logo_show_name: bool = True
+    rent_logo_show_in_header: bool = True
+    rent_logo_show_in_hero: bool = True
     rent_logo_height_px: int = 40
+    rent_logo_header_height_px: int = 40
+    rent_logo_hero_height_px: int = 64
     rent_logo_max_width_px: int = 160
     rent_logo_radius_px: int = 0
     rent_logo_padding_px: int = 0
@@ -317,6 +329,8 @@ class SiteAppearanceResponse(BaseModel):
     rent_logo_zoom_pct: int = 100
     rent_logo_shape: str = "wide"
     rent_logo_fit: str = "contain"
+    rent_logo_tagline: str = ""
+    rent_logo_hero_align: str = "left"
     rent_header_compact: bool = False
     rent_hero_title: str = "Το όχημά σας, σε λίγα βήματα"
     rent_hero_copy: str = (
@@ -474,8 +488,13 @@ class SiteAppearanceUpdate(BaseModel):
     footer_instagram_url: str | None = None
     rent_office_name: str | None = None
     rent_logo_url: str | None = None
+    rent_logo_cleared: bool | None = None
     rent_logo_show_name: bool | None = None
+    rent_logo_show_in_header: bool | None = None
+    rent_logo_show_in_hero: bool | None = None
     rent_logo_height_px: int | None = None
+    rent_logo_header_height_px: int | None = None
+    rent_logo_hero_height_px: int | None = None
     rent_logo_max_width_px: int | None = None
     rent_logo_radius_px: int | None = None
     rent_logo_padding_px: int | None = None
@@ -485,6 +504,8 @@ class SiteAppearanceUpdate(BaseModel):
     rent_logo_zoom_pct: int | None = None
     rent_logo_shape: str | None = None
     rent_logo_fit: str | None = None
+    rent_logo_tagline: str | None = None
+    rent_logo_hero_align: str | None = None
     rent_header_compact: bool | None = None
     rent_hero_title: str | None = None
     rent_hero_copy: str | None = None
@@ -656,7 +677,7 @@ def _clamp_logo_fields(data: dict) -> dict:
             out["rent_logo_padding_px"] = 0
     if "rent_logo_bg_mode" in out and out["rent_logo_bg_mode"] is not None:
         mode = str(out.get("rent_logo_bg_mode") or "none").strip().lower()
-        out["rent_logo_bg_mode"] = mode if mode in ("none", "white", "soft", "dark", "custom") else "none"
+        out["rent_logo_bg_mode"] = mode if mode in ("none", "white", "soft", "dark", "custom", "glass") else "none"
     if "rent_logo_bg_color" in out and out["rent_logo_bg_color"] is not None:
         color = str(out.get("rent_logo_bg_color") or "#ffffff").strip()
         out["rent_logo_bg_color"] = color if color.startswith("#") and len(color) in (4, 7) else "#ffffff"
@@ -667,7 +688,9 @@ def _clamp_logo_fields(data: dict) -> dict:
             out["rent_logo_zoom_pct"] = 100
     if "rent_logo_shape" in out and out["rent_logo_shape"] is not None:
         shape = str(out.get("rent_logo_shape") or "wide").strip().lower()
-        out["rent_logo_shape"] = shape if shape in ("wide", "square", "circle", "frameless") else "wide"
+        out["rent_logo_shape"] = (
+            shape if shape in ("wide", "square", "circle", "frameless", "rounded", "pill") else "wide"
+        )
     if "rent_logo_fit" in out and out["rent_logo_fit"] is not None:
         fit = str(out.get("rent_logo_fit") or "contain").strip().lower()
         out["rent_logo_fit"] = fit if fit in ("contain", "cover") else "contain"
@@ -675,6 +698,32 @@ def _clamp_logo_fields(data: dict) -> dict:
         out["rent_logo_shadow"] = bool(out["rent_logo_shadow"])
     if "rent_logo_show_name" in out and out["rent_logo_show_name"] is not None:
         out["rent_logo_show_name"] = bool(out["rent_logo_show_name"])
+    if "rent_logo_cleared" in out and out["rent_logo_cleared"] is not None:
+        out["rent_logo_cleared"] = bool(out["rent_logo_cleared"])
+        if out["rent_logo_cleared"]:
+            out["rent_logo_url"] = ""
+    if "rent_logo_url" in out and not str(out.get("rent_logo_url") or "").strip():
+        if out.get("rent_logo_cleared") is True:
+            out["rent_logo_url"] = ""
+    if "rent_logo_show_in_header" in out and out["rent_logo_show_in_header"] is not None:
+        out["rent_logo_show_in_header"] = bool(out["rent_logo_show_in_header"])
+    if "rent_logo_show_in_hero" in out and out["rent_logo_show_in_hero"] is not None:
+        out["rent_logo_show_in_hero"] = bool(out["rent_logo_show_in_hero"])
+    if "rent_logo_header_height_px" in out and out["rent_logo_header_height_px"] is not None:
+        try:
+            out["rent_logo_header_height_px"] = max(20, min(56, int(out["rent_logo_header_height_px"])))
+        except (TypeError, ValueError):
+            out["rent_logo_header_height_px"] = 40
+    if "rent_logo_hero_height_px" in out and out["rent_logo_hero_height_px"] is not None:
+        try:
+            out["rent_logo_hero_height_px"] = max(20, min(120, int(out["rent_logo_hero_height_px"])))
+        except (TypeError, ValueError):
+            out["rent_logo_hero_height_px"] = 64
+    if "rent_logo_tagline" in out and out["rent_logo_tagline"] is not None:
+        out["rent_logo_tagline"] = str(out.get("rent_logo_tagline") or "").strip()[:80]
+    if "rent_logo_hero_align" in out and out["rent_logo_hero_align"] is not None:
+        align = str(out.get("rent_logo_hero_align") or "left").strip().lower()
+        out["rent_logo_hero_align"] = "center" if align == "center" else "left"
     if "rent_header_compact" in out and out["rent_header_compact"] is not None:
         out["rent_header_compact"] = bool(out["rent_header_compact"])
     return out
@@ -1135,7 +1184,7 @@ async def upload_site_asset(kind: str, request: Request, file: UploadFile = File
     if len(content) > _MAX_UPLOAD_BYTES:
         raise HTTPException(status_code=400, detail="File too large (max 4 MB)")
     ext = Path(file.filename or "upload.jpg").suffix.lower()
-    if ext not in (".jpg", ".jpeg", ".png", ".webp", ".gif"):
+    if ext not in (".jpg", ".jpeg", ".png", ".webp", ".gif", ".svg"):
         ext = ".jpg"
     _upload_dir().mkdir(parents=True, exist_ok=True)
     for old in _upload_dir().glob(f"{kind}.*"):

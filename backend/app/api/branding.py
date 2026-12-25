@@ -457,8 +457,11 @@ async def clear_site_appearance_asset(
         if kind_norm == "hero"
         else ""
     )
+    patch = {key: value}
+    if kind_norm == "rent_logo":
+        patch["rent_logo_cleared"] = True
     appearance = await TenantSiteAppearanceService(db).update_appearance(
         tenant_id,
-        {key: value},
+        patch,
     )
     return {"ok": True, "appearance": appearance}

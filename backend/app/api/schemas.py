@@ -554,8 +554,13 @@ class TenantSiteAppearanceResponse(BaseModel):
     footer_tagline: str = ""
     rent_office_name: str = ""
     rent_logo_url: str = ""
+    rent_logo_cleared: bool = False
     rent_logo_show_name: bool = True
+    rent_logo_show_in_header: bool = True
+    rent_logo_show_in_hero: bool = True
     rent_logo_height_px: int = 40
+    rent_logo_header_height_px: int = 40
+    rent_logo_hero_height_px: int = 64
     rent_logo_max_width_px: int = 160
     rent_logo_radius_px: int = 0
     rent_logo_padding_px: int = 0
@@ -565,6 +570,8 @@ class TenantSiteAppearanceResponse(BaseModel):
     rent_logo_zoom_pct: int = 100
     rent_logo_shape: str = "wide"
     rent_logo_fit: str = "contain"
+    rent_logo_tagline: str = ""
+    rent_logo_hero_align: str = "left"
     rent_header_compact: bool = False
     rent_hero_title: str = ""
     rent_hero_copy: str = ""
@@ -693,8 +700,13 @@ class TenantSiteAppearanceUpdate(BaseModel):
     footer_tagline: str | None = None
     rent_office_name: str | None = None
     rent_logo_url: str | None = None
+    rent_logo_cleared: bool | None = None
     rent_logo_show_name: bool | None = None
+    rent_logo_show_in_header: bool | None = None
+    rent_logo_show_in_hero: bool | None = None
     rent_logo_height_px: int | None = Field(default=None, ge=20, le=120)
+    rent_logo_header_height_px: int | None = Field(default=None, ge=20, le=56)
+    rent_logo_hero_height_px: int | None = Field(default=None, ge=20, le=120)
     rent_logo_max_width_px: int | None = Field(default=None, ge=60, le=400)
     rent_logo_radius_px: int | None = Field(default=None, ge=0, le=48)
     rent_logo_padding_px: int | None = Field(default=None, ge=0, le=24)
@@ -704,6 +716,8 @@ class TenantSiteAppearanceUpdate(BaseModel):
     rent_logo_zoom_pct: int | None = Field(default=None, ge=80, le=180)
     rent_logo_shape: str | None = None
     rent_logo_fit: str | None = None
+    rent_logo_tagline: str | None = None
+    rent_logo_hero_align: str | None = None
     rent_header_compact: bool | None = None
     rent_hero_title: str | None = None
     rent_hero_copy: str | None = None

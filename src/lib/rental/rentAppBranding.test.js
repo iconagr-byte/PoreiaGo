@@ -35,6 +35,24 @@ console.assert(office.brandLabel === 'Achillio Rent', 'custom office');
 console.assert(office.title === 'Κλείσε αυτοκίνητο σήμερα', 'custom title');
 console.assert(office.isCustomized === true, 'customized flag');
 console.assert(office.logoUrl === '/api/site/assets/logo', 'logo kept');
+
+const cleared = resolveRentAppBranding({
+  logo_url: '/api/site/assets/logo',
+  rent_logo_url: '',
+  rent_logo_cleared: true,
+});
+console.assert(cleared.logoUrl === '', 'cleared rent logo does not fall back');
+console.assert(cleared.hideFallbackBadge === true, 'cleared logo hides fallback badge');
+
+const hiddenHeader = resolveRentAppBranding({
+  rent_logo_url: '/api/site/office-assets/t/rent_logo/rent_logo.jpg',
+  rent_logo_show_in_header: false,
+  rent_logo_show_in_hero: true,
+  rent_logo_show_name: false,
+});
+console.assert(hiddenHeader.showLogoInHeader === false, 'header logo toggle');
+console.assert(hiddenHeader.showLogoInHero === true, 'hero logo toggle');
+console.assert(hiddenHeader.showName === false, 'showName false persists');
 console.assert(office.brandSubtitle === '', 'no subtitle under wordmark');
 
 const rentLogoWins = resolveRentAppBranding({

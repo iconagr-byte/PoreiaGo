@@ -25,6 +25,30 @@ describe('resolveRentAppBranding logo studio', () => {
     expect(branding.showName).toBe(false);
   });
 
+  it('does not fall back to the office logo after an explicit clear', () => {
+    const branding = resolveRentAppBranding({
+      logo_url: '/api/site/assets/logo',
+      rent_logo_url: '',
+      rent_logo_cleared: true,
+    });
+    expect(branding.logoUrl).toBe('');
+    expect(branding.logoCleared).toBe(true);
+    expect(branding.hideFallbackBadge).toBe(true);
+  });
+
+  it('honors showName and header/hero logo visibility flags', () => {
+    const branding = resolveRentAppBranding({
+      rent_office_name: 'ICONA RENT',
+      rent_logo_url: '/api/site/office-assets/t/rent_logo/rent_logo.jpg',
+      rent_logo_show_name: false,
+      rent_logo_show_in_header: false,
+      rent_logo_show_in_hero: false,
+    });
+    expect(branding.showName).toBe(false);
+    expect(branding.showLogoInHeader).toBe(false);
+    expect(branding.showLogoInHero).toBe(false);
+  });
+
   it('lets explicit rent logo settings win over office defaults', () => {
     const branding = resolveRentAppBranding({
       logo_height_px: 40,

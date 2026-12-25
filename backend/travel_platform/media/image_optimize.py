@@ -19,6 +19,7 @@ _EXT_CONTENT_TYPE = {
     ".png": "image/png",
     ".webp": "image/webp",
     ".gif": "image/gif",
+    ".svg": "image/svg+xml",
 }
 
 
@@ -34,6 +35,9 @@ def sniff_image_ext(content: bytes) -> str | None:
         return ".gif"
     if content[:4] == b"RIFF" and content[8:12] == b"WEBP":
         return ".webp"
+    head = content[:256].lstrip().lower()
+    if head.startswith(b"<svg") or (head.startswith(b"<?xml") and b"<svg" in content[:2048].lower()):
+        return ".svg"
     # HEIC/HEIF — browsers often send these from iPhone; we cannot always convert.
     if content[4:8] == b"ftyp" and any(
         tag in content[8:24] for tag in (b"heic", b"heif", b"mif1", b"msf1")
@@ -49,7 +53,7 @@ def looks_like_image(content: bytes, content_type: str | None = None, filename: 
     if ctype.startswith("image/"):
         return True
     name = str(filename or "").lower()
-    return name.endswith((".jpg", ".jpeg", ".png", ".webp", ".gif", ".heic", ".heif"))
+    return name.endswith((".jpg", ".jpeg", ".png", ".webp", ".gif", ".heic", ".heif", ".svg"))
 
 
 def _passthrough(content: bytes) -> OptimizedImage:
@@ -79,6 +83,11 @@ def optimize_driver_photo(content: bytes, *, max_side: int = 512, quality: int =
     sniffed = sniff_image_ext(content)
     if sniffed == ".heic":
         return OptimizedImage(content=content, ext=".heic", content_type="image/heic")
+    if sniffed == ".svg":
+        lowered = content[:8000].lower()
+        if b"<script" in lowered or b"javascript:" in lowered:
+            return OptimizedImage(content=b"", ext=".bin", content_type="application/octet-stream")
+        return OptimizedImage(content=content, ext=".svg", content_type="image/svg+xml")
 
     try:
         from PIL import Image, ImageOps
