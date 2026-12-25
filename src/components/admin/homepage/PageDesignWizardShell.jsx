@@ -196,8 +196,13 @@ export default function PageDesignWizardShell({
                 onClick={() => setPageMenuOpen((v) => !v)}
               >
                 <span className="page-design-wizard__live-dot" aria-hidden />
-                <span className="truncate">{pillLabel}</span>
-                {titleBrand ? <span className="page-design-wizard__pill-office truncate">{titleBrand}</span> : null}
+                <span className="page-design-wizard__pill-label">{pillLabel}</span>
+                {titleBrand ? (
+                  <span className="page-design-wizard__pill-office" title={titleBrand}>
+                    {titleBrand}
+                  </span>
+                ) : null}
+                <span className="page-design-wizard__live-text">LIVE</span>
                 <span className="material-symbols-outlined text-[18px]">expand_more</span>
               </button>
               {pageMenuOpen ? (
@@ -230,8 +235,12 @@ export default function PageDesignWizardShell({
           ) : (
             <div className="page-design-wizard__page-pill is-static">
               <span className="page-design-wizard__live-dot" aria-hidden />
-              <span className="truncate">{pillLabel}</span>
-              {titleBrand ? <span className="page-design-wizard__pill-office truncate">{titleBrand}</span> : null}
+              <span className="page-design-wizard__pill-label">{pillLabel}</span>
+              {titleBrand ? (
+                <span className="page-design-wizard__pill-office" title={titleBrand}>
+                  {titleBrand}
+                </span>
+              ) : null}
               <span className="page-design-wizard__live-text">LIVE</span>
             </div>
           )}
@@ -245,25 +254,29 @@ export default function PageDesignWizardShell({
                 type="button"
                 className={`page-design-wizard__vp-btn${viewport === v.id ? ' is-active' : ''}`}
                 aria-pressed={viewport === v.id}
+                aria-label={v.label}
                 title={v.label}
                 onClick={() => setViewport(v.id)}
               >
                 <span className="material-symbols-outlined text-[18px]">{v.icon}</span>
-                <span className="hidden lg:inline">{v.label}</span>
+                <span className="page-design-wizard__vp-label">{v.label}</span>
               </button>
             ))}
           </div>
           <button
             type="button"
-            className={`page-design-wizard__ghost-btn${effectiveLayout === 'preview' ? ' is-active' : ''}`}
+            className={`page-design-wizard__ghost-btn page-design-wizard__icon-util${
+              effectiveLayout === 'preview' ? ' is-active' : ''
+            }`}
             onClick={toggleFullPreview}
             aria-pressed={effectiveLayout === 'preview'}
-            title="Πλήρης προεπισκόπηση"
+            aria-label={effectiveLayout === 'preview' ? 'Επεξεργασία' : 'Πλήρης προεπισκόπηση'}
+            title={effectiveLayout === 'preview' ? 'Επεξεργασία' : 'Πλήρης προεπισκόπηση'}
           >
             <span className="material-symbols-outlined text-[18px]">
               {effectiveLayout === 'preview' ? 'edit' : 'open_in_full'}
             </span>
-            <span className="hidden lg:inline">
+            <span className="page-design-wizard__util-label">
               {effectiveLayout === 'preview' ? 'Επεξεργασία' : 'Προεπισκόπηση'}
             </span>
           </button>
@@ -272,23 +285,24 @@ export default function PageDesignWizardShell({
         <div className="page-design-wizard__toolbar-actions">
           <button
             type="button"
-            className="page-design-wizard__ghost-btn"
+            className="page-design-wizard__ghost-btn page-design-wizard__icon-util"
             onClick={copyLink}
+            aria-label={copied ? 'Αντιγράφηκε' : 'Αντιγραφή link'}
             title="Αντιγραφή link"
           >
             <span className="material-symbols-outlined text-[18px]">{copied ? 'check' : 'link'}</span>
-            <span className="hidden md:inline">{copied ? 'Αντιγράφηκε' : 'Αντιγραφή link'}</span>
+            <span className="page-design-wizard__util-label">{copied ? 'Αντιγράφηκε' : 'Αντιγραφή link'}</span>
           </button>
 
           <a
             href={openSiteHref || previewTo}
             target="_blank"
             rel="noreferrer"
-            className="page-design-wizard__ghost-btn"
+            className="page-design-wizard__ghost-btn page-design-wizard__keep-label"
             title={previewLabel || 'Άνοιγμα site'}
           >
             <span className="material-symbols-outlined text-[18px]">open_in_new</span>
-            <span className="hidden md:inline">Άνοιγμα site</span>
+            <span>Άνοιγμα site</span>
           </a>
 
           <button

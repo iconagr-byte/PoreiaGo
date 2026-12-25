@@ -30,7 +30,7 @@
   flex-wrap: nowrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.55rem 0.75rem;
+  gap: 10px;
   min-height: 56px;
   height: 58px;
   padding: 0.35rem 0.65rem;
@@ -41,6 +41,7 @@
   position: sticky;
   top: 0;
   z-index: 20;
+  overflow: visible;
 }
 
 .page-design-wizard__toolbar-left,
@@ -48,26 +49,24 @@
 .page-design-wizard__toolbar-actions {
   display: flex;
   align-items: center;
-  gap: 0.45rem;
+  gap: 10px;
   min-width: 0;
 }
 
 .page-design-wizard__toolbar-left {
   flex: 1 1 auto;
+  min-width: 0;
 }
 
 .page-design-wizard__toolbar-center {
   flex: 0 0 auto;
-}
-
-.page-design-wizard__toolbar-center {
   justify-content: center;
 }
 
 .page-design-wizard__toolbar-actions {
+  flex: 0 0 auto;
   justify-content: flex-end;
   flex-wrap: nowrap;
-  margin-left: auto;
 }
 
 .page-design-wizard__icon-btn,
@@ -121,19 +120,30 @@
   min-width: 0;
 }
 
+.page-design-wizard__pill-label,
+.page-design-wizard__live-text {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
 .page-design-wizard__pill-office {
+  min-width: 0;
   max-width: 8.5rem;
   padding-left: 0.35rem;
   border-left: 1px solid #e5e7eb;
   color: #6b7280;
   font-weight: 650;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .page-design-wizard__page-pill {
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
-  max-width: 22rem;
+  max-width: 100%;
+  min-width: 0;
   height: 2.15rem;
   padding: 0 0.7rem;
   border-radius: 999px;
@@ -143,6 +153,7 @@
   font-size: 0.78rem;
   font-weight: 700;
   cursor: pointer;
+  overflow: hidden;
 }
 
 .page-design-wizard__page-pill.is-static {
@@ -220,9 +231,16 @@
 
 .page-design-wizard__vp-btn {
   height: 1.9rem;
-  padding: 0 0.55rem;
+  min-width: 1.9rem;
+  padding: 0 0.45rem;
   border-radius: 8px;
   color: #6b7280;
+  flex-shrink: 0;
+}
+
+.page-design-wizard__keep-label {
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .page-design-wizard__vp-btn.is-active {
@@ -595,6 +613,29 @@
   }
 }
 
+@media (max-width: 1479px) {
+  .page-design-wizard__pill-office,
+  .page-design-wizard__util-label {
+    display: none;
+  }
+
+  .page-design-wizard__icon-util {
+    width: 2.15rem;
+    padding: 0;
+  }
+}
+
+@media (max-width: 1359px) {
+  .page-design-wizard__vp-label {
+    display: none;
+  }
+
+  .page-design-wizard__vp-btn {
+    width: 1.9rem;
+    padding: 0;
+  }
+}
+
 @media (max-width: 1099px) {
   .page-design-wizard__toolbar {
     flex-wrap: wrap;
@@ -604,22 +645,5 @@
   .page-design-wizard__toolbar-center,
   .page-design-wizard__toolbar-actions {
     justify-content: flex-start;
-  }
-
-  .page-design-wizard__office-name {
-    display: none;
-  }
-}
-
-@media (max-width: 1360px) {
-  .page-design-wizard__office-name {
-    display: none;
-  }
-}
-
-@media (max-width: 767px) {
-  .page-design-wizard__ghost-btn span.hidden,
-  .page-design-wizard__vp-btn span.hidden {
-    display: none;
   }
 }
