@@ -7,13 +7,15 @@ export function studioSaveStatusLabel({
   dirty = false,
   saving = false,
   savedRecently = false,
+  revertedRecently = false,
   saveError = '',
 } = {}) {
   if (saving) return 'Αποθήκευση…';
   if (saveError) return String(saveError);
   if (dirty) return 'Μη αποθηκευμένες αλλαγές';
-  if (savedRecently) return 'Αποθηκεύτηκε';
-  return 'Αποθηκευμένο';
+  if (revertedRecently) return 'Οι αλλαγές ακυρώθηκαν';
+  if (savedRecently) return 'Αποθηκεύτηκε ✓';
+  return 'Καμία αλλαγή';
 }
 
 export function studioSaveActionsEnabled({ dirty = false, saving = false } = {}) {
@@ -26,5 +28,6 @@ export function normalizeEditorStatus(msg = {}) {
     saving: Boolean(msg.saving),
     saveError: msg.saveError ? String(msg.saveError) : '',
     savedRecently: Boolean(msg.savedRecently),
+    revertedRecently: Boolean(msg.revertedRecently),
   };
 }

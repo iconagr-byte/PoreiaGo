@@ -86,6 +86,31 @@ export function PreviewDesignModeProvider({ children, appearance }) {
   const formRef = useRef(form);
   const [editorStatus, setEditorStatus] = useState(null);
   const [savedBaseline, setSavedBaseline] = useState(null);
+  const [revertedRecently, setRevertedRecently] = useState(false);
+  const revertedRecentlyTimerRef = useRef(null);
+
+  const clearRevertedRecently = useCallback(() => {
+    if (revertedRecentlyTimerRef.current) {
+      window.clearTimeout(revertedRecentlyTimerRef.current);
+      revertedRecentlyTimerRef.current = null;
+    }
+    setRevertedRecently(false);
+  }, []);
+
+  const markRevertedRecently = useCallback(() => {
+    setRevertedRecently(true);
+    if (revertedRecentlyTimerRef.current) window.clearTimeout(revertedRecentlyTimerRef.current);
+    revertedRecentlyTimerRef.current = window.setTimeout(() => {
+      revertedRecentlyTimerRef.current = null;
+      setRevertedRecently(false);
+    }, 3500);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (revertedRecentlyTimerRef.current) window.clearTimeout(revertedRecentlyTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     formRef.current = form;
@@ -253,14 +278,30 @@ export function PreviewDesignModeProvider({ children, appearance }) {
   const saving = Boolean(editorStatus?.saving);
   const saveError = editorStatus?.saveError || '';
   const savedRecently = Boolean(editorStatus?.savedRecently) && !dirty && !saving;
+  const showRevertedRecently =
+    (revertedRecently || Boolean(editorStatus?.revertedRecently)) && !dirty && !saving;
+
+  const wasDirtyRef = useRef(dirty);
+  useEffect(() => {
+    // A new edit after cancel must drop the revert banner immediately.
+    if (!wasDirtyRef.current && dirty) clearRevertedRecently();
+    wasDirtyRef.current = dirty;
+  }, [dirty, clearRevertedRecently]);
+
+  useEffect(() => {
+    if (saving || savedRecently) clearRevertedRecently();
+  }, [saving, savedRecently, clearRevertedRecently]);
 
   const requestSave = useCallback(() => {
     if (saving) return;
+    clearRevertedRecently();
     postPdwSave();
-  }, [saving]);
+  }, [saving, clearRevertedRecently]);
 
   const requestRevert = useCallback(() => {
     if (saving) return;
+    // Restore the iframe immediately, then ask Admin to drop the draft.
+    // This path must never post SAVE or persist to the backend.
     if (savedBaseline) {
       try {
         const saved = JSON.parse(savedBaseline);
@@ -268,6 +309,7 @@ export function PreviewDesignModeProvider({ children, appearance }) {
           syncingFromParent.current = true;
           setForm(() => saved);
           pushHomepagePreviewDraft(saved);
+          setSavedBaseline(JSON.stringify(saved));
           queueMicrotask(() => {
             syncingFromParent.current = false;
           });
@@ -276,8 +318,9 @@ export function PreviewDesignModeProvider({ children, appearance }) {
         /* parent revert still runs */
       }
     }
+    markRevertedRecently();
     postPdwRevert();
-  }, [saving, savedBaseline, setForm]);
+  }, [saving, savedBaseline, setForm, markRevertedRecently]);
 
   const value = useMemo(() => {
     if (!enabled) return null;
@@ -298,6 +341,7 @@ export function PreviewDesignModeProvider({ children, appearance }) {
       saving,
       saveError,
       savedRecently,
+      revertedRecently: showRevertedRecently,
       requestSave,
       requestRevert,
       sectionLabel: (id) => SECTION_LABELS[id] || id,
@@ -321,6 +365,7 @@ export function PreviewDesignModeProvider({ children, appearance }) {
     saving,
     saveError,
     savedRecently,
+    showRevertedRecently,
     requestSave,
     requestRevert,
   ]);
@@ -345,6 +390,7 @@ export function PreviewDesignModeProvider({ children, appearance }) {
           saving={saving}
           saveError={saveError}
           savedRecently={savedRecently}
+          revertedRecently={showRevertedRecently}
           onSave={requestSave}
           onRevert={requestRevert}
         />
@@ -463,6 +509,7 @@ function PreviewBuilderStudio({
   saving = false,
   saveError = '',
   savedRecently = false,
+  revertedRecently = false,
   onSave,
   onRevert,
 }) {
@@ -471,7 +518,13 @@ function PreviewBuilderStudio({
   const peekBtnRef = useRef(null);
   const [peeking, setPeeking] = useState(false);
   const actionsEnabled = studioSaveActionsEnabled({ dirty, saving });
-  const statusLabel = studioSaveStatusLabel({ dirty, saving, savedRecently, saveError });
+  const statusLabel = studioSaveStatusLabel({
+    dirty,
+    saving,
+    savedRecently,
+    revertedRecently,
+    saveError,
+  });
 
   useEffect(() => {
     if (peeking) peekBtnRef.current?.focus?.({ preventScroll: true });
@@ -637,7 +690,9 @@ function PreviewBuilderStudio({
             <p
               className={`sf-studio__status${dirty ? ' is-dirty' : ''}${
                 saving ? ' is-saving' : ''
-              }${saveError ? ' is-error' : ''}${savedRecently ? ' is-saved' : ''}`}
+              }${saveError ? ' is-error' : ''}${savedRecently ? ' is-saved' : ''}${
+                revertedRecently ? ' is-reverted' : ''
+              }`}
               role="status"
             >
               {statusLabel}

@@ -598,6 +598,7 @@ export default function HomepageSettingsPanel({ initialDesignPage, onOpenMenu } 
   const [dirty, setDirty] = useState(false);
   const [saveError, setSaveError] = useState('');
   const [savedRecently, setSavedRecently] = useState(false);
+  const [revertedRecently, setRevertedRecently] = useState(false);
   const [previewRefreshToken, setPreviewRefreshToken] = useState(0);
   const [uploadingLogo, setUploadingLogo] = useState(false);
   const [uploadingHero, setUploadingHero] = useState(false);
@@ -605,6 +606,7 @@ export default function HomepageSettingsPanel({ initialDesignPage, onOpenMenu } 
   const saveAllRef = useRef(null);
   const revertUnsavedRef = useRef(null);
   const savedRecentlyTimerRef = useRef(null);
+  const revertedRecentlyTimerRef = useRef(null);
   const seenBridgeRef = useRef(new Set());
 
   useEffect(() => {
@@ -730,10 +732,11 @@ export default function HomepageSettingsPanel({ initialDesignPage, onOpenMenu } 
           saving,
           saveError,
           savedRecently,
+          revertedRecently,
         });
       }
     });
-  }, [designPage, selectSection, dirty, saving, saveError, savedRecently]);
+  }, [designPage, selectSection, dirty, saving, saveError, savedRecently, revertedRecently]);
 
   useEffect(() => {
     const raw = sectionFromQuery || DEFAULT_SECTION;
@@ -823,7 +826,13 @@ export default function HomepageSettingsPanel({ initialDesignPage, onOpenMenu } 
   }, [form, loading]);
 
   useEffect(() => {
-    if (dirty) setSavedRecently(false);
+    if (!dirty) return;
+    setSavedRecently(false);
+    setRevertedRecently(false);
+    if (revertedRecentlyTimerRef.current) {
+      window.clearTimeout(revertedRecentlyTimerRef.current);
+      revertedRecentlyTimerRef.current = null;
+    }
   }, [dirty]);
 
   useEffect(() => {
@@ -833,14 +842,24 @@ export default function HomepageSettingsPanel({ initialDesignPage, onOpenMenu } 
       saving,
       saveError,
       savedRecently,
+      revertedRecently,
     });
     return undefined;
-  }, [designPage, dirty, saving, saveError, savedRecently, previewRefreshToken]);
+  }, [designPage, dirty, saving, saveError, savedRecently, revertedRecently, previewRefreshToken]);
 
   useEffect(() => {
     return () => {
       if (savedRecentlyTimerRef.current) window.clearTimeout(savedRecentlyTimerRef.current);
+      if (revertedRecentlyTimerRef.current) window.clearTimeout(revertedRecentlyTimerRef.current);
     };
+  }, []);
+
+  const clearRevertedRecently = useCallback(() => {
+    setRevertedRecently(false);
+    if (revertedRecentlyTimerRef.current) {
+      window.clearTimeout(revertedRecentlyTimerRef.current);
+      revertedRecentlyTimerRef.current = null;
+    }
   }, []);
 
   const markSaved = useCallback((nextForm, { refreshPreview = true } = {}) => {
@@ -849,14 +868,16 @@ export default function HomepageSettingsPanel({ initialDesignPage, onOpenMenu } 
     setDirty(false);
     setSaveError('');
     setSavedRecently(true);
+    clearRevertedRecently();
     if (savedRecentlyTimerRef.current) window.clearTimeout(savedRecentlyTimerRef.current);
     savedRecentlyTimerRef.current = window.setTimeout(() => setSavedRecently(false), 2400);
     if (refreshPreview) setPreviewRefreshToken((n) => n + 1);
-  }, []);
+  }, [clearRevertedRecently]);
 
   const saveAll = useCallback(async ({ refreshPreview = true } = {}) => {
     setSaving(true);
     setSaveError('');
+    clearRevertedRecently();
     try {
       const result = await updateSiteAppearance(form);
       const next = { ...form, ...result.data };
@@ -877,18 +898,29 @@ export default function HomepageSettingsPanel({ initialDesignPage, onOpenMenu } 
     } finally {
       setSaving(false);
     }
-  }, [form, markSaved]);
+  }, [form, markSaved, clearRevertedRecently]);
 
   const revertUnsaved = useCallback(() => {
     if (!savedSnapshotRef.current) return;
     try {
       const saved = JSON.parse(savedSnapshotRef.current);
       if (!saved || typeof saved !== 'object') return;
+      // Discard the draft only — never persist to the backend.
       setForm(saved);
       pushHomepagePreviewDraft(saved);
       setDirty(false);
       setSaveError('');
       setSavedRecently(false);
+      if (savedRecentlyTimerRef.current) {
+        window.clearTimeout(savedRecentlyTimerRef.current);
+        savedRecentlyTimerRef.current = null;
+      }
+      setRevertedRecently(true);
+      if (revertedRecentlyTimerRef.current) window.clearTimeout(revertedRecentlyTimerRef.current);
+      revertedRecentlyTimerRef.current = window.setTimeout(() => {
+        revertedRecentlyTimerRef.current = null;
+        setRevertedRecently(false);
+      }, 3500);
     } catch {
       /* ignore malformed snapshot */
     }

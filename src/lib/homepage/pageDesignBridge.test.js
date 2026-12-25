@@ -177,6 +177,7 @@ describe('pageDesignBridge save / revert / status helpers', () => {
       saving: false,
       saveError: '',
       savedRecently: false,
+      revertedRecently: true,
     });
 
     expect(posted.map((p) => p?.type)).toEqual([
@@ -190,6 +191,7 @@ describe('pageDesignBridge save / revert / status helpers', () => {
       hasUnsavedChanges: true,
       saving: false,
       savedRecently: false,
+      revertedRecently: true,
     });
   });
 });

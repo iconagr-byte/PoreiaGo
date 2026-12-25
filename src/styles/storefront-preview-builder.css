@@ -338,6 +338,10 @@
   color: #047857;
 }
 
+.sf-studio__status.is-reverted {
+  color: #475569;
+}
+
 .sf-studio__status.is-error {
   color: #b91c1c;
 }

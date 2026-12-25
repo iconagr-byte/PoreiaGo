@@ -190,7 +190,7 @@ export function postPdwRequestEditorStatus() {
 
 /**
  * Parent helper: publish editor save chrome into the preview drawer.
- * @param {{ hasUnsavedChanges?: boolean, saving?: boolean, saveError?: string, savedRecently?: boolean }} status
+ * @param {{ hasUnsavedChanges?: boolean, saving?: boolean, saveError?: string, savedRecently?: boolean, revertedRecently?: boolean }} status
  */
 export function postPdwEditorStatus(status = {}) {
   postPdwBridge({
@@ -199,6 +199,7 @@ export function postPdwEditorStatus(status = {}) {
     saving: Boolean(status.saving),
     saveError: status.saveError ? String(status.saveError) : '',
     savedRecently: Boolean(status.savedRecently),
+    revertedRecently: Boolean(status.revertedRecently),
   });
 }
 
