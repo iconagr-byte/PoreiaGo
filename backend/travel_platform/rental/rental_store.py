@@ -4353,6 +4353,11 @@ def active_rental_overlays(tenant_id: str | None) -> list[dict[str, Any]]:
                     "gps_device_id": gps_id or None,
                     "model": v.get("model") or b.get("vehicle_model"),
                     "category": v.get("category") or b.get("vehicle_category"),
+                    "photo_url": (v.get("photo_url") or ((v.get("photo_urls") or [None])[0])),
+                    "photo_urls": list(
+                        v.get("photo_urls")
+                        or ([] if not v.get("photo_url") else [v.get("photo_url")])
+                    ),
                     "start_time": b.get("start_time"),
                     "end_time": b.get("end_time"),
                     "pickup_location": b.get("pickup_location"),

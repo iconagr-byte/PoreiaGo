@@ -57,6 +57,8 @@ export function mergeRentalOverlays(vehicles, overlays) {
     }
     if (!hit) return v;
     const mapLabel = rentalFleetMapLabel(hit, v);
+    const overlayPhoto =
+      (Array.isArray(hit.photo_urls) && hit.photo_urls.find(Boolean)) || hit.photo_url || '';
     return {
       ...v,
       is_rental: true,
@@ -66,6 +68,9 @@ export function mergeRentalOverlays(vehicles, overlays) {
       rental_booking_id: hit.booking_id,
       trip_title: mapLabel,
       driver_name: mapLabel,
+      vehicle_model: hit.model || v.vehicle_model || null,
+      vehicle_category: hit.category || v.vehicle_category || null,
+      vehicle_image_url: overlayPhoto || v.vehicle_image_url || null,
     };
   });
 }

@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import {
   fleetTelemetryIndicators,
   formatPreciseCoords,
+  formatUpdatedAgo,
   resolveEngineRunning,
+  resolveFleetVehiclePhotoUrl,
   resolveGpsAccuracyM,
 } from './fleetVehicleDetails.js';
 
@@ -30,5 +32,12 @@ assert.deepEqual(resolveGpsAccuracyM({ accuracy_m: 4.2 }), {
   estimated: false,
 });
 assert.equal(formatPreciseCoords({ lat: 38.1234567, lng: 23.7654321 }), '38.123457, 23.765432');
+assert.equal(formatUpdatedAgo(new Date().toISOString()), 'live');
+assert.equal(
+  resolveFleetVehiclePhotoUrl({
+    rental_overlay: { photo_url: '/api/site/rental-photos/car.jpg' },
+  }),
+  '/api/site/rental-photos/car.jpg',
+);
 
 console.log('fleetVehicleDetails.test.js ok');

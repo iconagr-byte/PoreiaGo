@@ -11,9 +11,9 @@ import FleetLiveVehiclePopupCard from './FleetLiveVehiclePopupCard.jsx';
 import {
   fleetPinTelemetryHudHtml,
   formatSpeedKmh,
-  resolveFleetMarkerImage,
   resolveGpsAccuracyM,
 } from '../../lib/admin/fleetVehicleDetails.js';
+import { fleetVehicleThumbHtml } from '../../lib/admin/fleetVehicleThumbHtml.js';
 import {
   formatFleetBusPillLabel,
   formatFleetExcursionBadge,
@@ -22,7 +22,6 @@ import {
   fleetGpsSourceBadgeHtml,
   resolveFleetGpsSources,
 } from '../../lib/admin/fleetGpsSourceBadge.js';
-import { resolveSiteAssetUrl } from '../../services/siteAppearanceApi.js';
 import FleetGeofenceLayers from './FleetGeofenceLayers.jsx';
 import FleetSosPins from './FleetSosPins.jsx';
 import FleetMapFlyTo from './FleetMapFlyTo.jsx';
@@ -67,37 +66,38 @@ function escapeAttr(value) {
 const BUS_ICON_CACHE = new Map();
 const BUS_ICON_CACHE_MAX = 80;
 
-const busIcon = (vehicle) => {
+const busIcon = (vehicle, { compact = false } = {}) => {
   // Fine steps so Waze-smooth heading does not jump in 15° chunks.
   const headingRaw = Number.isFinite(Number(vehicle?.heading)) ? Number(vehicle.heading) : 0;
   const heading = Math.round(headingRaw / 3) * 3;
   const speed = formatSpeedKmh(vehicle);
-  const img = resolveSiteAssetUrl(resolveFleetMarkerImage(vehicle));
+  const moving = speed >= 8;
+  const thumb = fleetVehicleThumbHtml(vehicle, { escapeAttr, size: 52 });
   const label = formatFleetBusPillLabel(vehicle);
-  const excursion = formatFleetExcursionBadge(vehicle);
-  const gpsBadge = fleetGpsSourceBadgeHtml(vehicle, { escapeAttr });
+  const excursion = compact ? '' : formatFleetExcursionBadge(vehicle);
+  const gpsBadge = compact ? { html: '', heightBoost: false, dual: false } : fleetGpsSourceBadgeHtml(vehicle, { escapeAttr });
   const gpsKey = resolveFleetGpsSources(vehicle).join('+');
-  const key = `${vehicle?.id || ''}|${img}|${heading}|${speed}|${label}|${excursion}|${gpsKey}`;
+  const key = `${vehicle?.id || ''}|${thumb}|${heading}|${speed}|${label}|${excursion}|${gpsKey}|${compact ? 1 : 0}|${moving ? 1 : 0}`;
   const cached = BUS_ICON_CACHE.get(key);
   if (cached) return cached;
 
   const excursionHtml = excursion
     ? `<div class="fleet-apple-bus-excursion">${escapeAttr(excursion)}</div>`
     : '';
-  const hudHtml = fleetPinTelemetryHudHtml(vehicle, { escapeAttr });
+  const hudHtml = compact ? '' : fleetPinTelemetryHudHtml(vehicle, { escapeAttr });
   const tall = Boolean(excursion || gpsBadge.heightBoost);
   // HUD (~34px) sits between plate pill and avatar — bump Leaflet hit box.
-  const iconH = tall ? (gpsBadge.dual ? 156 : 148) : 110;
-  const anchorY = tall ? (gpsBadge.dual ? 120 : 112) : 74;
+  const iconH = compact ? 86 : tall ? (gpsBadge.dual ? 156 : 148) : 110;
+  const anchorY = compact ? 58 : tall ? (gpsBadge.dual ? 120 : 112) : 74;
   const icon = L.divIcon({
     className: 'fleet-bus-marker-ws',
-    html: `<div class="fleet-apple-bus-pin">
+    html: `<div class="fleet-apple-bus-pin${moving ? ' is-moving' : ''}${compact ? ' is-compact' : ''}">
       ${gpsBadge.html}
       ${excursionHtml}
       <div class="fleet-apple-bus-pill fleet-apple-bus-pill--above">${escapeAttr(label)}</div>
       ${hudHtml}
       <div class="fleet-apple-bus-pin__ring">
-        <div class="fleet-apple-bus-pin__avatar"><img src="${escapeAttr(img)}" alt="" decoding="async" loading="eager" /></div>
+        <div class="fleet-apple-bus-pin__avatar">${thumb}</div>
         <div class="fleet-apple-bus-pin__heading" style="transform:translateX(-50%) rotate(${heading}deg)"></div>
       </div>
     </div>`,
@@ -149,6 +149,7 @@ function LiveVehiclePopup({ vehicle, onVehicleHistory }) {
 }
 
 function LeafletAnimatedMarkers({ vehicles, onVehicleHistory, onPopupOpenChange }) {
+  const compact = vehicles.length > 3;
   return vehicles.flatMap((v) => {
     const accuracy = resolveGpsAccuracyM(v);
     const radiusM = accuracy ? Math.min(80, Math.max(3, accuracy.meters)) : null;
@@ -174,7 +175,7 @@ function LeafletAnimatedMarkers({ vehicles, onVehicleHistory, onPopupOpenChange 
       <Marker
         key={v.id}
         position={[v.lat, v.lng]}
-        icon={busIcon(v)}
+        icon={busIcon(v, { compact })}
         eventHandlers={{
           dblclick: (e) => {
             e.originalEvent?.preventDefault?.();

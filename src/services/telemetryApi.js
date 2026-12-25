@@ -111,10 +111,14 @@ export async function fetchFleetKpis({ days = 30, from, to } = {}, authHeaders =
 export async function fetchFleetEtas(authHeaders = adminAuthHeaders()) {
   const res = await fetch(`${API_BASE}/api/admin/telemetry/etas`, { headers: authHeaders });
   const data = await res.json().catch(() => ({}));
+  // Rent-only offices / missing bus ETA routes: treat as empty, not a hard failure.
+  if (res.status === 403 || res.status === 404) {
+    return { items: [], item_count: 0, unavailable: true };
+  }
   if (!res.ok) {
     throw new Error(data.detail || 'Αποτυχία φόρτωσης fleet ETA');
   }
-  return data;
+  return data && typeof data === 'object' ? data : { items: [] };
 }
 
 /** Signed public passenger track link — POST /api/admin/telemetry/trips/{id}/track-link */

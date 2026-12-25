@@ -587,11 +587,55 @@
   box-shadow: 0 0 0 3px rgba(0, 113, 227, 0.28);
 }
 
-.fleet-apple-bus-pin__avatar img {
+.fleet-apple-bus-pin__avatar img,
+.fleet-apple-bus-pin__avatar .fleet-vehicle-thumb,
+.fleet-apple-bus-pin__avatar .fleet-vehicle-thumb img {
   width: 100%;
   height: 100%;
   object-fit: cover;
   display: block;
+}
+
+.fleet-apple-bus-pin__avatar .fleet-vehicle-thumb {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.fleet-apple-bus-pin.is-moving .fleet-apple-bus-pin__ring::after {
+  content: '';
+  position: absolute;
+  inset: -7px;
+  border-radius: 50%;
+  border: 2px solid rgba(52, 199, 89, 0.7);
+  animation: fleet-live-pin-pulse 1.6s ease-out infinite;
+  pointer-events: none;
+}
+
+@keyframes fleet-live-pin-pulse {
+  0% {
+    transform: scale(0.86);
+    opacity: 0.85;
+  }
+  100% {
+    transform: scale(1.28);
+    opacity: 0;
+  }
+}
+
+.fleet-apple-bus-pin__silhouette {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background:
+    radial-gradient(circle at 50% 38%, rgba(255, 255, 255, 0.18), transparent 46%),
+    linear-gradient(180deg, #334155 0%, #0f172a 100%);
+}
+
+.fleet-apple-bus-pin.is-compact .fleet-apple-bus-hud,
+.fleet-apple-bus-pin.is-compact .fleet-apple-bus-gps-sources,
+.fleet-apple-bus-pin.is-compact .fleet-apple-bus-excursion {
+  display: none;
 }
 
 .fleet-apple-bus-pin__heading {
@@ -669,13 +713,13 @@
 }
 
 .fleet-live-popup-card__photo {
-  width: 44px;
-  height: 44px;
+  width: 52px;
+  height: 40px;
   border-radius: 13px;
   object-fit: cover;
   background: #0f172a;
   box-shadow: 0 6px 14px rgba(15, 23, 42, 0.14);
-  flex: 0 0 44px;
+  flex: 0 0 52px;
 }
 
 .fleet-live-popup-card__identity {
@@ -1288,4 +1332,321 @@
   .fleet-apple-map-frame {
     border-radius: 20px;
   }
+}
+
+.fleet-console-card__title {
+  font-size: 0.875rem;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+}
+
+.fleet-stat__label {
+  display: flex;
+  align-items: center;
+  gap: 0.28rem;
+}
+
+.fleet-stat__icon {
+  font-size: 14px;
+  color: var(--fleet-accent);
+}
+
+.fleet-stat.is-live {
+  border-color: rgba(52, 199, 89, 0.28);
+  background: rgba(52, 199, 89, 0.08);
+}
+
+.fleet-stat__value {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.fleet-stat__live-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #34c759;
+  box-shadow: 0 0 0 0 rgba(52, 199, 89, 0.55);
+  animation: fleet-live-dot 1.6s ease-out infinite;
+}
+
+@keyframes fleet-live-dot {
+  0% {
+    box-shadow: 0 0 0 0 rgba(52, 199, 89, 0.5);
+  }
+  100% {
+    box-shadow: 0 0 0 8px rgba(52, 199, 89, 0);
+  }
+}
+
+.fleet-live-vehicle-card {
+  display: flex;
+  align-items: stretch;
+  gap: 0.7rem;
+  padding: 0.55rem 0.6rem;
+}
+
+.fleet-live-vehicle-card__body {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.18rem;
+}
+
+.fleet-live-vehicle-card__title-row {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.fleet-live-vehicle-card__model {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.84rem;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+}
+
+.fleet-live-vehicle-card__plate {
+  flex-shrink: 0;
+  border-radius: 999px;
+  border: 1px solid rgba(15, 23, 42, 0.1);
+  background: rgba(15, 23, 42, 0.05);
+  padding: 0.08rem 0.42rem;
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums;
+}
+
+.fleet-live-vehicle-card__person {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  color: var(--fleet-secondary);
+}
+
+.fleet-live-vehicle-card__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 0.2rem;
+}
+
+.fleet-live-status-chip,
+.fleet-live-meta-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: 999px;
+  padding: 2px 7px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+}
+
+.fleet-live-status-chip.is-moving {
+  color: #0b7a2b;
+  background: rgba(52, 199, 89, 0.14);
+}
+
+.fleet-live-status-chip.is-idle {
+  color: #8a6a12;
+  background: rgba(245, 158, 11, 0.14);
+}
+
+.fleet-live-status-chip__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.fleet-live-status-chip.is-moving .fleet-live-status-chip__dot {
+  animation: fleet-live-dot 1.5s ease-out infinite;
+}
+
+.fleet-live-meta-chip {
+  color: #334155;
+  background: rgba(242, 242, 247, 0.95);
+  border: 1px solid rgba(60, 60, 67, 0.1);
+}
+
+.fleet-live-meta-chip--gps {
+  color: #0f766e;
+  background: rgba(240, 253, 250, 0.95);
+}
+
+.fleet-vehicle-thumb {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+  overflow: hidden;
+  border-radius: 14px;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  background: #e8eef5;
+  box-shadow: 0 6px 14px rgba(15, 23, 42, 0.08);
+}
+
+.fleet-vehicle-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.fleet-vehicle-thumb__fallback {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #1e3a5f;
+  background: linear-gradient(160deg, #f8fafc 0%, #dbe7f3 100%);
+}
+
+.fleet-vehicle-thumb__fallback--van,
+.fleet-vehicle-thumb__fallback--minibus {
+  color: #0f766e;
+  background: linear-gradient(160deg, #f0fdfa 0%, #ccfbf1 100%);
+}
+
+.fleet-vehicle-thumb__fallback--bus {
+  color: #1d4ed8;
+  background: linear-gradient(160deg, #eff6ff 0%, #dbeafe 100%);
+}
+
+.fleet-vehicle-thumb__svg {
+  width: 78%;
+  height: 78%;
+}
+
+.fleet-vehicle-thumb__live {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #34c759;
+  border: 2px solid #fff;
+  box-shadow: 0 0 0 0 rgba(52, 199, 89, 0.5);
+  animation: fleet-live-dot 1.6s ease-out infinite;
+}
+
+.fleet-vehicle-thumb--pin {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.fleet-live-waiting {
+  border-radius: 18px;
+  border: 1px solid var(--fleet-stroke);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.9), rgba(241, 245, 249, 0.8));
+  padding: 1.1rem 0.9rem 1rem;
+  text-align: center;
+}
+
+.fleet-live-waiting__radar {
+  position: relative;
+  width: 92px;
+  height: 92px;
+  margin: 0 auto 0.7rem;
+}
+
+.fleet-live-waiting__ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 1px solid rgba(0, 113, 227, 0.18);
+}
+
+.fleet-live-waiting__ring--b {
+  inset: 14px;
+}
+
+.fleet-live-waiting__ring--c {
+  inset: 28px;
+}
+
+.fleet-live-waiting__sweep {
+  position: absolute;
+  inset: 8px;
+  border-radius: 50%;
+  background: conic-gradient(from 0deg, rgba(0, 113, 227, 0.28), transparent 42%);
+  animation: fleet-radar-sweep 2.8s linear infinite;
+}
+
+.fleet-live-waiting__dot {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 8px;
+  height: 8px;
+  margin: -4px 0 0 -4px;
+  border-radius: 50%;
+  background: #0071e3;
+}
+
+@keyframes fleet-radar-sweep {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.fleet-live-waiting__title {
+  font-size: 0.8rem;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+}
+
+.fleet-live-waiting__copy {
+  margin-top: 0.3rem;
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--fleet-secondary);
+}
+
+.fleet-chat-empty {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.15rem 0.1rem;
+}
+
+.fleet-chat-empty__icon {
+  font-size: 22px;
+  color: var(--fleet-accent);
+}
+
+.fleet-chat-empty__title {
+  font-size: 0.84rem;
+  font-weight: 750;
+}
+
+.fleet-chat-empty__copy {
+  font-size: 11px;
+  color: var(--fleet-secondary);
+}
+
+.fleet-eta-panel {
+  min-height: 0;
+}
+
+.fleet-eta-empty {
+  border-radius: 14px;
+  background: rgba(241, 245, 249, 0.9);
+  padding: 0.75rem 0.8rem;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--fleet-secondary);
+  text-align: center;
 }

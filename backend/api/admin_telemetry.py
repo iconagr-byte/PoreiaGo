@@ -35,7 +35,10 @@ from schemas.telemetry import (
     TeltonikaTestPingResponse,
 )
 from travel_platform.telemetry.alerts import TelemetryAlertBus
-from travel_platform.telemetry.fleet_eta_service import fetch_fleet_etas
+from travel_platform.telemetry.fleet_eta_service import (
+    empty_fleet_etas_payload,
+    fetch_fleet_etas,
+)
 from travel_platform.telemetry.fleet_geofence_map_service import fetch_geofence_map_layers
 from travel_platform.telemetry.fleet_digest_notifications import send_fleet_digest_notifications
 from travel_platform.telemetry.fleet_digest_service import collect_fleet_digest
@@ -243,7 +246,10 @@ async def admin_fleet_etas(
     tenant_id: Annotated[UUID, Depends(get_tenant_id)],
 ):
     """ETA επόμενης στάσης για όλους τους ενεργούς οδηγούς στον ζωντανό χάρτη."""
-    payload = await fetch_fleet_etas(tenant_id)
+    try:
+        payload = await fetch_fleet_etas(tenant_id)
+    except Exception:
+        payload = empty_fleet_etas_payload(tenant_id)
     return FleetEtasResponse(**payload)
 
 

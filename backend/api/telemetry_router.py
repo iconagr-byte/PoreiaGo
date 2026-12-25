@@ -213,6 +213,9 @@ async def fleet_live(
                 driver_id=chat_driver_id,
                 bus_plate=meta.get("bus_plate", v.vehicle_code),
                 vehicle_code=v.vehicle_code,
+                tenant_id=str(tenant_id),
+                vehicle_id=str(v.vehicle_id or "") or None,
+                gps_device_id=str(meta.get("imei") or meta.get("gps_device_id") or "") or None,
             )
             from travel_platform.telemetry.active_excursion_resolve import (
                 enrich_meta_with_active_excursion,
@@ -307,6 +310,8 @@ async def fleet_live(
                     app_driver_id=app_driver_id,
                     photo_url=media.get("photo_url"),
                     vehicle_image_url=media.get("vehicle_image_url"),
+                    vehicle_model=media.get("vehicle_model"),
+                    vehicle_category=media.get("vehicle_category"),
                     trip_title=trip_title or None,
                     tracking_started_at=meta.get("tracking_started_at"),
                     trail=trail_points_for_api(raw_trail),

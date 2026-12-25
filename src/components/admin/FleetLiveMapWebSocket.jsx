@@ -6,29 +6,18 @@ import {
   findActiveSosForVehicle,
   mapSosAlertsWithCoords,
 } from '../../lib/admin/fleetMapAlerts.js';
-import {
-  fleetTelemetryIndicators,
-  formatBoardingLabel,
-  formatUpdatedAgo,
-  resolveFleetMarkerImage,
-} from '../../lib/admin/fleetVehicleDetails.js';
-import {
-  resolveVehicleTripTitle,
-  vehicleShowsLiveTrail,
-} from '../../lib/admin/fleetBusPillLabel.js';
-import {
-  formatFleetGpsSourceChipLabel,
-  resolveFleetGpsSources,
-} from '../../lib/admin/fleetGpsSourceBadge.js';
+import { vehicleShowsLiveTrail } from '../../lib/admin/fleetBusPillLabel.js';
+import { resolveFleetGpsSources } from '../../lib/admin/fleetGpsSourceBadge.js';
 import { mergeRentalOverlays } from '../../lib/admin/mergeRentalOverlays.js';
 import { collapseVehicleListByPlate } from '../../lib/admin/fleetPinDedupe.js';
-import { resolveSiteAssetUrl } from '../../services/siteAppearanceApi.js';
 import { fetchRentalLiveOverlays } from '../../services/fleetRentalApi.js';
 import FleetLiveMapLeaflet from './FleetLiveMapLeaflet.jsx';
 import FleetLiveMapMapbox from './FleetLiveMapMapbox.jsx';
 import FleetEtaPanel from './FleetEtaPanel.jsx';
 import FleetVehicleHistoryModal from './FleetVehicleHistoryModal.jsx';
 import DriverOfficeChatPanel from './DriverOfficeChatPanel.jsx';
+import FleetLiveVehicleCard from './FleetLiveVehicleCard.jsx';
+import FleetLiveWaitingState from './FleetLiveWaitingState.jsx';
 import '../../styles/fleet-live-map.css';
 
 /** Ζωντανός χάρτης στόλου — Apple light chrome + OSM/Mapbox light tiles. */
@@ -139,7 +128,7 @@ export default function FleetLiveMapWebSocket() {
 
       {pollError ? <p className="fleet-apple-banner is-error">{pollError}</p> : null}
 
-      <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_300px] gap-3">
+      <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_320px] gap-3">
         <div className="fleet-apple-map-frame">
           {mapbox ? (
             <FleetLiveMapMapbox
@@ -184,33 +173,54 @@ export default function FleetLiveMapWebSocket() {
         </div>
 
         <div className="space-y-3">
-          <div className="fleet-apple-side-card">
+          <div className="fleet-apple-side-card fleet-console-card">
             <div className="mb-3 flex items-center justify-between gap-2">
-              <h3 className="text-sm font-bold tracking-tight">Κατάσταση στόλου</h3>
+              <h3 className="fleet-console-card__title">Κατάσταση στόλου</h3>
               <span className="text-[11px] text-[var(--fleet-secondary)] tabular-nums">
                 {clock.toLocaleTimeString('el-GR')}
               </span>
             </div>
             <div className="fleet-stat-grid">
               <div className="fleet-stat">
-                <p className="fleet-stat__label">Ενεργά</p>
+                <p className="fleet-stat__label">
+                  <span className="material-symbols-outlined fleet-stat__icon">directions_car</span>
+                  Ενεργά
+                </p>
                 <p className="fleet-stat__value">{mapVehicles.length}</p>
                 <p className="fleet-stat__hint">{movingCount} σε κίνηση</p>
               </div>
               <div className="fleet-stat">
-                <p className="fleet-stat__label">Μέση ταχύτητα</p>
+                <p className="fleet-stat__label">
+                  <span className="material-symbols-outlined fleet-stat__icon">speed</span>
+                  Μέση ταχύτητα
+                </p>
                 <p className="fleet-stat__value">{avgSpeed}</p>
                 <p className="fleet-stat__hint">km/h στόλου</p>
               </div>
-              <div className="fleet-stat">
-                <p className="fleet-stat__label">Feed</p>
-                <p className="fleet-stat__value">{connected ? 'ON' : '—'}</p>
+              <div className={`fleet-stat ${connected ? 'is-live' : ''}`}>
+                <p className="fleet-stat__label">
+                  <span className="material-symbols-outlined fleet-stat__icon">sensors</span>
+                  Feed
+                </p>
+                <p className="fleet-stat__value">
+                  {connected ? (
+                    <>
+                      <span className="fleet-stat__live-dot" aria-hidden="true" />
+                      ON
+                    </>
+                  ) : (
+                    '—'
+                  )}
+                </p>
                 <p className="fleet-stat__hint">
                   {transport === 'poll' ? `poll ${pollSec}s` : 'websocket'}
                 </p>
               </div>
               <div className="fleet-stat">
-                <p className="fleet-stat__label">Dual GPS</p>
+                <p className="fleet-stat__label">
+                  <span className="material-symbols-outlined fleet-stat__icon">cell_tower</span>
+                  Dual GPS
+                </p>
                 <p className="fleet-stat__value">{dualGpsCount}</p>
                 <p className="fleet-stat__hint">
                   {sosAlerts.length ? `SOS ${sosAlerts.length}` : 'χωρίς SOS'}
@@ -219,9 +229,9 @@ export default function FleetLiveMapWebSocket() {
             </div>
           </div>
 
-          <div className="fleet-apple-side-card">
+          <div className="fleet-apple-side-card fleet-console-card">
             <div className="mb-2 flex items-center justify-between gap-2">
-              <h3 className="text-sm font-bold tracking-tight">Ενεργά οχήματα</h3>
+              <h3 className="fleet-console-card__title">Ενεργά οχήματα</h3>
               {lastPollAt ? (
                 <span className="text-[11px] text-[var(--fleet-secondary)]">
                   {lastPollAt.toLocaleTimeString('el-GR')}
@@ -232,110 +242,33 @@ export default function FleetLiveMapWebSocket() {
               Κλικ = εστίαση · διπλό κλικ = ιστορικό &amp; check-in
             </p>
             {mapVehicles.length ? (
-              <ul className="max-h-[min(42vh,420px)] space-y-2 overflow-y-auto pr-1">
+              <ul className="max-h-[min(46vh,460px)] space-y-2 overflow-y-auto pr-1">
                 {mapVehicles.map((v) => {
-                  const img = resolveSiteAssetUrl(resolveFleetMarkerImage(v));
                   const active = (selected?.id || selectedId) === v.id;
-                  const indicators = fleetTelemetryIndicators(v);
-                  const gpsSources = resolveFleetGpsSources(v);
                   return (
                     <li key={v.id}>
-                      <button
-                        type="button"
-                        onClick={() => {
+                      <FleetLiveVehicleCard
+                        vehicle={v}
+                        active={active}
+                        onSelect={() => {
                           setSelectedId(v.id);
                           setFitNonce((n) => n + 1);
                         }}
-                        onDoubleClick={() => setHistoryVehicle(v)}
-                        title="Διπλό κλικ: ιστορικό διαδρομής"
-                        className={`fleet-apple-vehicle-btn ${active ? 'is-active' : ''}`}
-                      >
-                        <div className="flex items-center gap-3">
-                          <img
-                            src={img}
-                            alt=""
-                            width={48}
-                            height={48}
-                            decoding="async"
-                            loading="lazy"
-                            className="h-12 w-12 rounded-[14px] object-cover ring-2 ring-black/5 shadow bg-slate-100"
-                          />
-                          <div className="min-w-0 flex-1">
-                            <div className="truncate text-sm font-bold tracking-tight">
-                              {v.is_rental
-                                ? v.trip_title ||
-                                  (v.bus_plate
-                                    ? `Ενοικίαση · ${v.bus_plate}`
-                                    : 'Ενοικίαση · όχημα')
-                                : v.driver_name}
-                            </div>
-                            <div className="truncate text-xs text-[var(--fleet-secondary)]">
-                              {(() => {
-                                if (v.is_rental) {
-                                  const plate = v.bus_plate || v.vehicle_code || '';
-                                  const model = v.rental_overlay?.model || '';
-                                  return [plate, model || 'ενεργή ενοικίαση']
-                                    .filter(Boolean)
-                                    .join(' · ');
-                                }
-                                const trip = resolveVehicleTripTitle(v);
-                                return trip
-                                  ? `${v.bus_plate} · ${trip}`
-                                  : `${v.bus_plate} · δρομολόγιο #${v.trip_id ?? '—'}`;
-                              })()}
-                            </div>
-                            <div className="mt-1 flex flex-wrap gap-x-2 gap-y-0.5 text-[11px] text-[var(--fleet-secondary)]">
-                              <span>
-                                {Number(v.lat).toFixed(6)}, {Number(v.lng).toFixed(6)}
-                              </span>
-                              <span>{formatUpdatedAgo(v.timestamp) || '—'}</span>
-                              {formatBoardingLabel(v) ? <span>{formatBoardingLabel(v)}</span> : null}
-                            </div>
-                            <div className="fleet-apple-telemetry-chips">
-                              {indicators.map((chip) => (
-                                <span
-                                  key={chip.key}
-                                  className={`fleet-apple-telemetry-chip${chip.tone ? ` fleet-apple-telemetry-chip--${chip.tone}` : ''}`}
-                                >
-                                  <span className="fleet-apple-telemetry-chip__label">{chip.label}</span>
-                                  <span className="fleet-apple-telemetry-chip__value">{chip.value}</span>
-                                </span>
-                              ))}
-                              {gpsSources.map((kind) => (
-                                <span
-                                  key={`gps-${kind}`}
-                                  className="fleet-apple-telemetry-chip fleet-apple-telemetry-chip--gps"
-                                >
-                                  <span className="fleet-apple-telemetry-chip__label">GPS</span>
-                                  <span className="fleet-apple-telemetry-chip__value">
-                                    {formatFleetGpsSourceChipLabel(kind)}
-                                  </span>
-                                </span>
-                              ))}
-                            </div>
-                          </div>
-                        </div>
-                      </button>
+                        onOpenHistory={() => setHistoryVehicle(v)}
+                      />
                     </li>
                   );
                 })}
               </ul>
             ) : (
-              <div className="rounded-2xl border border-[var(--fleet-stroke)] bg-white/70 px-3 py-4">
-                <p className="text-xs font-semibold text-[var(--fleet-ink)]">
-                  Αναμονή ζωντανού σήματος
-                </p>
-                <p className="mt-1 text-[11px] text-[var(--fleet-secondary)] leading-relaxed">
-                  Όταν λεωφορείο ή όχημα ενοικίασης στείλει GPS (Teltonika ή App), εμφανίζεται εδώ
-                  με ταχύτητα, κατεύθυνση και πηγή σήματος.
-                </p>
-              </div>
+              <FleetLiveWaitingState />
             )}
           </div>
 
-          <div className="fleet-apple-side-card">
+          <div className="fleet-apple-side-card fleet-console-card fleet-console-card--chat">
             <DriverOfficeChatPanel
               compact
+              emptyCompact
               driverId={
                 selected?.driver_id ||
                 selected?.app_driver_id ||
@@ -348,7 +281,7 @@ export default function FleetLiveMapWebSocket() {
             />
           </div>
 
-          <div className="fleet-apple-side-card">
+          <div className="fleet-apple-side-card fleet-console-card">
             <FleetEtaPanel activeTripCount={mapVehicles.length} />
           </div>
         </div>
