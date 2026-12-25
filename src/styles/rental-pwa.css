@@ -11791,7 +11791,8 @@ button.rent-offer {
 .rent-app[data-rent-card='rent_premium'] .rent-offer-foot { grid-area: foot; }
 
 .rent-app[data-rent-card='rent_premium'] .rent-offer-media {
-  min-height: 11.5rem;
+  min-height: 0;
+  aspect-ratio: 16 / 10;
   margin: 0;
   border-radius: 16px;
   background:
@@ -11800,7 +11801,10 @@ button.rent-offer {
 }
 
 .rent-app[data-rent-card='rent_premium'] .rent-offer-media img {
-  max-height: 12.5rem;
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  object-fit: contain;
 }
 
 .rent-app[data-rent-card='rent_soft'] .rent-offer,
@@ -11838,8 +11842,18 @@ button.rent-offer {
 
 .rent-app[data-rent-card='rent_soft'] .rent-offer-media,
 .rent-offer.rent-offer--soft .rent-offer-media {
+  min-height: 0;
+  aspect-ratio: 16 / 10;
   background: #fff;
   border-radius: 18px;
+}
+
+.rent-app[data-rent-card='rent_soft'] .rent-offer-media img,
+.rent-offer.rent-offer--soft .rent-offer-media img {
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  object-fit: contain;
 }
 
 .rent-app[data-rent-card='rent_soft'] .rent-offer-specs li,
@@ -11865,35 +11879,35 @@ button.rent-offer {
   position: relative;
   display: flex;
   flex-direction: column;
-  justify-content: flex-end;
-  min-height: 22rem;
-  padding: 1.05rem 1.05rem 1.1rem;
+  justify-content: flex-start;
+  min-height: 0;
+  padding: 0.7rem 0.7rem 0.95rem;
   overflow: hidden;
   border: 0;
   color: #fff;
-  background: #111315;
+  background: #11161f;
+  gap: 0.55rem;
 }
 
 .rent-app[data-rent-card='rent_overlay'] .rent-offer::after,
 .rent-offer.rent-offer--overlay::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  pointer-events: none;
-  background: linear-gradient(to top, rgba(8, 10, 14, 0.94) 0%, rgba(8, 10, 14, 0.55) 42%, rgba(8, 10, 14, 0.12) 100%);
+  content: none;
 }
 
 .rent-app[data-rent-card='rent_overlay'] .rent-offer-media,
 .rent-offer.rent-offer--overlay .rent-offer-media {
-  position: absolute;
-  inset: 0;
+  position: relative;
+  inset: auto;
   z-index: 0;
+  order: 1;
   margin: 0;
-  padding: 0;
-  min-height: 100%;
-  border-radius: 0;
-  background: #1a1d22;
+  padding: 0.4rem 0.3rem;
+  min-height: 0;
+  aspect-ratio: 16 / 10;
+  border-radius: 14px;
+  background:
+    radial-gradient(120% 90% at 50% 78%, rgba(255, 255, 255, 0.07), transparent 58%),
+    linear-gradient(180deg, #1a2230 0%, #11161f 100%);
 }
 
 .rent-app[data-rent-card='rent_overlay'] .rent-offer-media img,
@@ -11901,20 +11915,35 @@ button.rent-offer {
   width: 100%;
   height: 100%;
   max-height: none;
-  object-fit: cover;
+  object-fit: contain;
+  object-position: center;
 }
 
 .rent-app[data-rent-card='rent_overlay'] .rent-offer-badge,
+.rent-offer.rent-offer--overlay .rent-offer-badge {
+  position: relative;
+  z-index: 2;
+  order: 0;
+  align-self: flex-start;
+  background: rgba(8, 10, 14, 0.72);
+}
+
 .rent-app[data-rent-card='rent_overlay'] .rent-offer-head,
 .rent-app[data-rent-card='rent_overlay'] .rent-offer-specs,
 .rent-app[data-rent-card='rent_overlay'] .rent-offer-foot,
-.rent-offer.rent-offer--overlay .rent-offer-badge,
 .rent-offer.rent-offer--overlay .rent-offer-head,
 .rent-offer.rent-offer--overlay .rent-offer-specs,
 .rent-offer.rent-offer--overlay .rent-offer-foot {
   position: relative;
   z-index: 2;
 }
+
+.rent-app[data-rent-card='rent_overlay'] .rent-offer-head,
+.rent-offer.rent-offer--overlay .rent-offer-head { order: 2; }
+.rent-app[data-rent-card='rent_overlay'] .rent-offer-specs,
+.rent-offer.rent-offer--overlay .rent-offer-specs { order: 3; }
+.rent-app[data-rent-card='rent_overlay'] .rent-offer-foot,
+.rent-offer.rent-offer--overlay .rent-offer-foot { order: 4; }
 
 .rent-app[data-rent-card='rent_overlay'] .rent-offer-specs,
 .rent-offer.rent-offer--overlay .rent-offer-specs {
@@ -11960,7 +11989,7 @@ button.rent-offer {
 .rent-offer.rent-offer--compact {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(8.5rem, 11.5rem) minmax(0, 1fr);
+  grid-template-columns: minmax(10.5rem, 14.5rem) minmax(0, 1fr);
   grid-template-areas:
     'media head'
     'media specs'
@@ -11974,15 +12003,19 @@ button.rent-offer {
 .rent-app[data-rent-card='rent_compact'] .rent-offer-media,
 .rent-offer.rent-offer--compact .rent-offer-media {
   grid-area: media;
-  align-self: stretch;
-  min-height: 6.75rem;
+  align-self: center;
+  min-height: 0;
+  aspect-ratio: 16 / 10;
   margin: 0;
+  background: #f4f7f8;
 }
 
 .rent-app[data-rent-card='rent_compact'] .rent-offer-media img,
 .rent-offer.rent-offer--compact .rent-offer-media img {
-  max-height: 7rem;
-  object-fit: cover;
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  object-fit: contain;
 }
 
 .rent-app[data-rent-card='rent_compact'] .rent-offer-head,
@@ -12033,13 +12066,17 @@ button.rent-offer {
 .rent-app[data-rent-card='rent_spec'] .rent-offer-media,
 .rent-offer.rent-offer--spec .rent-offer-media {
   grid-area: media;
-  min-height: 8.5rem;
+  min-height: 0;
+  aspect-ratio: 16 / 10;
   margin: 0;
 }
 
 .rent-app[data-rent-card='rent_spec'] .rent-offer-media img,
 .rent-offer.rent-offer--spec .rent-offer-media img {
-  max-height: 9.5rem;
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  object-fit: contain;
 }
 
 .rent-app[data-rent-card='rent_spec'] .rent-offer-head,

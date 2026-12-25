@@ -15,6 +15,7 @@ import { resolveOfficeBrand } from '../lib/branding/officeBrand.js';
 import { resolveRentAppBranding } from '../lib/rental/rentAppBranding.js';
 import {
   getRentThemeById,
+  resolveRentPreviewTheme,
   resolveRentTheme,
   rentThemeStyleVars,
   rentThemeToAppearancePatch,
@@ -126,7 +127,7 @@ function RentLiveThemeSync() {
     if (!preview?.enabled || !preview.form) return;
     const root = document.querySelector('.rent-app--guest');
     if (!root) return;
-    const theme = resolveRentTheme(preview.form);
+    const theme = resolveRentPreviewTheme(preview.form);
     root.dataset.rentCard = theme.fleetCard || 'rent_premium';
     root.dataset.rentFleet = theme.fleetLayout || 'rent_grid_three';
   }, [preview?.enabled, preview?.form]);
@@ -206,6 +207,9 @@ function RentStudioOfferCard(props) {
   const preview = usePreviewDesignMode();
   if (!preview?.enabled || !preview.openBlock) return <RentOfferCard {...props} />;
   const name = props.vehicle?.display_name || props.vehicle?.model || 'Κάρτα οχήματος';
+  const liveCard = preview.form
+    ? resolveRentPreviewTheme(preview.form).fleetCard
+    : props.templateId;
   const edit = () => {
     preview.openBlock({
       sectionId: 'rent-fleet',
@@ -216,7 +220,7 @@ function RentStudioOfferCard(props) {
   };
   return (
     <div className="pdw-click-block" data-pdw-block="1" onClick={edit}>
-      <RentOfferCard {...props} onSelect={edit} onOpenDetails={edit} />
+      <RentOfferCard {...props} templateId={liveCard} onSelect={edit} onOpenDetails={edit} />
     </div>
   );
 }
@@ -435,7 +439,7 @@ function RentalGuestPreviewApp({ onRequireLogin, onPickVehicle } = {}) {
       : t('cars_vans', { cars: carCount, vans: vanCount });
 
   const draftAppearance = isStorefrontPreviewMode() ? readHomepagePreviewDraft() : null;
-  const rentTheme = resolveRentTheme({
+  const rentTheme = (isStorefrontPreviewMode() ? resolveRentPreviewTheme : resolveRentTheme)({
     ...(siteAppearance || {}),
     ...(draftAppearance || {}),
   });

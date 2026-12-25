@@ -132,5 +132,64 @@ describe('pageDesignBridge scroll targets', () => {
     expect(mod.PDW_BRIDGE.OPEN_BUILDER).toBe('open-builder');
     expect(mod.PDW_BRIDGE.CLOSE_BUILDER).toBe('close-builder');
     expect(mod.PDW_BRIDGE.APPEARANCE_SYNC).toBe('appearance-sync');
+    expect(mod.PDW_BRIDGE.SAVE).toBe('save');
+    expect(mod.PDW_BRIDGE.REVERT).toBe('revert');
+    expect(mod.PDW_BRIDGE.EDITOR_STATUS).toBe('editor-status');
+    expect(mod.PDW_BRIDGE.REQUEST_EDITOR_STATUS).toBe('request-editor-status');
+  });
+});
+
+describe('pageDesignBridge save / revert / status helpers', () => {
+  beforeEach(() => {
+    vi.resetModules();
+  });
+
+  afterEach(() => {
+    delete globalThis.document;
+    delete globalThis.window;
+  });
+
+  it('posts save, revert, and editor-status payloads', async () => {
+    const posted = [];
+    globalThis.window = {
+      parent: null,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      dispatchEvent: (event) => {
+        posted.push(event?.detail);
+        return true;
+      },
+    };
+    globalThis.document = { querySelectorAll: () => [] };
+    globalThis.CustomEvent = class CustomEvent {
+      constructor(type, init = {}) {
+        this.type = type;
+        this.detail = init.detail;
+      }
+    };
+
+    const mod = await import('./pageDesignBridge.js');
+    mod.postPdwSave();
+    mod.postPdwRevert();
+    mod.postPdwRequestEditorStatus();
+    mod.postPdwEditorStatus({
+      hasUnsavedChanges: true,
+      saving: false,
+      saveError: '',
+      savedRecently: false,
+    });
+
+    expect(posted.map((p) => p?.type)).toEqual([
+      'save',
+      'revert',
+      'request-editor-status',
+      'editor-status',
+    ]);
+    expect(posted[3]).toMatchObject({
+      source: 'poreiago-pdw',
+      hasUnsavedChanges: true,
+      saving: false,
+      savedRecently: false,
+    });
   });
 });
