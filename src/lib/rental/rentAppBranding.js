@@ -8,8 +8,13 @@ import {
   clampLogoMaxWidth,
   clampLogoPadding,
   clampLogoRadius,
+  clampLogoZoom,
   isPlatformPlaceholderLogo,
+  logoBgColor,
+  normalizeLogoBgColor,
   normalizeLogoBgMode,
+  normalizeLogoFit,
+  normalizeLogoShape,
 } from '../branding/officeBrand.js';
 import {
   RENT_GUEST_HERO_BENEFITS,
@@ -140,11 +145,28 @@ export function resolveRentAppBranding(appearance = {}, opts = {}) {
   const logoMaxWidthPx = clampLogoMaxWidth(
     rawMaxW == null || rawMaxW === '' ? 240 : rawMaxW,
   );
-  const logoRadiusPx = clampLogoRadius(appearance.rent_logo_radius_px ?? 0);
-  const logoPaddingPx = clampLogoPadding(appearance.rent_logo_padding_px ?? 0);
-  const logoBgMode = normalizeLogoBgMode(appearance.rent_logo_bg_mode ?? 'none');
-  const logoShadow = appearance.rent_logo_shadow === true;
+  const logoRadiusPx = clampLogoRadius(
+    appearance.rent_logo_radius_px ?? appearance.logo_radius_px ?? 0,
+  );
+  const logoPaddingPx = clampLogoPadding(
+    appearance.rent_logo_padding_px ?? appearance.logo_padding_px ?? 0,
+  );
+  const logoBgMode = normalizeLogoBgMode(
+    appearance.rent_logo_bg_mode ?? appearance.logo_bg_mode ?? 'none',
+  );
+  const logoBgColor = normalizeLogoBgColor(
+    appearance.rent_logo_bg_color ?? appearance.logo_bg_color,
+  );
+  const logoShadow =
+    appearance.rent_logo_shadow === true ||
+    (appearance.rent_logo_shadow == null && appearance.logo_shadow === true);
+  const logoZoomPct = clampLogoZoom(
+    appearance.rent_logo_zoom_pct ?? appearance.logo_zoom_pct ?? 100,
+  );
+  const logoShape = normalizeLogoShape(appearance.rent_logo_shape ?? appearance.logo_shape);
+  const logoFit = normalizeLogoFit(appearance.rent_logo_fit ?? appearance.logo_fit);
   const headerCompact = appearance.rent_header_compact === true;
+  const brandSubtitle = String(appearance.logo_tagline || '').trim();
 
   return {
     officeName: office,
@@ -156,10 +178,13 @@ export function resolveRentAppBranding(appearance = {}, opts = {}) {
     logoRadiusPx,
     logoPaddingPx,
     logoBgMode,
+    logoBgColor,
     logoShadow,
+    logoZoomPct,
+    logoShape,
+    logoFit,
     headerCompact,
-    /** No subtitle under the wordmark — keeps the header clean. */
-    brandSubtitle: '',
+    brandSubtitle,
     title,
     titleAccent,
     copy,
@@ -175,19 +200,6 @@ export function resolveRentAppBranding(appearance = {}, opts = {}) {
   };
 }
 
-function rentLogoBgColor(mode) {
-  switch (normalizeLogoBgMode(mode)) {
-    case 'white':
-      return '#ffffff';
-    case 'soft':
-      return 'rgba(15, 23, 42, 0.06)';
-    case 'dark':
-      return 'rgba(15, 23, 42, 0.92)';
-    default:
-      return 'transparent';
-  }
-}
-
 /**
  * CSS custom properties for RentBrandMark logo wrap (size + style).
  * @param {ReturnType<typeof resolveRentAppBranding> | object} branding
@@ -197,24 +209,66 @@ export function rentBrandMarkStyleVars(branding = {}) {
   const maxWidth = clampLogoMaxWidth(
     branding.logoMaxWidthPx ?? branding.rent_logo_max_width_px ?? 240,
   );
-  const radius = clampLogoRadius(branding.logoRadiusPx ?? branding.rent_logo_radius_px ?? 0);
-  const padding = clampLogoPadding(
+  const shape = normalizeLogoShape(branding.logoShape ?? branding.rent_logo_shape);
+  let radius = clampLogoRadius(branding.logoRadiusPx ?? branding.rent_logo_radius_px ?? 0);
+  let padding = clampLogoPadding(
     branding.logoPaddingPx ?? branding.rent_logo_padding_px ?? 0,
   );
-  const bgMode = normalizeLogoBgMode(branding.logoBgMode ?? branding.rent_logo_bg_mode ?? 'none');
+  let bgMode = normalizeLogoBgMode(branding.logoBgMode ?? branding.rent_logo_bg_mode ?? 'none');
+  if (shape === 'frameless') {
+    radius = 0;
+    padding = 0;
+    bgMode = 'none';
+  }
+  if (shape === 'circle') radius = 999;
+  const squareish = shape === 'square' || shape === 'circle';
   const shadow =
-    branding.logoShadow === true || branding.rent_logo_shadow === true;
+    shape !== 'frameless' &&
+    (branding.logoShadow === true || branding.rent_logo_shadow === true);
+  const zoom = clampLogoZoom(branding.logoZoomPct ?? branding.rent_logo_zoom_pct ?? 100) / 100;
+  const fit = normalizeLogoFit(branding.logoFit ?? branding.rent_logo_fit);
+  const custom = branding.logoBgColor ?? branding.rent_logo_bg_color;
+  const renderedHeight =
+    fit === 'contain' ? Math.min(168, Math.max(20, Math.round(height * zoom))) : height;
+  const renderedMaxW = squareish
+    ? renderedHeight
+    : fit === 'contain'
+      ? Math.min(400, Math.max(60, Math.round(maxWidth * zoom)))
+      : maxWidth;
   // Omit --rent-logo-bg when "none" so CSS fallbacks (e.g. soft plate on dark headers) work.
   const vars = {
-    ['--rent-logo-h']: `${height}px`,
-    ['--rent-logo-max-w']: `${maxWidth}px`,
+    ['--rent-logo-h']: `${renderedHeight}px`,
+    ['--rent-logo-max-w']: `${renderedMaxW}px`,
+    ['--rent-logo-w']: squareish ? `${renderedHeight}px` : 'auto',
     ['--rent-logo-radius']: `${radius}px`,
     ['--rent-logo-pad']: `${padding}px`,
     ['--rent-logo-shadow']: shadow ? '0 4px 14px rgba(15, 23, 42, 0.14)' : 'none',
     ['--rent-logo-bg-mode']: bgMode,
+    ['--rent-logo-fit']: fit,
+    ['--rent-logo-zoom']: fit === 'cover' ? String(zoom) : '1',
   };
   if (bgMode !== 'none') {
-    vars['--rent-logo-bg'] = rentLogoBgColor(bgMode);
+    vars['--rent-logo-bg'] = logoBgColor(bgMode, custom);
   }
   return vars;
+}
+
+export function rentBrandMarkProps(branding = {}) {
+  return {
+    label: branding.brandLabel,
+    logoUrl: branding.logoUrl,
+    showName: branding.showName,
+    subtitle: branding.brandSubtitle,
+    logoHeightPx: branding.logoHeightPx,
+    logoMaxWidthPx: branding.logoMaxWidthPx,
+    logoRadiusPx: branding.logoRadiusPx,
+    logoPaddingPx: branding.logoPaddingPx,
+    logoBgMode: branding.logoBgMode,
+    logoBgColor: branding.logoBgColor,
+    logoShadow: branding.logoShadow,
+    logoZoomPct: branding.logoZoomPct,
+    logoShape: branding.logoShape,
+    logoFit: branding.logoFit,
+    compact: branding.headerCompact,
+  };
 }

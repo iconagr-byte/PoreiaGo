@@ -54,7 +54,11 @@ export default function WalletRentBookHome({
         logoRadiusPx={branding.logoRadiusPx}
         logoPaddingPx={branding.logoPaddingPx}
         logoBgMode={branding.logoBgMode}
+        logoBgColor={branding.logoBgColor}
         logoShadow={branding.logoShadow}
+        logoZoomPct={branding.logoZoomPct}
+        logoShape={branding.logoShape}
+        logoFit={branding.logoFit}
         heroStyle={rentTheme.heroStyle}
         heroLayout={rentTheme.heroLayout}
         heroImageUrl={rentTheme.heroImageUrl}

@@ -1,0 +1,7 @@
+.office-logo-frame {
+  vertical-align: middle;
+}
+
+.office-logo-frame__img {
+  pointer-events: none;
+}

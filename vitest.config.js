@@ -12,6 +12,7 @@ export default defineConfig({
       'src/lib/trips/tripSchedule.test.js',
       'src/lib/seats/generateSeatMap.test.js',
       'src/lib/branding/officeBrand.test.js',
+      'src/lib/rental/rentAppBranding.vitest.js',
       'src/services/officeModulesApi.test.js',
       'src/services/officeTripsApi.test.js',
       'src/lib/rental/rentPayment.test.js',

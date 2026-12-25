@@ -6,11 +6,8 @@ import {
   loadCachedSiteAppearance,
   resolveSiteAssetUrl,
 } from '../../services/siteAppearanceApi.js';
-import {
-  officeLogoImageStyle,
-  resolveOfficeBrand,
-  clampLogoHeight,
-} from '../../lib/branding/officeBrand.js';
+import { resolveOfficeBrand, clampLogoHeight } from '../../lib/branding/officeBrand.js';
+import OfficeLogoMark from '../branding/OfficeLogoMark.jsx';
 import { isTenantStorefrontHost } from '../../lib/platform/tenantHost.js';
 import { isNativeApp } from '../../lib/capacitor/isNativeApp.js';
 import {
@@ -154,7 +151,11 @@ export default function OfficeBrandMark({
   const splashBrand = resolveOfficeSplashBrand(appearance);
   // Prefer parent officeName (wallet seal) → appearance → splash Achillio fallback → fallbackLabel.
   const propOfficeName = String(officeName || '').trim();
+  const savedOfficeName = String(
+    appearance.footer_brand_name || appearance.rent_office_name || '',
+  ).trim();
   const resolvedName =
+    savedOfficeName ||
     (!isGenericOfficeLabel(propOfficeName) ? propOfficeName : '') ||
     brand.displayName ||
     (!isGenericOfficeLabel(brand.name) ? brand.name : '') ||
@@ -171,45 +172,57 @@ export default function OfficeBrandMark({
     !useCompact && minHeightPx != null
       ? Math.max(clampLogoHeight(appearance.logo_height_px), clampLogoHeight(minHeightPx))
       : undefined;
-  const logoStyle = officeLogoImageStyle(
-    resolvedHeight != null ? { ...appearance, logo_height_px: resolvedHeight } : appearance,
-    { compact: useCompact },
-  );
   // Respect admin «εμφάνιση ονόματος» (default on). Native compact chrome always
   // keeps the wordmark beside the seal — logo-only looks broken on Capacitor.
   const nameOptOut = appearance.logo_show_name === false && !useCompact;
-  const showName = !nameOptOut && !isGenericOfficeLabel(label);
-
-  const compactLogoStyle =
-    useCompact && showName
-      ? {
-          ...logoStyle,
-          height: '34px',
-          maxHeight: '34px',
-          maxWidth: '90px',
-        }
-      : logoStyle;
+  // Honor the saved office name even when it is «PoreiaGo» — that is a real tenant label here.
+  const showName =
+    !nameOptOut &&
+    Boolean(String(label || '').trim()) &&
+    (Boolean(savedOfficeName) || !isGenericOfficeLabel(label));
+  const tagline = String(brand.tagline || appearance.logo_tagline || '').trim();
+  const showTagline = Boolean(tagline) && !useCompact && (showName || !logoSrc);
 
   const inner = logoSrc ? (
     <span
       className={`inline-flex items-center min-w-0 gap-2 ${className}`}
     >
-      <img
+      <OfficeLogoMark
         src={logoSrc}
         alt={label || 'Logo'}
-        style={compactLogoStyle}
-        className={`object-contain shrink-0${useCompact ? ' office-brand-mark__logo--compact' : ''}${
+        appearance={appearance}
+        compact={useCompact}
+        heightPx={useCompact && showName ? 34 : resolvedHeight}
+        maxWidthPx={
+          useCompact && showName ? 90 : minHeightPx != null ? (showName ? 140 : 200) : undefined
+        }
+        maxHeightPx={
+          useCompact ? undefined : minHeightPx != null ? (showName ? 80 : 112) : undefined
+        }
+        className={useCompact ? 'office-brand-mark__logo--compact' : ''}
+        imgClassName={`shrink-0${
           useCompact && showName ? ' office-brand-mark__logo--with-name' : ''
         }`}
         onError={() => setImgBroken(true)}
       />
       {showName && (
-        <span
-          className={`office-brand-mark__name font-bold tracking-tight truncate min-w-0 ${
-            useCompact ? 'text-[0.9375rem] leading-tight max-w-[11rem]' : 'text-base'
-          } ${isDark ? 'text-white' : 'text-slate-900'}`}
-        >
-          {label}
+        <span className="min-w-0">
+          <span
+            className={`office-brand-mark__name font-bold tracking-tight truncate min-w-0 block ${
+              useCompact ? 'text-[0.9375rem] leading-tight max-w-[11rem]' : 'text-base'
+            } ${isDark ? 'text-white' : 'text-slate-900'}`}
+          >
+            {label}
+          </span>
+          {showTagline ? (
+            <span
+              className={`block truncate text-[11px] font-medium leading-tight ${
+                isDark ? 'text-white/70' : 'text-slate-500'
+              }`}
+            >
+              {tagline}
+            </span>
+          ) : null}
         </span>
       )}
     </span>

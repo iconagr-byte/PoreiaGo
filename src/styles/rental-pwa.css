@@ -735,6 +735,8 @@
 
 .rent-brand-mark-logo-wrap {
   flex-shrink: 0;
+  width: var(--rent-logo-w, auto);
+  height: var(--rent-logo-h, 4rem);
   max-width: var(--rent-logo-max-w, 15rem);
   display: flex;
   align-items: center;
@@ -744,7 +746,7 @@
   background: var(--rent-logo-bg, transparent);
   border: 0;
   box-shadow: var(--rent-logo-shadow, none);
-  box-sizing: content-box;
+  box-sizing: border-box;
   /* Clip the image to radius / background plate — without this, Στρογγύλεμα looked broken. */
   overflow: hidden;
   transition:
@@ -770,12 +772,21 @@
 
 .rent-brand-mark-logo {
   display: block;
-  height: var(--rent-logo-h, 4rem);
+  height: 100%;
   width: auto;
   max-width: 100%;
-  object-fit: contain;
+  max-height: 100%;
+  object-fit: var(--rent-logo-fit, contain);
+  transform: scale(var(--rent-logo-zoom, 1));
+  transform-origin: center center;
   border-radius: inherit;
   transition: height 160ms ease;
+}
+
+.rent-brand-mark--shape-square .rent-brand-mark-logo,
+.rent-brand-mark--shape-circle .rent-brand-mark-logo {
+  width: 100%;
+  height: 100%;
 }
 
 .rent-brand-mark-copy {
@@ -867,7 +878,7 @@
    Do not read --rent-logo-bg here — when mode is "none" that var is intentionally unset. */
 .rent-brand-mark--on-dark:not(.rent-brand-mark--bg-white):not(.rent-brand-mark--bg-soft):not(
     .rent-brand-mark--bg-dark
-  )
+  ):not(.rent-brand-mark--bg-custom)
   .rent-brand-mark-logo-wrap {
   background: rgba(255, 255, 255, 0.96);
   padding: max(var(--rent-logo-pad, 0px), 4px);
@@ -875,7 +886,8 @@
 
 .rent-brand-mark--on-dark.rent-brand-mark--bg-white .rent-brand-mark-logo-wrap,
 .rent-brand-mark--on-dark.rent-brand-mark--bg-soft .rent-brand-mark-logo-wrap,
-.rent-brand-mark--on-dark.rent-brand-mark--bg-dark .rent-brand-mark-logo-wrap {
+.rent-brand-mark--on-dark.rent-brand-mark--bg-dark .rent-brand-mark-logo-wrap,
+.rent-brand-mark--on-dark.rent-brand-mark--bg-custom .rent-brand-mark-logo-wrap {
   background: var(--rent-logo-bg, transparent);
 }
 

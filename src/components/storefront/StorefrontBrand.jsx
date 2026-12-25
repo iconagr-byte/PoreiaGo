@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { resolveSiteAssetUrl } from '../../services/siteAppearanceApi.js';
-import { officeLogoImageStyle, resolveOfficeBrand } from '../../lib/branding/officeBrand.js';
+import { resolveOfficeBrand } from '../../lib/branding/officeBrand.js';
+import OfficeLogoMark from '../branding/OfficeLogoMark.jsx';
 import { usePreviewDesignMode } from './preview/PreviewDesignMode.jsx';
 
 export default function StorefrontBrand({ siteAppearance, variant = 'dark', className = '' }) {
@@ -8,9 +9,9 @@ export default function StorefrontBrand({ siteAppearance, variant = 'dark', clas
   const isDark = variant === 'dark';
   const brand = resolveOfficeBrand(siteAppearance);
   const logoUrl = brand.hasLogo ? resolveSiteAssetUrl(brand.logoUrl) : '';
-  const logoStyle = officeLogoImageStyle(siteAppearance);
   const isGeneric = !brand.displayName;
   const name = brand.displayName || brand.name || '';
+  const tagline = String(brand.tagline || '').trim();
 
   return (
     <Link
@@ -35,14 +36,30 @@ export default function StorefrontBrand({ siteAppearance, variant = 'dark', clas
     >
       {logoUrl ? (
         <>
-          <img src={logoUrl} alt="" style={logoStyle} className="object-contain shrink-0" />
+          <OfficeLogoMark
+            src={logoUrl}
+            alt=""
+            appearance={siteAppearance}
+            className="shrink-0"
+          />
           {brand.showName && (
-            <span
-              className={`sf-brand-name min-w-0 truncate font-bold text-[17px] leading-none tracking-[-0.02em] ${
-                isDark ? 'text-white' : 'text-slate-900'
-              }`}
-            >
-              {brand.displayName}
+            <span className="min-w-0">
+              <span
+                className={`sf-brand-name min-w-0 truncate font-bold text-[17px] leading-none tracking-[-0.02em] block ${
+                  isDark ? 'text-white' : 'text-slate-900'
+                }`}
+              >
+                {brand.displayName}
+              </span>
+              {tagline ? (
+                <span
+                  className={`mt-1 block truncate text-[10px] font-semibold tracking-[0.04em] ${
+                    isDark ? 'text-white/55' : 'text-slate-500'
+                  }`}
+                >
+                  {tagline}
+                </span>
+              ) : null}
             </span>
           )}
         </>
