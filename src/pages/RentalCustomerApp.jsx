@@ -163,7 +163,7 @@ function RentStudioBrandButton({ branding }) {
         hideFallbackBadge={brand.hideFallbackBadge === true}
         subtitle={brand.brandSubtitle}
         logoHeightPx={brand.logoHeaderHeightPx ?? brand.logoHeightPx}
-        logoMaxWidthPx={brand.logoMaxWidthPx}
+        logoMaxWidthPx={brand.logoHeaderMaxWidthPx ?? brand.logoMaxWidthPx}
         logoRadiusPx={brand.logoRadiusPx}
         logoPaddingPx={brand.logoPaddingPx}
         logoBgMode={brand.logoBgMode}
@@ -173,7 +173,7 @@ function RentStudioBrandButton({ branding }) {
         logoShape={brand.logoShape}
         logoFit={brand.logoFit}
         compact={brand.headerCompact}
-        maxHeightPx={56}
+        logoSurface="header"
       />
     </button>
   );
@@ -495,7 +495,8 @@ function RentalGuestPreviewApp({ onRequireLogin, onPickVehicle } = {}) {
               hideFallbackBadge={branding.hideFallbackBadge === true}
               heroAlign={branding.heroAlign}
               logoHeightPx={branding.logoHeroHeightPx ?? branding.logoHeightPx}
-              logoMaxWidthPx={branding.logoMaxWidthPx}
+              logoMaxWidthPx={branding.logoHeroMaxWidthPx ?? branding.logoMaxWidthPx}
+              logoSurface="hero"
               logoRadiusPx={branding.logoRadiusPx}
               logoPaddingPx={branding.logoPaddingPx}
               logoBgMode={branding.logoBgMode}
@@ -1030,7 +1031,7 @@ function RentalAuthenticatedApp({ walletFocus = false } = {}) {
               hideFallbackBadge={branding.hideFallbackBadge === true}
               subtitle={branding.brandSubtitle}
               logoHeightPx={branding.logoHeaderHeightPx ?? branding.logoHeightPx}
-              logoMaxWidthPx={branding.logoMaxWidthPx}
+              logoMaxWidthPx={branding.logoHeaderMaxWidthPx ?? branding.logoMaxWidthPx}
               logoRadiusPx={branding.logoRadiusPx}
               logoPaddingPx={branding.logoPaddingPx}
               logoBgMode={branding.logoBgMode}
@@ -1040,7 +1041,7 @@ function RentalAuthenticatedApp({ walletFocus = false } = {}) {
               logoShape={branding.logoShape}
               logoFit={branding.logoFit}
               compact={branding.headerCompact}
-              maxHeightPx={56}
+              logoSurface="header"
             />
           </button>
           <button type="button" className="rent-btn rent-btn-wallet" onClick={openWallet}>
@@ -1064,7 +1065,8 @@ function RentalAuthenticatedApp({ walletFocus = false } = {}) {
                     hideFallbackBadge={branding.hideFallbackBadge === true}
                     subtitle={branding.brandSubtitle}
                     logoHeightPx={branding.logoHeroHeightPx ?? branding.logoHeightPx}
-                    logoMaxWidthPx={branding.logoMaxWidthPx}
+                    logoMaxWidthPx={branding.logoHeroMaxWidthPx ?? branding.logoMaxWidthPx}
+                    logoSurface="hero"
                     logoRadiusPx={branding.logoRadiusPx}
                     logoPaddingPx={branding.logoPaddingPx}
                     logoBgMode={branding.logoBgMode}

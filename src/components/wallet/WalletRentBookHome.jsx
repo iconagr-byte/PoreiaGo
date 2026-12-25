@@ -49,8 +49,8 @@ export default function WalletRentBookHome({
         brandLabel={branding.brandLabel}
         logoUrl={branding.logoUrl}
         brandSubtitle={branding.brandSubtitle}
-        logoHeightPx={branding.logoHeightPx}
-        logoMaxWidthPx={branding.logoMaxWidthPx}
+        logoHeightPx={branding.logoHeroHeightPx ?? branding.logoHeightPx}
+        logoMaxWidthPx={branding.logoHeroMaxWidthPx ?? branding.logoMaxWidthPx}
         logoRadiusPx={branding.logoRadiusPx}
         logoPaddingPx={branding.logoPaddingPx}
         logoBgMode={branding.logoBgMode}

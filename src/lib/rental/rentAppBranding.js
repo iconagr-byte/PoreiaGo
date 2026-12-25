@@ -4,8 +4,6 @@
  */
 
 import {
-  clampLogoHeight,
-  clampLogoMaxWidth,
   clampLogoPadding,
   clampLogoRadius,
   clampLogoZoom,
@@ -148,11 +146,19 @@ export function resolveRentAppBranding(appearance = {}, opts = {}) {
   // never force ≥ thresholds (that made max-width=160 appear stuck at 240 in the studio).
   const rawHeight = appearance.rent_logo_height_px ?? appearance.logo_height_px;
   const rawMaxW = appearance.rent_logo_max_width_px;
-  const logoHeightPx = clampLogoHeight(
+  const logoHeightPx = clampRentHeroLogoHeight(
     rawHeight == null || rawHeight === '' ? 64 : rawHeight,
   );
-  const logoMaxWidthPx = clampLogoMaxWidth(
+  const logoMaxWidthPx = clampRentHeaderLogoWidth(
     rawMaxW == null || rawMaxW === '' ? 240 : rawMaxW,
+  );
+  const logoHeaderMaxWidthPx = clampRentHeaderLogoWidth(
+    appearance.rent_logo_header_max_width_px ??
+      (rawMaxW == null || rawMaxW === '' ? 240 : rawMaxW),
+  );
+  const logoHeroMaxWidthPx = clampRentHeroLogoWidth(
+    appearance.rent_logo_hero_max_width_px ??
+      (rawMaxW == null || rawMaxW === '' ? 280 : rawMaxW),
   );
   const logoRadiusPx = clampLogoRadius(
     appearance.rent_logo_radius_px ?? appearance.logo_radius_px ?? 0,
@@ -182,7 +188,7 @@ export function resolveRentAppBranding(appearance = {}, opts = {}) {
   const logoHeaderHeightPx = clampRentHeaderLogoHeight(
     appearance.rent_logo_header_height_px ?? rawHeight ?? 64,
   );
-  const logoHeroHeightPx = clampLogoHeight(
+  const logoHeroHeightPx = clampRentHeroLogoHeight(
     appearance.rent_logo_hero_height_px ?? rawHeight ?? 64,
   );
   const heroAlign =
@@ -202,6 +208,8 @@ export function resolveRentAppBranding(appearance = {}, opts = {}) {
     logoHeaderHeightPx,
     logoHeroHeightPx,
     logoMaxWidthPx,
+    logoHeaderMaxWidthPx,
+    logoHeroMaxWidthPx,
     logoRadiusPx,
     logoPaddingPx,
     logoBgMode,
@@ -233,10 +241,19 @@ export function resolveRentAppBranding(appearance = {}, opts = {}) {
  * @param {ReturnType<typeof resolveRentAppBranding> | object} branding
  */
 export function rentBrandMarkStyleVars(branding = {}) {
-  const height = clampLogoHeight(branding.logoHeightPx ?? branding.rent_logo_height_px ?? 64);
-  const maxWidth = clampLogoMaxWidth(
-    branding.logoMaxWidthPx ?? branding.rent_logo_max_width_px ?? 240,
-  );
+  const surface = branding.logoSurface === 'header' ? 'header' : 'hero';
+  const height =
+    surface === 'header'
+      ? clampRentHeaderLogoHeight(branding.logoHeightPx ?? branding.rent_logo_header_height_px ?? 64)
+      : clampRentHeroLogoHeight(branding.logoHeightPx ?? branding.rent_logo_hero_height_px ?? 64);
+  const maxWidth =
+    surface === 'header'
+      ? clampRentHeaderLogoWidth(
+          branding.logoMaxWidthPx ?? branding.rent_logo_header_max_width_px ?? 240,
+        )
+      : clampRentHeroLogoWidth(
+          branding.logoMaxWidthPx ?? branding.rent_logo_hero_max_width_px ?? 280,
+        );
   const shape = normalizeLogoShape(branding.logoShape ?? branding.rent_logo_shape);
   let radius = clampLogoRadius(branding.logoRadiusPx ?? branding.rent_logo_radius_px ?? 0);
   let padding = clampLogoPadding(
@@ -257,18 +274,19 @@ export function rentBrandMarkStyleVars(branding = {}) {
   const zoom = clampLogoZoom(branding.logoZoomPct ?? branding.rent_logo_zoom_pct ?? 100) / 100;
   const fit = normalizeLogoFit(branding.logoFit ?? branding.rent_logo_fit);
   const custom = branding.logoBgColor ?? branding.rent_logo_bg_color;
+  const heightCap = surface === 'header' ? 140 : 220;
+  const widthCap = surface === 'header' ? 360 : 440;
   const maxHeightCap =
     branding.maxHeightPx != null && branding.maxHeightPx !== ''
-      ? Math.max(20, Math.round(Number(branding.maxHeightPx) || 56))
+      ? Math.max(24, Math.round(Number(branding.maxHeightPx) || heightCap))
       : null;
-  let renderedHeight =
-    fit === 'contain' ? Math.min(168, Math.max(20, Math.round(height * zoom))) : height;
+  // Height / width sliders own the plate size. Zoom scales the image inside
+  // that plate so transparent PNG margins can be cropped without fighting XXL.
+  let renderedHeight = Math.min(heightCap, Math.max(24, Math.round(height)));
   if (maxHeightCap != null) renderedHeight = Math.min(renderedHeight, maxHeightCap);
   const renderedMaxW = squareish
     ? renderedHeight
-    : fit === 'contain'
-      ? Math.min(400, Math.max(60, Math.round(maxWidth * zoom)))
-      : maxWidth;
+    : Math.min(widthCap, Math.max(80, Math.round(maxWidth)));
   // Omit --rent-logo-bg when "none" so CSS fallbacks (e.g. soft plate on dark headers) work.
   const vars = {
     ['--rent-logo-h']: `${renderedHeight}px`,
@@ -279,7 +297,7 @@ export function rentBrandMarkStyleVars(branding = {}) {
     ['--rent-logo-shadow']: shadow ? '0 4px 14px rgba(15, 23, 42, 0.14)' : 'none',
     ['--rent-logo-bg-mode']: bgMode,
     ['--rent-logo-fit']: fit,
-    ['--rent-logo-zoom']: fit === 'cover' ? String(zoom) : '1',
+    ['--rent-logo-zoom']: String(zoom),
   };
   if (bgMode !== 'none') {
     vars['--rent-logo-bg'] = logoBgColor(bgMode, custom);
@@ -293,7 +311,25 @@ export function rentBrandMarkStyleVars(branding = {}) {
 export function clampRentHeaderLogoHeight(value) {
   const n = Number(value);
   if (!Number.isFinite(n)) return 40;
-  return Math.max(20, Math.min(56, Math.round(n)));
+  return Math.max(24, Math.min(140, Math.round(n)));
+}
+
+export function clampRentHeroLogoHeight(value) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return 64;
+  return Math.max(40, Math.min(220, Math.round(n)));
+}
+
+export function clampRentHeaderLogoWidth(value) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return 240;
+  return Math.max(80, Math.min(360, Math.round(n)));
+}
+
+export function clampRentHeroLogoWidth(value) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return 280;
+  return Math.max(80, Math.min(440, Math.round(n)));
 }
 
 export const RENT_LOGO_STUDIO_RESET = {
@@ -301,9 +337,11 @@ export const RENT_LOGO_STUDIO_RESET = {
   rent_logo_show_in_header: true,
   rent_logo_show_in_hero: true,
   rent_logo_height_px: 64,
-  rent_logo_header_height_px: 40,
+  rent_logo_header_height_px: 48,
   rent_logo_hero_height_px: 64,
   rent_logo_max_width_px: 240,
+  rent_logo_header_max_width_px: 240,
+  rent_logo_hero_max_width_px: 280,
   rent_logo_radius_px: 0,
   rent_logo_padding_px: 0,
   rent_logo_bg_mode: 'none',
@@ -325,8 +363,8 @@ export function rentBrandMarkProps(branding = {}) {
     hideFallbackBadge: branding.hideFallbackBadge === true || branding.logoCleared === true,
     subtitle: branding.brandSubtitle,
     logoHeightPx: branding.logoHeaderHeightPx ?? branding.logoHeightPx,
-    maxHeightPx: 56,
-    logoMaxWidthPx: branding.logoMaxWidthPx,
+    logoMaxWidthPx: branding.logoHeaderMaxWidthPx ?? branding.logoMaxWidthPx,
+    logoSurface: 'header',
     logoRadiusPx: branding.logoRadiusPx,
     logoPaddingPx: branding.logoPaddingPx,
     logoBgMode: branding.logoBgMode,

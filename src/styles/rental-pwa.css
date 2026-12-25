@@ -399,7 +399,7 @@
 }
 
 .rent-hero-brand--landing .rent-brand-mark-logo-wrap {
-  max-width: min(var(--rent-logo-max-w, 15rem), 90vw);
+  max-width: min(var(--rent-logo-max-w, 17.5rem), 90vw);
 }
 
 .rent-hero-brand--landing .rent-brand-mark-logo {
@@ -679,9 +679,10 @@
   text-align: left;
   display: inline-flex;
   align-items: center;
-  max-width: min(58vw, 17rem);
+  max-width: min(72vw, 26rem);
   min-height: 2.75rem;
   flex-shrink: 0;
+  overflow: visible;
   transition: opacity 0.15s ease;
 }
 
@@ -738,6 +739,7 @@
   width: var(--rent-logo-w, auto);
   height: var(--rent-logo-h, 4rem);
   max-width: var(--rent-logo-max-w, 15rem);
+  max-height: none;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1728,7 +1730,7 @@
 
 @media (min-width: 900px) {
   .rent-topbar-brand {
-    max-width: min(36vw, 20rem);
+    max-width: min(48vw, 26rem);
   }
 
   .rent-top-chip--menu .rent-top-chip-label {
@@ -7072,7 +7074,7 @@
 
 .rent-phone-stage--desktop .rent-app--guest .rent-topbar-brand {
   color: #1d1d1f;
-  max-width: 18rem;
+  max-width: min(42vw, 26rem);
 }
 
 .rent-phone-stage--desktop .rent-app--guest .rent-top-actions {
@@ -11405,7 +11407,10 @@
 }
 
 .rent-phone-stage:not(.rent-phone-stage--desktop) .rent-topbar--guest {
-  padding: 0.5rem 0.65rem 0.5rem;
+  min-height: 88px;
+  height: auto;
+  padding: 8px 0.65rem;
+  align-items: center;
 }
 
 .rent-phone-stage:not(.rent-phone-stage--desktop) .rent-topbar-row {
@@ -11433,7 +11438,7 @@
   top: 50%;
   transform: translate(-50%, -50%);
   z-index: 1;
-  max-width: min(58vw, 15.5rem);
+  max-width: min(55vw, 16rem);
   min-height: 2.85rem;
   justify-content: center;
 }
@@ -11485,13 +11490,16 @@
 }
 
 .rent-phone-stage:not(.rent-phone-stage--desktop) .rent-brand-mark-logo-wrap {
-  /* Honor studio max-width; only cap against the viewport so wide marks don't overflow. */
-  max-width: min(var(--rent-logo-max-w, 15rem), 72vw);
+  /* Honor studio size, with a safe mobile cap so the header never breaks. */
+  height: min(var(--rent-logo-h, 4rem), 72px);
+  max-height: 72px;
+  max-width: min(var(--rent-logo-max-w, 15rem), 55vw);
 }
 
 .rent-phone-stage:not(.rent-phone-stage--desktop) .rent-brand-mark-logo {
-  /* Use the exact studio height — the old 1.15× scale made the slider feel wrong. */
-  height: var(--rent-logo-h, 4rem);
+  height: 100%;
+  width: auto;
+  max-width: 100%;
 }
 
 .rent-phone-stage:not(.rent-phone-stage--desktop) .rent-brand-mark-name {

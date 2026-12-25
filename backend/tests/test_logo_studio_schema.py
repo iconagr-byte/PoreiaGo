@@ -32,12 +32,20 @@ class LogoStudioSchemaTests(unittest.TestCase):
             logo_show_name=False,
             logo_tagline="Ταξίδια",
             rent_logo_height_px=80,
+            rent_logo_header_height_px=128,
+            rent_logo_hero_height_px=200,
+            rent_logo_header_max_width_px=360,
+            rent_logo_hero_max_width_px=440,
+            rent_logo_zoom_pct=240,
             rent_logo_shape="circle",
         )
         patch = body.model_dump(exclude_unset=True)
         self.assertEqual(patch["logo_zoom_pct"], 150)
         self.assertEqual(patch["logo_shape"], "circle")
         self.assertEqual(patch["rent_logo_shape"], "circle")
+        self.assertEqual(patch["rent_logo_header_height_px"], 128)
+        self.assertEqual(patch["rent_logo_hero_height_px"], 200)
+        self.assertEqual(patch["rent_logo_zoom_pct"], 240)
         self.assertIn("logo_tagline", TenantSiteAppearanceResponse.model_fields)
         self.assertIn("rent_logo_url", TenantSiteAppearanceResponse.model_fields)
         self.assertIn("rent_logo_cleared", TenantSiteAppearanceResponse.model_fields)
@@ -54,7 +62,7 @@ class LogoStudioSchemaTests(unittest.TestCase):
             "logo_tagline": "  Hello  ",
         }
         _normalize_logo_studio_fields(updated)
-        self.assertEqual(updated["logo_zoom_pct"], 180)
+        self.assertEqual(updated["logo_zoom_pct"], 300)
         self.assertEqual(updated["logo_shape"], "wide")
         self.assertEqual(updated["logo_fit"], "contain")
         self.assertEqual(updated["logo_bg_mode"], "none")

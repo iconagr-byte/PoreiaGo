@@ -83,7 +83,45 @@ describe('resolveRentAppBranding logo studio', () => {
       logoFit: 'contain',
       logoZoomPct: 150,
     });
-    expect(containZoom['--rent-logo-h']).toBe('96px');
-    expect(containZoom['--rent-logo-zoom']).toBe('1');
+    expect(containZoom['--rent-logo-h']).toBe('64px');
+    expect(containZoom['--rent-logo-zoom']).toBe('1.5');
+  });
+
+  it('keeps expanded header / hero / zoom sizes instead of clamping them tiny', () => {
+    const branding = resolveRentAppBranding({
+      rent_logo_header_height_px: 128,
+      rent_logo_hero_height_px: 200,
+      rent_logo_header_max_width_px: 360,
+      rent_logo_hero_max_width_px: 440,
+      rent_logo_zoom_pct: 240,
+    });
+    expect(branding.logoHeaderHeightPx).toBe(128);
+    expect(branding.logoHeroHeightPx).toBe(200);
+    expect(branding.logoHeaderMaxWidthPx).toBe(360);
+    expect(branding.logoHeroMaxWidthPx).toBe(440);
+    expect(branding.logoZoomPct).toBe(240);
+
+    const header = rentBrandMarkStyleVars({
+      logoSurface: 'header',
+      logoHeightPx: 128,
+      logoMaxWidthPx: 360,
+      logoShape: 'frameless',
+      logoFit: 'contain',
+      logoZoomPct: 100,
+    });
+    expect(header['--rent-logo-h']).toBe('128px');
+    expect(header['--rent-logo-max-w']).toBe('360px');
+    expect(header['--rent-logo-w']).toBe('auto');
+
+    const xxlZoom = rentBrandMarkStyleVars({
+      logoSurface: 'header',
+      logoHeightPx: 128,
+      logoMaxWidthPx: 360,
+      logoShape: 'frameless',
+      logoFit: 'contain',
+      logoZoomPct: 240,
+    });
+    expect(xxlZoom['--rent-logo-h']).toBe('128px');
+    expect(xxlZoom['--rent-logo-zoom']).toBe('2.4');
   });
 });

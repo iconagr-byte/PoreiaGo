@@ -99,6 +99,8 @@ _BRAND_LOGO_PATCH_KEYS = frozenset(
         "rent_logo_header_height_px",
         "rent_logo_hero_height_px",
         "rent_logo_max_width_px",
+        "rent_logo_header_max_width_px",
+        "rent_logo_hero_max_width_px",
         "rent_logo_radius_px",
         "rent_logo_padding_px",
         "rent_logo_bg_mode",
@@ -163,7 +165,7 @@ def _normalize_logo_studio_fields(updated: dict[str, Any]) -> None:
         mode_key = f"{prefix}bg_mode"
         if zoom_key in updated:
             try:
-                updated[zoom_key] = max(80, min(180, int(updated[zoom_key])))
+                updated[zoom_key] = max(50, min(300, int(updated[zoom_key])))
             except (TypeError, ValueError):
                 updated[zoom_key] = 100
         if shape_key in updated:
@@ -197,14 +199,14 @@ def coerce_appearance_for_response(data: dict[str, Any] | None) -> dict[str, Any
     if "rent_logo_header_height_px" not in raw or raw.get("rent_logo_header_height_px") is None:
         try:
             merged["rent_logo_header_height_px"] = max(
-                20, min(56, int(merged.get("rent_logo_height_px") or 40))
+                24, min(140, int(merged.get("rent_logo_height_px") or 40))
             )
         except (TypeError, ValueError):
             merged["rent_logo_header_height_px"] = 40
     if "rent_logo_hero_height_px" not in raw or raw.get("rent_logo_hero_height_px") is None:
         try:
             merged["rent_logo_hero_height_px"] = max(
-                20, min(120, int(merged.get("rent_logo_height_px") or 64))
+                40, min(220, int(merged.get("rent_logo_height_px") or 64))
             )
         except (TypeError, ValueError):
             merged["rent_logo_hero_height_px"] = 64
@@ -326,6 +328,8 @@ DEFAULT_SITE_APPEARANCE: dict[str, Any] = {
     "rent_logo_header_height_px": 40,
     "rent_logo_hero_height_px": 64,
     "rent_logo_max_width_px": 160,
+    "rent_logo_header_max_width_px": 240,
+    "rent_logo_hero_max_width_px": 280,
     "rent_logo_radius_px": 0,
     "rent_logo_padding_px": 0,
     "rent_logo_bg_mode": "none",
@@ -776,14 +780,14 @@ class TenantSiteAppearanceService:
         try:
             if "rent_logo_height_px" in updated:
                 updated["rent_logo_height_px"] = max(
-                    20, min(120, int(updated["rent_logo_height_px"]))
+                    20, min(220, int(updated["rent_logo_height_px"]))
                 )
         except (TypeError, ValueError):
             updated["rent_logo_height_px"] = 40
         try:
             if "rent_logo_max_width_px" in updated:
                 updated["rent_logo_max_width_px"] = max(
-                    60, min(400, int(updated["rent_logo_max_width_px"]))
+                    60, min(440, int(updated["rent_logo_max_width_px"]))
                 )
         except (TypeError, ValueError):
             updated["rent_logo_max_width_px"] = 160
@@ -806,17 +810,31 @@ class TenantSiteAppearanceService:
         try:
             if "rent_logo_header_height_px" in updated:
                 updated["rent_logo_header_height_px"] = max(
-                    20, min(56, int(updated["rent_logo_header_height_px"]))
+                    24, min(140, int(updated["rent_logo_header_height_px"]))
                 )
         except (TypeError, ValueError):
             updated["rent_logo_header_height_px"] = 40
         try:
             if "rent_logo_hero_height_px" in updated:
                 updated["rent_logo_hero_height_px"] = max(
-                    20, min(120, int(updated["rent_logo_hero_height_px"]))
+                    40, min(220, int(updated["rent_logo_hero_height_px"]))
                 )
         except (TypeError, ValueError):
             updated["rent_logo_hero_height_px"] = 64
+        try:
+            if "rent_logo_header_max_width_px" in updated:
+                updated["rent_logo_header_max_width_px"] = max(
+                    80, min(360, int(updated["rent_logo_header_max_width_px"]))
+                )
+        except (TypeError, ValueError):
+            updated["rent_logo_header_max_width_px"] = 240
+        try:
+            if "rent_logo_hero_max_width_px" in updated:
+                updated["rent_logo_hero_max_width_px"] = max(
+                    80, min(440, int(updated["rent_logo_hero_max_width_px"]))
+                )
+        except (TypeError, ValueError):
+            updated["rent_logo_hero_max_width_px"] = 280
         if "hero_image_url" in patch:
             explicit_hero = str(patch.get("hero_image_url") or "").strip()
             if explicit_hero and (
@@ -834,7 +852,7 @@ class TenantSiteAppearanceService:
             updated["logo_height_px"] = 40
         try:
             if "logo_max_width_px" in updated:
-                updated["logo_max_width_px"] = max(60, min(400, int(updated["logo_max_width_px"])))
+                updated["logo_max_width_px"] = max(60, min(440, int(updated["logo_max_width_px"])))
         except (TypeError, ValueError):
             updated["logo_max_width_px"] = 180
         try:
@@ -900,6 +918,8 @@ class TenantSiteAppearanceService:
                 "logo_tagline",
                 "rent_logo_height_px",
                 "rent_logo_max_width_px",
+                "rent_logo_header_max_width_px",
+                "rent_logo_hero_max_width_px",
                 "rent_logo_radius_px",
                 "rent_logo_padding_px",
                 "rent_logo_bg_mode",

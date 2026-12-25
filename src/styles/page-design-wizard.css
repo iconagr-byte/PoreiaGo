@@ -2510,8 +2510,10 @@
   flex-direction: column;
   gap: 0.45rem;
   min-height: 4.4rem;
+  height: auto;
   padding: 0.65rem 0.75rem;
   border-radius: 12px;
+  overflow: visible;
 }
 
 .rent-logo-studio__surface > span {

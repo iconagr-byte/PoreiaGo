@@ -99,7 +99,7 @@ export function clampLogoHeight(value) {
 export function clampLogoMaxWidth(value) {
   const n = Number(value);
   if (!Number.isFinite(n)) return 180;
-  return Math.max(60, Math.min(400, Math.round(n)));
+  return Math.max(60, Math.min(440, Math.round(n)));
 }
 
 export function clampLogoRadius(value) {
@@ -117,7 +117,7 @@ export function clampLogoPadding(value) {
 export function clampLogoZoom(value) {
   const n = Number(value);
   if (!Number.isFinite(n)) return 100;
-  return Math.max(80, Math.min(180, Math.round(n)));
+  return Math.max(50, Math.min(300, Math.round(n)));
 }
 
 export function normalizeLogoBgMode(value) {
@@ -181,8 +181,8 @@ function resolveLogoBox(siteAppearance = {}, opts = {}) {
   // Contain + zoom enlarges the plate so tight logos grow instead of being cropped.
   // Cover keeps the plate and scales/crops inside it (whitespace trim).
   if (fit === 'contain' && zoom !== 1) {
-    height = Math.min(168, Math.max(20, Math.round(height * zoom)));
-    maxWidth = Math.min(400, Math.max(60, Math.round(maxWidth * zoom)));
+    height = Math.min(220, Math.max(20, Math.round(height * zoom)));
+    maxWidth = Math.min(440, Math.max(60, Math.round(maxWidth * zoom)));
   }
   if (opts.maxHeightPx != null) {
     height = Math.min(height, Math.max(20, Math.round(Number(opts.maxHeightPx) || height)));

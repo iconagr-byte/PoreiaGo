@@ -167,7 +167,8 @@ export default function RentGuestHero({
             subtitle={liveBrand?.brandSubtitle || brandSubtitle}
             variant="onDark"
             logoHeightPx={liveBrand?.logoHeroHeightPx ?? logoHeightPx}
-            logoMaxWidthPx={liveBrand?.logoMaxWidthPx ?? logoMaxWidthPx}
+            logoMaxWidthPx={liveBrand?.logoHeroMaxWidthPx ?? logoMaxWidthPx}
+            logoSurface="hero"
             logoRadiusPx={liveBrand?.logoRadiusPx ?? logoRadiusPx}
             logoPaddingPx={liveBrand?.logoPaddingPx ?? logoPaddingPx}
             logoBgMode={liveBrand?.logoBgMode || logoBgMode}
