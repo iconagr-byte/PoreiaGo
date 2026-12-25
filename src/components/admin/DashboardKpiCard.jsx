@@ -1,7 +1,8 @@
 const KPI_TONES = {
   emerald: 'dash-apple-kpi--emerald',
   sky: 'dash-apple-kpi--sky',
-  violet: 'dash-apple-kpi--slate',
+  teal: 'dash-apple-kpi--teal',
+  violet: 'dash-apple-kpi--violet',
   slate: 'dash-apple-kpi--slate',
   amber: 'dash-apple-kpi--amber',
 };
@@ -16,15 +17,22 @@ export default function DashboardKpiCard({
   tone = 'sky',
   hint,
   progress,
+  onClick,
 }) {
   const toneClass = KPI_TONES[tone] || KPI_TONES.sky;
   const ratio =
     typeof progress === 'number' && Number.isFinite(progress)
       ? Math.max(0, Math.min(1, progress))
       : null;
+  const clickable = typeof onClick === 'function';
+  const Tag = clickable ? 'button' : 'article';
 
   return (
-    <article className={`dash-apple-kpi ${toneClass}`}>
+    <Tag
+      type={clickable ? 'button' : undefined}
+      onClick={clickable ? onClick : undefined}
+      className={`dash-apple-kpi ${toneClass}${clickable ? ' dash-apple-kpi--clickable' : ''}`}
+    >
       <div className="dash-apple-kpi__top">
         <p className="dash-apple-kpi__label">{label}</p>
         {icon ? (
@@ -40,6 +48,12 @@ export default function DashboardKpiCard({
           <span style={{ width: `${Math.round(ratio * 100)}%` }} />
         </div>
       ) : null}
-    </article>
+      {clickable ? (
+        <span className="dash-apple-kpi__go" aria-hidden>
+          Άνοιγμα
+          <span className="material-symbols-outlined">chevron_right</span>
+        </span>
+      ) : null}
+    </Tag>
   );
 }

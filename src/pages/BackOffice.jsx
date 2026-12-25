@@ -23,13 +23,12 @@ import RecordCashPaymentModal from '../components/admin/RecordCashPaymentModal.j
 import FiscalMarkCell from '../components/admin/FiscalMarkCell.jsx';
 import toast, { Toaster } from 'react-hot-toast';
 import FleetLiveMapWebSocket from '../components/admin/FleetLiveMapWebSocket.jsx';
-import DriverChatDashboardWidget from '../components/admin/DriverChatDashboardWidget.jsx';
 import AdminNotificationBell from '../components/admin/AdminNotificationBell.jsx';
 import AdminMailHeaderButton from '../components/admin/AdminMailHeaderButton.jsx';
 import AdminLanguageSwitcher from '../components/admin/AdminLanguageSwitcher.jsx';
 import AdminAccountMenu from '../components/admin/AdminAccountMenu.jsx';
 import { useUiLang } from '../hooks/useUiLang.js';
-import OfficeWalletShareCard from '../components/admin/OfficeWalletShareCard.jsx';
+import AdminOverviewDashboard from '../components/admin/AdminOverviewDashboard.jsx';
 import { FleetTelemetryProvider } from '../context/FleetTelemetryContext.jsx';
 import ImpersonationBanner from '../components/admin/ImpersonationBanner.jsx';
 import SettingsHub from '../components/admin/SettingsHub.jsx';
@@ -91,7 +90,6 @@ import EmailTemplatesPage from '../components/admin/email/EmailTemplatesPage.jsx
 import OfficeSetupWizard, {
   isOfficeSetupComplete,
 } from '../components/admin/OfficeSetupWizard.jsx';
-import OfficeSetupChecklist from '../components/admin/OfficeSetupChecklist.jsx';
 import { applyStitchTemplate } from '../lib/email/stitchTemplates.js';
 import DriversHub from '../components/admin/DriversHub.jsx';
 import DriverChatInbox from '../components/admin/DriverChatInbox.jsx';
@@ -99,9 +97,7 @@ import BusSetupTools from '../components/admin/BusSetupTools.jsx';
 import LoyaltyRewardsPanel from '../components/admin/LoyaltyRewardsPanel.jsx';
 import { LOYALTY_UI_ENABLED } from '../lib/admin/loyaltyUi.js';
 import SortableSidebarNav from '../components/admin/SortableSidebarNav.jsx';
-import DashboardKpiCard from '../components/admin/DashboardKpiCard.jsx';
 import TemplateSearch from '../components/admin/TemplateSearch.jsx';
-import { avatarColorClass } from '../lib/admin/avatarColors.js';
 import { computeDashboardKpis } from '../lib/admin/dashboardKpis.js';
 import '../styles/dashboard-apple.css';
 import {
@@ -159,23 +155,6 @@ class FleetLiveMapSafe extends React.Component {
     }
     return <FleetLiveMapWebSocket />;
   }
-}
-
-function bookingStatusBadgeClass(status) {
-  const s = String(status || '').toLowerCase();
-  if (s.includes('επιβεβ') || s.includes('confirm')) {
-    return 'bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200/80';
-  }
-  if (s.includes('εκκρεμ') || s.includes('pending')) {
-    return 'bg-amber-50 text-amber-900 ring-1 ring-amber-200/80';
-  }
-  if (s.includes('ολοκληρ') || s.includes('complete') || s.includes('checked')) {
-    return 'bg-sky-50 text-sky-900 ring-1 ring-sky-200/80';
-  }
-  if (s.includes('ακυρ') || s.includes('cancel')) {
-    return 'bg-rose-50 text-rose-800 ring-1 ring-rose-200/80';
-  }
-  return 'bg-slate-100 text-slate-700 ring-1 ring-slate-200/80';
 }
 
 export default function BackOffice() {
@@ -968,473 +947,48 @@ export default function BackOffice() {
     if (!officeModulesReady) {
       return <div className="min-h-[40vh]" aria-busy="true" />;
     }
-    if (rentOnly) {
-      return (
-        <div className="dash-apple-shell pb-2">
-          <header className="dash-apple-hero">
-            <h2 className="dash-apple-title">Ενοικιάσεις</h2>
-            <p className="dash-apple-subtitle">
-              Στόλος, κρατήσεις και check-in — με μια ματιά
-            </p>
-          </header>
-
-          {!showOfficeSetup ? (
-            <OfficeSetupChecklist
-              rentEnabled
-              fleetCount={Array.isArray(fleetVehicles) ? fleetVehicles.length : 0}
-              onOpenDomain={() => {
-                setSettingsSubTab('domain');
-                setActiveTab('settings');
-              }}
-              onOpenPayments={() => {
-                setSettingsSubTab('payments');
-                setActiveTab('settings');
-              }}
-              onOpenAppearance={() => {
-                setSettingsSubTab('domain');
-                setActiveTab('settings');
-              }}
-              onOpenFleet={() => setActiveTab('fleet_rental')}
-            />
-          ) : null}
-
-          <div className="dash-apple-kpi-grid">
-            <DashboardKpiCard
-              label="Οχήματα"
-              value={rentSummary?.vehicles_total ?? '—'}
-              icon="directions_car"
-              tone="emerald"
-            />
-            <DashboardKpiCard
-              label="Διαθέσιμα"
-              value={rentSummary?.available ?? '—'}
-              icon="check_circle"
-              tone="emerald"
-            />
-            <DashboardKpiCard
-              label="Σε ενοικίαση"
-              value={rentSummary?.rented ?? '—'}
-              icon="key"
-              tone="sky"
-            />
-            <DashboardKpiCard
-              label="Ενεργές κρατήσεις"
-              value={rentSummary?.active_bookings ?? '—'}
-              icon="event"
-              tone="amber"
-            />
-          </div>
-
-          <section className="dash-apple-panel">
-            <div className="dash-apple-panel__head">
-              <div>
-                <h3 className="dash-apple-panel__title">Γρήγορες ενέργειες</h3>
-                <p className="dash-apple-panel__meta">
-                  Desk, χάρτης και πελάτες — χωρίς εκδρομές λεωφορείου
-                </p>
-              </div>
-            </div>
-            <div className="flex flex-wrap gap-2.5 p-5 sm:p-6">
-              <button
-                type="button"
-                onClick={() => {
-                  setFleetRentalTab('clients');
-                  setActiveTab('fleet_rental');
-                }}
-                className="dash-apple-btn dash-apple-btn--primary"
-              >
-                <span className="material-symbols-outlined">car_rental</span>
-                Desk ενοικιάσεων
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab('fleet_live_map')}
-                className="dash-apple-btn dash-apple-btn--ghost"
-              >
-                <span className="material-symbols-outlined">map</span>
-                Ζωντανός χάρτης
-              </button>
-              <button
-                type="button"
-                onClick={goToCustomersHome}
-                className="dash-apple-btn dash-apple-btn--ghost"
-              >
-                <span className="material-symbols-outlined">group</span>
-                Πελάτες
-              </button>
-            </div>
-          </section>
-        </div>
-      );
-    }
 
     return (
-    <div className="dash-apple-shell pb-2">
-      <header className="dash-apple-hero">
-        <h2 className="dash-apple-title">Επισκόπηση</h2>
-        <p className="dash-apple-subtitle">Έσοδα, στόλος και κρατήσεις — με μια ματιά</p>
-      </header>
-
-      {!showOfficeSetup ? (
-        <OfficeSetupChecklist
-          rentEnabled={false}
-          fleetCount={Array.isArray(fleetVehicles) ? fleetVehicles.length : 0}
-          onOpenDomain={() => {
-            setSettingsSubTab('domain');
-            setActiveTab('settings');
-          }}
-          onOpenPayments={() => {
-            setSettingsSubTab('payments');
-            setActiveTab('settings');
-          }}
-          onOpenAppearance={() => {
-            setSettingsSubTab('domain');
-            setActiveTab('settings');
-          }}
-          onOpenFleet={() => setActiveTab('fleet')}
-        />
-      ) : null}
-
-      <div className="dash-apple-kpi-grid">
-        <DashboardKpiCard
-          label="Συνολικά έσοδα"
-          value={dashboardKpis.totalRevenue}
-          icon="payments"
-          tone="emerald"
-          hint={
-            dashboardKpis.bookingCount
-              ? `${dashboardKpis.bookingCount} ${dashboardKpis.bookingCount === 1 ? 'κράτηση' : 'κρατήσεις'}`
-              : 'Χωρίς κρατήσεις ακόμα'
-          }
-        />
-        <DashboardKpiCard
-          label="Ενεργές κρατήσεις"
-          value={dashboardKpis.activeBookings}
-          icon="confirmation_number"
-          tone="sky"
-          hint="Ενεργές αυτή τη στιγμή"
-        />
-        <DashboardKpiCard
-          label="Στόλος ενεργός"
-          value={dashboardKpis.fleetStatus}
-          icon="directions_bus"
-          tone="slate"
-          hint={
-            dashboardKpis.fleetTotal
-              ? `${dashboardKpis.fleetActive} από ${dashboardKpis.fleetTotal} οχήματα`
-              : 'Χωρίς οχήματα στον στόλο'
-          }
-          progress={
-            dashboardKpis.fleetTotal
-              ? dashboardKpis.fleetActive / dashboardKpis.fleetTotal
-              : undefined
-          }
-        />
-        <DashboardKpiCard
-          label="Αναχωρήσεις σήμερα"
-          value={dashboardKpis.todayDepartures}
-          icon="schedule"
-          tone="amber"
-          hint={dashboardKpis.todayDepartures ? 'Σημερινά δρομολόγια' : 'Καμία αναχώρηση σήμερα'}
-        />
-      </div>
-
-      <div className="dash-apple-split">
-        <OfficeWalletShareCard />
-        <DriverChatDashboardWidget
-          onOpenInbox={() => setActiveTab('driver_chat')}
-          onOpenLiveMap={() => setActiveTab('fleet_live_map')}
-        />
-      </div>
-
-      <section className="dash-apple-panel mb-4">
-        <div className="dash-apple-panel__head">
-          <div>
-            <h3 className="dash-apple-panel__title">Στόλος γραφείου</h3>
-            <p className="dash-apple-panel__meta">
-              {fleetVehicles.length
-                ? `${fleetVehicles.length} οχήματα από τις ρυθμίσεις στόλου`
-                : 'Χωρίς οχήματα — πρόσθεσε από Διαχείριση στόλου'}
-            </p>
-          </div>
-          <button type="button" onClick={() => setActiveTab('fleet')} className="dash-apple-link">
-            Διαχείριση
-            <span aria-hidden>→</span>
-          </button>
-        </div>
-        {fleetVehicles.length === 0 ? (
-          <div className="dash-apple-empty">
-            <span className="material-symbols-outlined">directions_bus</span>
-            <p className="dash-apple-empty__title">Δεν υπάρχουν οχήματα στον στόλο</p>
-            <p className="dash-apple-empty__meta">
-              Πρόσθεσε λεωφορείο ή van για να ξεκινήσεις.
-            </p>
-            <button
-              type="button"
-              onClick={() => {
-                setActiveTab('fleet');
-                setAddVehicleOpen(true);
-              }}
-              className="dash-apple-btn dash-apple-btn--primary mt-4"
-            >
-              <span className="material-symbols-outlined">add</span>
-              Νέο όχημα
-            </button>
-          </div>
-        ) : (
-          <>
-          <ul className="md:hidden">
-            {fleetVehicles.slice(0, 8).map((v) => {
-              const status =
-                v.service_status === 'Urgent'
-                  ? { label: 'Σε service', tone: 'urgent' }
-                  : v.service_status === 'Warning'
-                    ? { label: 'Προειδοποίηση', tone: 'warn' }
-                    : { label: 'Ενεργό', tone: 'ok' };
-              const name = `${v.make || ''} ${v.model || ''}`.trim() || '—';
-              return (
-                <li key={v.id} className="border-b border-black/[0.04] last:border-b-0">
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab('fleet')}
-                    className="w-full px-4 py-3.5 text-left"
-                  >
-                    <p className="font-semibold tracking-tight text-[#0f172a] leading-snug">{name}</p>
-                    <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5">
-                      <span className="dash-apple-plate">{v.plate_number || '—'}</span>
-                      <span className={`dash-apple-status dash-apple-status--${status.tone}`}>{status.label}</span>
-                      <span className="ml-auto dash-apple-mileage text-sm">
-                        {Number(v.current_odometer || 0).toLocaleString('el-GR')} χλμ
-                      </span>
-                    </div>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-          <div className="hidden md:block overflow-x-auto">
-            <table className="dash-apple-table">
-              <thead>
-                <tr>
-                  <th>Όχημα</th>
-                  <th>Πινακίδα</th>
-                  <th>Κατάσταση</th>
-                  <th className="text-right">Χλμ.</th>
-                </tr>
-              </thead>
-              <tbody>
-                {fleetVehicles.slice(0, 8).map((v) => {
-                  const status =
-                    v.service_status === 'Urgent'
-                      ? { label: 'Σε service', tone: 'urgent' }
-                      : v.service_status === 'Warning'
-                        ? { label: 'Προειδοποίηση', tone: 'warn' }
-                        : { label: 'Ενεργό', tone: 'ok' };
-                  const name = `${v.make || ''} ${v.model || ''}`.trim() || '—';
-                  return (
-                    <tr key={v.id} onClick={() => setActiveTab('fleet')}>
-                      <td>
-                        <span className="dash-apple-vehicle">
-                          <span className="dash-apple-vehicle__icon" aria-hidden>
-                            <span className="material-symbols-outlined">directions_bus</span>
-                          </span>
-                          <span className="dash-apple-vehicle__name">{name}</span>
-                        </span>
-                      </td>
-                      <td>
-                        <span className="dash-apple-plate">{v.plate_number || '—'}</span>
-                      </td>
-                      <td>
-                        <span className={`dash-apple-status dash-apple-status--${status.tone}`}>
-                          {status.label}
-                        </span>
-                      </td>
-                      <td className="text-right dash-apple-mileage">
-                        {Number(v.current_odometer || 0).toLocaleString('el-GR')}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-          </>
-        )}
-      </section>
-
-      <section className="dash-apple-panel">
-        <div className="dash-apple-panel__head">
-          <div>
-            <h3 className="dash-apple-panel__title">Πρόσφατες κρατήσεις</h3>
-            <p className="dash-apple-panel__meta">
-              {bookings.length} {bookings.length === 1 ? 'κράτηση' : 'κρατήσεις'}
-              <span className="hidden sm:inline"> · διπλό κλικ για λεπτομέρειες</span>
-            </p>
-          </div>
-          <button type="button" onClick={goToBookingsHome} className="dash-apple-link">
-            Όλες
-            <span className="material-symbols-outlined">chevron_right</span>
-          </button>
-        </div>
-        {bookings.length === 0 ? (
-          <div className="dash-apple-empty">
-            <span className="material-symbols-outlined">confirmation_number</span>
-            <p className="dash-apple-empty__title">Δεν υπάρχουν κρατήσεις ακόμα</p>
-            <p className="dash-apple-empty__meta">Οι νέες κρατήσεις θα εμφανιστούν εδώ.</p>
-          </div>
-        ) : (
-          <>
-          <ul className="md:hidden">
-            {bookings.slice(0, 8).map((booking) => {
-              const crm = getCustomerByEmail(booking.email, CUSTOMER_SERVICE_BUSES);
-              const customer =
-                preferDisplayName(crm?.name, booking.customerName || booking.user) || '—';
-              const route = booking.tripTitle || booking.trip || '—';
-              const amount = booking.amount || (booking.seats ? booking.seats.length * 45 : 45);
-              const balanceDue =
-                Number(booking.balanceDue) ||
-                Math.max(0, Number(booking.price || amount) - Number(booking.amountPaid || 0));
-              const showCash = canRecordCashPayment(booking);
-              return (
-                <li key={booking.id} className="border-b border-black/[0.04] px-4 py-3.5 last:border-b-0">
-                  <button
-                    type="button"
-                    onClick={() => openBookingTicket(booking)}
-                    className="w-full text-left"
-                  >
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <p className="font-semibold tracking-tight text-[#1d1d1f] truncate">{customer}</p>
-                        <p className="mt-0.5 text-sm text-[#6e6e73] truncate">{route}</p>
-                      </div>
-                      <span className="shrink-0 font-semibold tabular-nums tracking-tight text-[#1d1d1f]">
-                        €{Number(amount).toFixed(2)}
-                      </span>
-                    </div>
-                    <div className="mt-2 flex flex-wrap items-center gap-2">
-                      <span className="font-mono text-xs font-semibold text-[#0071e3]">{booking.id}</span>
-                      <span className="text-xs text-[#6e6e73]">{booking.date}</span>
-                      <span
-                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold rounded-full tracking-tight ${bookingStatusBadgeClass(booking.status)}`}
-                      >
-                        {booking.status}
-                      </span>
-                    </div>
-                  </button>
-                  {showCash ? (
-                    <button
-                      type="button"
-                      onClick={() => setCashPaymentBooking(booking)}
-                      className="dash-apple-btn dash-apple-btn--ghost mt-2 !py-1.5 !px-2.5 !text-[11px]"
-                      title={`Καταχώρηση μετρητών · υπόλοιπο €${balanceDue.toFixed(2)}`}
-                    >
-                      <span className="material-symbols-outlined">payments</span>
-                      Μετρητά
-                    </button>
-                  ) : null}
-                </li>
-              );
-            })}
-          </ul>
-          <div className="hidden md:block overflow-x-auto">
-            <table className="dash-apple-table" style={{ minWidth: 880 }}>
-              <thead>
-                <tr>
-                  <th>ID</th>
-                  <th>Πελάτης</th>
-                  <th>Δρομολόγιο</th>
-                  <th>Ημερομηνία</th>
-                  <th>Κατάσταση</th>
-                  <th>MARK</th>
-                  <th style={{ textAlign: 'right' }}>Ποσό</th>
-                  <th style={{ textAlign: 'right' }}>Ενέργειες</th>
-                </tr>
-              </thead>
-              <tbody>
-                {bookings.slice(0, 8).map((booking) => {
-                  const crm = getCustomerByEmail(booking.email, CUSTOMER_SERVICE_BUSES);
-                  const customer =
-                    preferDisplayName(crm?.name, booking.customerName || booking.user) || '—';
-                  const route = booking.tripTitle || booking.trip || '—';
-                  const amount = booking.amount || (booking.seats ? booking.seats.length * 45 : 45);
-                  const balanceDue =
-                    Number(booking.balanceDue) ||
-                    Math.max(0, Number(booking.price || amount) - Number(booking.amountPaid || 0));
-                  const showCash = canRecordCashPayment(booking);
-                  return (
-                    <tr
-                      key={booking.id}
-                      onDoubleClick={() => openBookingTicket(booking)}
-                      title="Διπλό κλικ για λεπτομέρειες κράτησης"
-                    >
-                      <td>
-                        <span className="font-mono text-[0.84rem] font-semibold text-[#0071e3] tracking-tight">
-                          {booking.id}
-                        </span>
-                      </td>
-                      <td>
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <div
-                            className={`w-8 h-8 rounded-full flex items-center justify-center text-[11px] font-bold shrink-0 ring-1 ${avatarColorClass(customer)}`}
-                          >
-                            {customer.substring(0, 2).toUpperCase()}
-                          </div>
-                          <span className="font-medium text-[#1d1d1f] truncate tracking-tight">
-                            {customer}
-                          </span>
-                        </div>
-                      </td>
-                      <td>
-                        <span className="block truncate text-[#1d1d1f] tracking-tight" title={route}>
-                          {route}
-                        </span>
-                      </td>
-                      <td className="whitespace-nowrap text-[#6e6e73] tracking-tight">
-                        {booking.date}
-                      </td>
-                      <td className="whitespace-nowrap">
-                        <span
-                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold rounded-full tracking-tight ${bookingStatusBadgeClass(booking.status)}`}
-                        >
-                          <span className="w-1.5 h-1.5 rounded-full bg-current opacity-70 shrink-0" />
-                          {booking.status}
-                        </span>
-                      </td>
-                      <td className="whitespace-nowrap">
-                        <FiscalMarkCell booking={booking} compact />
-                      </td>
-                      <td className="whitespace-nowrap text-right font-semibold tabular-nums tracking-tight text-[#1d1d1f]">
-                        €{Number(amount).toFixed(2)}
-                      </td>
-                      <td className="whitespace-nowrap text-right">
-                        {showCash ? (
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setCashPaymentBooking(booking);
-                            }}
-                            className="dash-apple-btn dash-apple-btn--ghost !py-1.5 !px-2.5 !text-[11px]"
-                            title={`Καταχώρηση μετρητών · υπόλοιπο €${balanceDue.toFixed(2)}`}
-                          >
-                            <span className="material-symbols-outlined">payments</span>
-                            Μετρητά
-                          </button>
-                        ) : (
-                          <span className="text-xs text-[#c7c7cc]">—</span>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-          </>
-        )}
-      </section>
-    </div>
-  );
+      <AdminOverviewDashboard
+        rentOnly={rentOnly}
+        rentMenuVisible={rentMenuVisible}
+        rentSummary={rentSummary}
+        dashboardKpis={dashboardKpis}
+        trips={trips}
+        bookings={bookings}
+        fleetVehicles={fleetVehicles}
+        showOfficeSetup={showOfficeSetup}
+        onOpenTab={setActiveTab}
+        onOpenBookings={goToBookingsHome}
+        onOpenBooking={openBookingTicket}
+        onNewTrip={() =>
+          navigate('/admin/trips/new', { state: { market: routesMarket, activeTab: 'routes' } })
+        }
+        onNewVehicle={() => {
+          setActiveTab('fleet');
+          setAddVehicleOpen(true);
+        }}
+        onOpenTrip={(trip) => navigate(`/admin/trips/${trip.id}`)}
+        onOpenRentDesk={() => {
+          setFleetRentalTab('clients');
+          setActiveTab('fleet_rental');
+        }}
+        onOpenCustomers={goToCustomersHome}
+        onOpenDomain={() => {
+          setSettingsSubTab('domain');
+          setActiveTab('settings');
+        }}
+        onOpenPayments={() => {
+          setSettingsSubTab('payments');
+          setActiveTab('settings');
+        }}
+        onRecordCash={setCashPaymentBooking}
+        resolveCustomerName={(booking) => {
+          const crm = getCustomerByEmail(booking.email, CUSTOMER_SERVICE_BUSES);
+          return preferDisplayName(crm?.name, booking.customerName || booking.user) || '—';
+        }}
+      />
+    );
   };
 
   const renderRoutes = () => {
