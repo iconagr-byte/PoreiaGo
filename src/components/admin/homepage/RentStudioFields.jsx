@@ -248,6 +248,7 @@ export function RentHeroStudioFields({ form, setForm, saving = false }) {
       <p className="pdw-builder__subhead">Φωτογραφίες hero</p>
       <PageSliderEditor
         page="rent"
+        compact
         enabled={Boolean(form.rent_slider_enabled)}
         autoplay={form.rent_slider_autoplay !== false}
         intervalSec={form.rent_slider_interval_sec}

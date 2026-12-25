@@ -1801,8 +1801,29 @@
   -webkit-line-clamp: 3;
 }
 
+.pdw-builder__panel.is-studio {
+  min-width: 0;
+  max-width: 100%;
+}
+
 .pdw-builder__panel.is-studio .pdw-builder__body {
-  padding-top: 0.55rem;
+  padding: 0.7rem 1rem 1.2rem;
+  min-width: 0;
+}
+
+.pdw-builder__panel.is-studio .pdw-builder__studio-intro,
+.pdw-builder__panel.is-studio .pdw-builder__tabs,
+.pdw-builder__panel.is-studio .pdw-builder__field,
+.pdw-builder__panel.is-studio .rent-logo-studio,
+.pdw-builder__panel.is-studio .pdw-picker {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.pdw-builder__panel.is-studio .pdw-builder__tab {
+  min-width: 0;
+  white-space: normal;
+  line-height: 1.25;
 }
 
 .pdw-picker__selected-desc {

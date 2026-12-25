@@ -30,6 +30,7 @@ export default defineConfig({
       'src/lib/admin/dashboardAgenda.test.js',
       'src/lib/admin/fleetVehiclePhoto.test.js',
       'src/components/admin/AdminAccountMenu.test.js',
+      'src/components/admin/homepage/pageStudioDrawerLayout.test.js',
     ],
   },
 });

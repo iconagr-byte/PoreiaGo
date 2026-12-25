@@ -534,7 +534,7 @@ function PreviewBuilderStudio({
   );
 
   return createPortal(
-    <div className={`sf-studio${peeking ? ' is-peek' : ''}`} role="presentation">
+    <div className={`sf-studio pstudio-drawer${peeking ? ' is-peek' : ''}`} role="presentation">
       {peeking ? null : (
         <button
           type="button"

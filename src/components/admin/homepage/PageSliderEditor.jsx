@@ -12,6 +12,7 @@ import {
   normalizeSliderSlides,
 } from '../../../lib/homepage/pageSlider.js';
 import { resolveSiteAssetUrl } from '../../../services/siteAppearanceApi.js';
+import '../../../styles/page-slider-editor.css';
 
 const TABS = [
   { id: 'slides', label: 'Διαφάνειες', icon: 'photo_library' },
@@ -32,6 +33,8 @@ export default function PageSliderEditor({
   onChange,
   saving,
   onSave,
+  /** Stack controls for the narrow Page Studio drawer. */
+  compact = false,
 } = {}) {
   const [uploadingId, setUploadingId] = useState('');
   const [tab, setTab] = useState('slides');
@@ -172,12 +175,9 @@ export default function PageSliderEditor({
   };
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div
-          className="inline-flex rounded-2xl border border-black/[0.06] bg-slate-100/80 p-1 gap-0.5"
-          role="tablist"
-        >
+    <div className={`page-slider-editor${compact ? ' is-compact' : ''}`}>
+      <div className="page-slider-editor__toolbar">
+        <div className="page-slider-editor__tabs" role="tablist">
           {TABS.map((t) => (
             <button
               key={t.id}
@@ -185,13 +185,11 @@ export default function PageSliderEditor({
               role="tab"
               aria-selected={tab === t.id}
               onClick={() => setTab(t.id)}
-              className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition ${
-                tab === t.id
-                  ? 'bg-white text-slate-900 shadow-sm'
-                  : 'text-slate-500 hover:text-slate-800'
-              }`}
+              className={`page-slider-editor__tab${tab === t.id ? ' is-active' : ''}`}
             >
-              <span className="material-symbols-outlined text-[16px]">{t.icon}</span>
+              {compact ? null : (
+                <span className="material-symbols-outlined">{t.icon}</span>
+              )}
               {t.label}
             </button>
           ))}
@@ -200,7 +198,7 @@ export default function PageSliderEditor({
           type="button"
           disabled={saving}
           onClick={onSave}
-          className="inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-bold bg-gray-900 text-white disabled:opacity-60"
+          className="page-slider-editor__save"
         >
           {saving ? 'Αποθήκευση…' : 'Αποθήκευση slider'}
         </button>
@@ -208,7 +206,7 @@ export default function PageSliderEditor({
 
       {tab === 'slides' ? (
         <div
-          className="space-y-4"
+          className="page-slider-editor__slides"
           onDragEnter={(e) => {
             e.preventDefault();
             if (![...(e.dataTransfer?.types || [])].includes('Files')) return;
@@ -230,8 +228,8 @@ export default function PageSliderEditor({
           }}
           onDrop={onDropFiles}
         >
-          <div className="grid sm:grid-cols-3 gap-3">
-            <label className="flex items-center gap-3 rounded-2xl border border-black/[0.06] bg-slate-50 px-4 py-3">
+          <div className="page-slider-editor__meta">
+            <label className="page-slider-editor__toggle">
               <input
                 type="checkbox"
                 checked={Boolean(enabled)}
@@ -239,24 +237,24 @@ export default function PageSliderEditor({
                 className="rounded border-gray-300"
               />
               <span>
-                <span className="font-bold text-gray-900 block text-sm">Ενεργό στο hero</span>
-                <span className="text-xs text-gray-500">Αντικαθιστά τη σταθερή φωτογραφία</span>
+                <span className="page-slider-editor__toggle-title">Ενεργό στο hero</span>
+                <span className="page-slider-editor__toggle-hint">Αντικαθιστά τη σταθερή φωτογραφία</span>
               </span>
             </label>
-            <div className="rounded-2xl border border-black/[0.06] bg-slate-50 px-4 py-3 flex items-center justify-between gap-2">
+            <div className="page-slider-editor__count">
               <div>
-                <p className="font-bold text-gray-900 text-sm">
+                <p className="page-slider-editor__count-title">
                   {list.length} / {PAGE_SLIDER_MAX_SLIDES} διαφάνειες
                 </p>
-                <p className="text-xs text-gray-500">Drag & drop · reorder · SEO alt</p>
+                <p className="page-slider-editor__count-hint">Σύρε για σειρά · alt για SEO</p>
               </div>
               <span className="material-symbols-outlined text-slate-400">view_carousel</span>
             </div>
-            <div className="flex flex-wrap gap-2 items-center justify-end sm:justify-start">
+            <div className="page-slider-editor__actions">
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-bold text-white"
+                className="page-slider-editor__btn page-slider-editor__btn--upload"
                 style={{ background: accentColor }}
               >
                 <span className="material-symbols-outlined text-[18px]">upload</span>
@@ -265,7 +263,7 @@ export default function PageSliderEditor({
               <button
                 type="button"
                 onClick={() => addSlide()}
-                className="inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-bold border border-slate-200 text-slate-800 hover:bg-slate-50"
+                className="page-slider-editor__btn page-slider-editor__btn--ghost"
               >
                 <span className="material-symbols-outlined text-[18px]">add</span>
                 Κενή
@@ -286,30 +284,24 @@ export default function PageSliderEditor({
           </div>
 
           {!list.length ? (
-            <div
-              className={`relative rounded-2xl border-2 border-dashed px-6 py-14 text-center transition ${
-                dragOver
-                  ? 'border-sky-400 bg-sky-50 ring-4 ring-sky-400/20'
-                  : 'border-gray-300 bg-white'
-              }`}
-            >
+            <div className={`page-slider-editor__drop${dragOver ? ' is-over' : ''}`}>
               <span className="material-symbols-outlined text-4xl text-gray-300">cloud_upload</span>
-              <p className="mt-3 font-bold text-gray-900">Σύρε εικόνες εδώ (Soliloquy-style)</p>
-              <p className="mt-1 text-sm text-gray-500 max-w-md mx-auto">
+              <p className="page-slider-editor__drop-title">Σύρε εικόνες εδώ ή πάτα για ανέβασμα</p>
+              <p className="page-slider-editor__drop-hint">
                 Πολλαπλά αρχεία JPG / PNG / WebP · αυτόματη δημιουργία διαφανειών · μέχρι{' '}
                 {PAGE_SLIDER_MAX_SLIDES}.
               </p>
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="mt-5 inline-flex items-center gap-1.5 rounded-full px-5 py-2.5 text-sm font-bold text-white"
-                style={{ background: accentColor }}
+                className="page-slider-editor__btn page-slider-editor__btn--upload"
+                style={{ background: accentColor, marginTop: '1.15rem' }}
               >
                 Επίλεξε από τον υπολογιστή
               </button>
             </div>
           ) : (
-            <ul className="space-y-3">
+            <ul className="page-slider-editor__slide-list">
               {dragOver ? (
                 <li className="rounded-2xl border-2 border-dashed border-sky-400 bg-sky-50 px-4 py-6 text-center text-sm font-bold text-sky-800">
                   Άφησε για προσθήκη νέων διαφανειών
@@ -339,13 +331,11 @@ export default function PageSliderEditor({
                       reorderSlide(from, slide.id);
                       setDragSlideId('');
                     }}
-                    className={`rounded-2xl border bg-white shadow-sm overflow-hidden transition ${
-                      dragSlideId === slide.id
-                        ? 'opacity-60 border-sky-300'
-                        : 'border-black/[0.06]'
+                    className={`page-slider-editor__slide${
+                      dragSlideId === slide.id ? ' is-dragging' : ''
                     }`}
                   >
-                    <div className="grid lg:grid-cols-[10rem_1fr_auto] gap-3 p-3 items-center">
+                    <div className="page-slider-editor__slide-main">
                       <div className="relative h-28 rounded-xl overflow-hidden bg-slate-100 border border-dashed border-gray-200">
                         {preview ? (
                           <img
@@ -393,7 +383,7 @@ export default function PageSliderEditor({
                         </div>
                       </div>
 
-                      <div className="flex flex-wrap gap-1.5 justify-end">
+                      <div className="page-slider-editor__slide-actions">
                         <label className="inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-bold cursor-pointer hover:bg-slate-50">
                           <span className="material-symbols-outlined text-[16px]">image</span>
                           {uploadingId === slide.id ? '…' : 'Εικόνα'}
@@ -443,52 +433,48 @@ export default function PageSliderEditor({
                     </div>
 
                     {open ? (
-                      <div className="border-t border-black/[0.04] bg-slate-50/60 p-4 grid sm:grid-cols-2 gap-3">
-                        <label className="block text-sm sm:col-span-2">
+                      <div className="page-slider-editor__slide-fields">
+                        <label className="page-slider-editor__field page-slider-editor__field--full">
                           <span className="font-bold text-gray-700">Τίτλος</span>
                           <input
-                            className="mt-1 w-full rounded-xl border px-3 py-2 bg-white"
                             value={slide.title}
                             onChange={(e) => setSlide(slide.id, { title: e.target.value })}
                             placeholder={isRent ? 'π.χ. Καλοκαιρινές προσφορές' : 'π.χ. Σαντορίνη'}
                           />
                         </label>
-                        <label className="block text-sm sm:col-span-2">
+                        <label className="page-slider-editor__field page-slider-editor__field--full">
                           <span className="font-bold text-gray-700">Caption / υπότιτλος</span>
                           <textarea
-                            className="mt-1 w-full rounded-xl border px-3 py-2 bg-white min-h-[4.5rem]"
+                            className="min-h-[4.5rem]"
                             value={slide.subtitle}
                             onChange={(e) => setSlide(slide.id, { subtitle: e.target.value })}
                           />
                         </label>
-                        <label className="block text-sm sm:col-span-2">
+                        <label className="page-slider-editor__field page-slider-editor__field--full">
                           <span className="font-bold text-gray-700">Alt text (SEO / accessibility)</span>
                           <input
-                            className="mt-1 w-full rounded-xl border px-3 py-2 bg-white"
                             value={slide.alt}
                             onChange={(e) => setSlide(slide.id, { alt: e.target.value })}
                             placeholder="Περιγραφή εικόνας για Google & screen readers"
                           />
                         </label>
-                        <label className="block text-sm">
+                        <label className="page-slider-editor__field">
                           <span className="font-bold text-gray-700">Κουμπί CTA</span>
                           <input
-                            className="mt-1 w-full rounded-xl border px-3 py-2 bg-white"
                             value={slide.cta_label}
                             onChange={(e) => setSlide(slide.id, { cta_label: e.target.value })}
                             placeholder="π.χ. Κράτηση"
                           />
                         </label>
-                        <label className="block text-sm">
+                        <label className="page-slider-editor__field">
                           <span className="font-bold text-gray-700">Σύνδεσμος (URL)</span>
                           <input
-                            className="mt-1 w-full rounded-xl border px-3 py-2 bg-white"
                             value={slide.cta_href}
                             onChange={(e) => setSlide(slide.id, { cta_href: e.target.value })}
                             placeholder={isRent ? '/wallet?tab=rentals' : '#trips'}
                           />
                         </label>
-                        <label className="flex items-center gap-2 text-sm sm:col-span-2">
+                        <label className="page-slider-editor__field page-slider-editor__field--full flex items-center gap-2">
                           <input
                             type="checkbox"
                             checked={Boolean(slide.link_new_tab)}
@@ -497,22 +483,20 @@ export default function PageSliderEditor({
                           />
                           <span className="font-bold text-gray-700">Άνοιγμα συνδέσμου σε νέα καρτέλα</span>
                         </label>
-                        <label className="block text-sm">
+                        <label className="page-slider-editor__field">
                           <span className="font-bold text-gray-700">Προγραμματισμός από</span>
                           <input
                             type="datetime-local"
-                            className="mt-1 w-full rounded-xl border px-3 py-2 bg-white"
                             value={toLocalInput(slide.schedule_start)}
                             onChange={(e) =>
                               setSlide(slide.id, { schedule_start: fromLocalInput(e.target.value) })
                             }
                           />
                         </label>
-                        <label className="block text-sm">
+                        <label className="page-slider-editor__field">
                           <span className="font-bold text-gray-700">Προγραμματισμός έως</span>
                           <input
                             type="datetime-local"
-                            className="mt-1 w-full rounded-xl border px-3 py-2 bg-white"
                             value={toLocalInput(slide.schedule_end)}
                             onChange={(e) =>
                               setSlide(slide.id, { schedule_end: fromLocalInput(e.target.value) })
@@ -530,9 +514,9 @@ export default function PageSliderEditor({
       ) : null}
 
       {tab === 'config' ? (
-        <div className="space-y-4">
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
-            <label className="flex items-center gap-3 rounded-2xl border border-black/[0.06] bg-slate-50 px-4 py-3">
+        <div className="page-slider-editor__config">
+          <div className="page-slider-editor__config-grid">
+            <label className="page-slider-editor__toggle">
               <input
                 type="checkbox"
                 checked={autoplay !== false}
@@ -540,25 +524,23 @@ export default function PageSliderEditor({
                 className="rounded border-gray-300"
               />
               <span>
-                <span className="font-bold text-gray-900 block text-sm">Αυτόματη εναλλαγή</span>
-                <span className="text-xs text-gray-500">Autoplay</span>
+                <span className="page-slider-editor__toggle-title">Αυτόματη εναλλαγή</span>
+                <span className="page-slider-editor__toggle-hint">Αυτόματη αλλαγή διαφανειών</span>
               </span>
             </label>
-            <label className="block rounded-2xl border border-black/[0.06] bg-slate-50 px-4 py-3">
-              <span className="font-bold text-gray-900 text-sm">Διάστημα (δευτ.)</span>
+            <label className="page-slider-editor__setting">
+              <span className="page-slider-editor__setting-title">Διάστημα (δευτ.)</span>
               <input
                 type="number"
                 min={3}
                 max={20}
-                className="mt-1 w-full rounded-xl border px-3 py-2 text-sm bg-white"
                 value={clampSliderIntervalSec(intervalSec)}
                 onChange={(e) => update({ interval_sec: clampSliderIntervalSec(e.target.value) })}
               />
             </label>
-            <label className="block rounded-2xl border border-black/[0.06] bg-slate-50 px-4 py-3">
-              <span className="font-bold text-gray-900 text-sm">Μετάβαση</span>
+            <label className="page-slider-editor__setting">
+              <span className="page-slider-editor__setting-title">Μετάβαση</span>
               <select
-                className="mt-1 w-full rounded-xl border px-3 py-2 text-sm bg-white"
                 value={opts.transition}
                 onChange={(e) => setOpts({ transition: e.target.value })}
               >
@@ -569,10 +551,9 @@ export default function PageSliderEditor({
                 ))}
               </select>
             </label>
-            <label className="block rounded-2xl border border-black/[0.06] bg-slate-50 px-4 py-3">
-              <span className="font-bold text-gray-900 text-sm">Θέση caption</span>
+            <label className="page-slider-editor__setting">
+              <span className="page-slider-editor__setting-title">Θέση caption</span>
               <select
-                className="mt-1 w-full rounded-xl border px-3 py-2 text-sm bg-white"
                 value={opts.caption_position}
                 onChange={(e) => setOpts({ caption_position: e.target.value })}
               >
@@ -585,21 +566,18 @@ export default function PageSliderEditor({
             </label>
           </div>
 
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          <div className="page-slider-editor__options">
             {[
-              ['show_arrows', 'Βέλη πλοήγησης', 'Previous / Next'],
-              ['show_dots', 'Dots', 'Κουκκίδες κάτω'],
-              ['show_thumbnails', 'Thumbnails', 'Μικρογραφίες κάτω από το slider'],
-              ['loop', 'Loop', 'Ξαναρχίζει από την αρχή'],
+              ['show_arrows', 'Βέλη πλοήγησης', 'Προηγούμενη / επόμενη'],
+              ['show_dots', 'Κουκκίδες', 'Κουκκίδες κάτω'],
+              ['show_thumbnails', 'Μικρογραφίες', 'Μικρογραφίες κάτω από το slider'],
+              ['loop', 'Επανάληψη', 'Ξαναρχίζει από την αρχή'],
               ['pause_on_hover', 'Παύση στο hover', 'Σταματάει με το ποντίκι'],
               ['keyboard', 'Πληκτρολόγιο', '← → για εναλλαγή'],
-              ['lightbox', 'Lightbox', 'Μεγέθυνση σε fullscreen'],
+              ['lightbox', 'Μεγέθυνση', 'Άνοιγμα σε πλήρη οθόνη'],
               ['protect', 'Προστασία εικόνας', 'Απενεργοποίηση δεξιού κλικ'],
             ].map(([key, title, hint]) => (
-              <label
-                key={key}
-                className="flex items-center gap-3 rounded-2xl border border-black/[0.06] bg-white px-4 py-3"
-              >
+              <label key={key} className="page-slider-editor__option">
                 <input
                   type="checkbox"
                   checked={Boolean(opts[key])}
@@ -607,8 +585,8 @@ export default function PageSliderEditor({
                   className="rounded border-gray-300"
                 />
                 <span>
-                  <span className="font-bold text-gray-900 block text-sm">{title}</span>
-                  <span className="text-xs text-gray-500">{hint}</span>
+                  <span className="page-slider-editor__option-title">{title}</span>
+                  <span className="page-slider-editor__option-hint">{hint}</span>
                 </span>
               </label>
             ))}
@@ -617,8 +595,8 @@ export default function PageSliderEditor({
       ) : null}
 
       {tab === 'mobile' ? (
-        <div className="space-y-4">
-          <label className="flex items-start gap-3 rounded-2xl border border-black/[0.06] bg-slate-50 px-4 py-4">
+        <div className="page-slider-editor__mobile">
+          <label className="page-slider-editor__toggle items-start">
             <input
               type="checkbox"
               checked={Boolean(opts.mobile_hide_captions)}
@@ -626,17 +604,16 @@ export default function PageSliderEditor({
               className="rounded border-gray-300 mt-1"
             />
             <span>
-              <span className="font-bold text-gray-900 block text-sm">Απόκρυψη captions στο κινητό</span>
-              <span className="text-xs text-gray-500">
-                Όπως στο Soliloquy Mobile: καθαρότερο hero σε μικρές οθόνες — μένουν βέλη / dots /
-                swipe.
+              <span className="page-slider-editor__toggle-title">Απόκρυψη captions στο κινητό</span>
+              <span className="page-slider-editor__toggle-hint">
+                Καθαρότερο hero σε μικρές οθόνες — μένουν βέλη, κουκκίδες και σύρσιμο.
               </span>
             </span>
           </label>
-          <div className="rounded-2xl border border-dashed border-slate-200 bg-white px-5 py-6 text-sm text-slate-600">
-            <p className="font-bold text-slate-900 mb-1">Responsive by default</p>
-            Το slider είναι full-bleed, swipe-ready και βελτιστοποιημένο για touch — χωρίς έξτρα
-            ρύθμιση.
+          <div className="rounded-2xl border border-dashed border-slate-200 bg-white px-4 py-5 text-sm text-slate-600">
+            <p className="font-bold text-slate-900 mb-1">Προσαρμόζεται αυτόματα</p>
+            Το slider είναι πλήρους πλάτους, έτοιμο για σύρσιμο και βελτιστοποιημένο για αφή — χωρίς
+            έξτρα ρύθμιση.
           </div>
         </div>
       ) : null}

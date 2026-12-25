@@ -466,6 +466,7 @@ export default function PageDesignBuilderPanel({
         {section === 'slider' ? (
           <PageSliderEditor
             page="home"
+            compact={studio}
             enabled={Boolean(form.home_slider_enabled)}
             autoplay={form.home_slider_autoplay !== false}
             intervalSec={form.home_slider_interval_sec}
