@@ -1115,7 +1115,7 @@
 }
 
 .rent-app--graphite-drive .yd-fleet-card-media.is-photo img {
-  object-fit: cover;
+  object-fit: contain;
   height: 214px;
   width: 100%;
   max-width: none;
@@ -2218,36 +2218,38 @@
 
 .rent-app--graphite-drive[data-rent-card='rent_overlay'] .yd-fleet-card,
 .rent-app--graphite-drive .yd-fleet-card--overlay {
-  min-height: 360px;
-  background: #16191e;
-  justify-content: flex-end;
+  min-height: 0;
+  background: #11161f;
+  justify-content: flex-start;
 }
 
 .rent-app--graphite-drive[data-rent-card='rent_overlay'] .yd-fleet-card-media,
 .rent-app--graphite-drive .yd-fleet-card--overlay .yd-fleet-card-media {
-  position: absolute;
-  inset: 0;
-  margin: 0;
-  min-height: 100%;
+  position: relative;
+  inset: auto;
+  order: -1;
+  margin: 0.7rem 0.7rem 0.15rem;
+  min-height: 0;
+  aspect-ratio: 16 / 10;
+  border-radius: 12px;
+  overflow: hidden;
+  background:
+    radial-gradient(120% 90% at 50% 78%, rgba(255, 255, 255, 0.07), transparent 58%),
+    linear-gradient(180deg, #1a2230 0%, #11161f 100%);
 }
 
 .rent-app--graphite-drive[data-rent-card='rent_overlay'] .yd-fleet-card-media img,
 .rent-app--graphite-drive .yd-fleet-card--overlay .yd-fleet-card-media img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
   border-radius: 0;
   filter: none;
 }
 
 .rent-app--graphite-drive[data-rent-card='rent_overlay'] .yd-fleet-card::after,
 .rent-app--graphite-drive .yd-fleet-card--overlay::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  pointer-events: none;
-  background: linear-gradient(to top, rgba(10, 12, 16, 0.92) 0%, rgba(10, 12, 16, 0.28) 48%, rgba(10, 12, 16, 0.12) 100%);
+  content: none;
 }
 
 .rent-app--graphite-drive[data-rent-card='rent_overlay'] .yd-fleet-card-head,
@@ -2260,7 +2262,14 @@
 
 .rent-app--graphite-drive[data-rent-card='rent_overlay'] .yd-fleet-card-head,
 .rent-app--graphite-drive .yd-fleet-card--overlay .yd-fleet-card-head {
-  margin-top: auto;
+  margin-top: 0;
+}
+
+.rent-app--graphite-drive[data-rent-card='rent_overlay'] .yd-fleet-card:hover .yd-fleet-card-media img,
+.rent-app--graphite-drive[data-rent-card='rent_overlay'] .yd-fleet-card:focus-visible .yd-fleet-card-media img,
+.rent-app--graphite-drive .yd-fleet-card--overlay:hover .yd-fleet-card-media img,
+.rent-app--graphite-drive .yd-fleet-card--overlay:focus-visible .yd-fleet-card-media img {
+  transform: none;
 }
 
 .rent-app--graphite-drive[data-rent-card='rent_compact'] .yd-fleet-grid {
@@ -2270,7 +2279,7 @@
 .rent-app--graphite-drive[data-rent-card='rent_compact'] .yd-fleet-card,
 .rent-app--graphite-drive .yd-fleet-card--compact {
   display: grid;
-  grid-template-columns: minmax(9rem, 13rem) minmax(0, 1fr) auto;
+  grid-template-columns: minmax(11rem, 15rem) minmax(0, 1fr) auto;
   min-height: 0;
   align-items: stretch;
 }
@@ -2279,8 +2288,10 @@
 .rent-app--graphite-drive .yd-fleet-card--compact .yd-fleet-card-media {
   grid-column: 1;
   grid-row: 1;
-  min-height: 8.5rem;
-  margin: 0;
+  min-height: 0;
+  aspect-ratio: 16 / 10;
+  margin: 0.55rem;
+  align-self: center;
 }
 
 .rent-app--graphite-drive[data-rent-card='rent_compact'] .yd-fleet-card-head,
@@ -2298,8 +2309,8 @@
 .rent-app--graphite-drive[data-rent-card='rent_compact'] .yd-fleet-card-media img,
 .rent-app--graphite-drive .yd-fleet-card--compact .yd-fleet-card-media img {
   height: 100%;
-  min-height: 8.5rem;
-  object-fit: cover;
+  min-height: 0;
+  object-fit: contain;
   filter: none;
 }
 
