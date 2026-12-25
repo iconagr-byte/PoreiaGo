@@ -164,7 +164,11 @@ function RentStudioBrandButton({ branding }) {
         logoRadiusPx={brand.logoRadiusPx}
         logoPaddingPx={brand.logoPaddingPx}
         logoBgMode={brand.logoBgMode}
+        logoBgColor={brand.logoBgColor}
         logoShadow={brand.logoShadow}
+        logoZoomPct={brand.logoZoomPct}
+        logoShape={brand.logoShape}
+        logoFit={brand.logoFit}
         compact={brand.headerCompact}
       />
     </button>
@@ -486,7 +490,11 @@ function RentalGuestPreviewApp({ onRequireLogin, onPickVehicle } = {}) {
               logoRadiusPx={branding.logoRadiusPx}
               logoPaddingPx={branding.logoPaddingPx}
               logoBgMode={branding.logoBgMode}
+              logoBgColor={branding.logoBgColor}
               logoShadow={branding.logoShadow}
+              logoZoomPct={branding.logoZoomPct}
+              logoShape={branding.logoShape}
+              logoFit={branding.logoFit}
               heroStyle={rentTheme.heroStyle}
               heroLayout={rentTheme.heroLayout}
               heroImageUrl={rentTheme.heroImageUrl}
@@ -1015,7 +1023,11 @@ function RentalAuthenticatedApp({ walletFocus = false } = {}) {
               logoRadiusPx={branding.logoRadiusPx}
               logoPaddingPx={branding.logoPaddingPx}
               logoBgMode={branding.logoBgMode}
+              logoBgColor={branding.logoBgColor}
               logoShadow={branding.logoShadow}
+              logoZoomPct={branding.logoZoomPct}
+              logoShape={branding.logoShape}
+              logoFit={branding.logoFit}
               compact={branding.headerCompact}
             />
           </button>
@@ -1042,7 +1054,11 @@ function RentalAuthenticatedApp({ walletFocus = false } = {}) {
                     logoRadiusPx={branding.logoRadiusPx}
                     logoPaddingPx={branding.logoPaddingPx}
                     logoBgMode={branding.logoBgMode}
+                    logoBgColor={branding.logoBgColor}
                     logoShadow={branding.logoShadow}
+                    logoZoomPct={branding.logoZoomPct}
+                    logoShape={branding.logoShape}
+                    logoFit={branding.logoFit}
                   />
                 </div>
                 <h1 className="rent-hero-title">{branding.title}</h1>

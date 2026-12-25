@@ -97,7 +97,11 @@ _BRAND_LOGO_PATCH_KEYS = frozenset(
         "rent_logo_radius_px",
         "rent_logo_padding_px",
         "rent_logo_bg_mode",
+        "rent_logo_bg_color",
         "rent_logo_shadow",
+        "rent_logo_zoom_pct",
+        "rent_logo_shape",
+        "rent_logo_fit",
         "rent_header_compact",
         "hero_image_url",
         "logo_height_px",
@@ -105,8 +109,13 @@ _BRAND_LOGO_PATCH_KEYS = frozenset(
         "logo_radius_px",
         "logo_padding_px",
         "logo_bg_mode",
+        "logo_bg_color",
         "logo_shadow",
         "logo_show_name",
+        "logo_zoom_pct",
+        "logo_shape",
+        "logo_fit",
+        "logo_tagline",
         "hero_image_focal",
         "hero_overlay_opacity",
         "hero_image_fit",
@@ -120,6 +129,49 @@ def _is_brand_logo_only_patch(patch: dict[str, Any]) -> bool:
     if not patch:
         return False
     return set(patch).issubset(_BRAND_LOGO_PATCH_KEYS)
+
+
+_LOGO_BG_MODES = frozenset({"none", "white", "soft", "dark", "custom"})
+_LOGO_SHAPES = frozenset({"wide", "square", "circle", "frameless"})
+_LOGO_FITS = frozenset({"contain", "cover"})
+_HEX_COLOR_RE = re.compile(r"^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$")
+
+
+def _normalize_hex_color(value: Any, default: str = "#ffffff") -> str:
+    raw = str(value or "").strip()
+    if not _HEX_COLOR_RE.match(raw):
+        return default
+    if len(raw) == 4:
+        return f"#{raw[1]*2}{raw[2]*2}{raw[3]*2}".lower()
+    return raw.lower()
+
+
+def _normalize_logo_studio_fields(updated: dict[str, Any]) -> None:
+    """Clamp zoom / shape / fit / custom colors for office + rent logos."""
+    for prefix in ("logo_", "rent_logo_"):
+        zoom_key = f"{prefix}zoom_pct"
+        shape_key = f"{prefix}shape"
+        fit_key = f"{prefix}fit"
+        color_key = f"{prefix}bg_color"
+        mode_key = f"{prefix}bg_mode"
+        if zoom_key in updated:
+            try:
+                updated[zoom_key] = max(80, min(180, int(updated[zoom_key])))
+            except (TypeError, ValueError):
+                updated[zoom_key] = 100
+        if shape_key in updated:
+            shape = str(updated.get(shape_key) or "wide").strip().lower()
+            updated[shape_key] = shape if shape in _LOGO_SHAPES else "wide"
+        if fit_key in updated:
+            fit = str(updated.get(fit_key) or "contain").strip().lower()
+            updated[fit_key] = fit if fit in _LOGO_FITS else "contain"
+        if color_key in updated:
+            updated[color_key] = _normalize_hex_color(updated.get(color_key))
+        if mode_key in updated:
+            mode = str(updated.get(mode_key) or "none").strip().lower()
+            updated[mode_key] = mode if mode in _LOGO_BG_MODES else "none"
+    if "logo_tagline" in updated:
+        updated["logo_tagline"] = str(updated.get("logo_tagline") or "").strip()[:80]
 
 
 def coerce_appearance_for_response(data: dict[str, Any] | None) -> dict[str, Any]:
@@ -201,8 +253,13 @@ DEFAULT_SITE_APPEARANCE: dict[str, Any] = {
     "logo_radius_px": 0,
     "logo_padding_px": 0,
     "logo_bg_mode": "none",
+    "logo_bg_color": "#ffffff",
     "logo_shadow": False,
     "logo_show_name": True,
+    "logo_zoom_pct": 100,
+    "logo_shape": "wide",
+    "logo_fit": "contain",
+    "logo_tagline": "",
     "hero_image_url": "",
     "hero_image_focal": "center",
     "hero_overlay_opacity": 100,
@@ -239,7 +296,11 @@ DEFAULT_SITE_APPEARANCE: dict[str, Any] = {
     "rent_logo_radius_px": 0,
     "rent_logo_padding_px": 0,
     "rent_logo_bg_mode": "none",
+    "rent_logo_bg_color": "#ffffff",
     "rent_logo_shadow": False,
+    "rent_logo_zoom_pct": 100,
+    "rent_logo_shape": "wide",
+    "rent_logo_fit": "contain",
     "rent_header_compact": False,
     "rent_hero_title": "Το όχημά σας, σε λίγα βήματα",
     "rent_hero_copy": "Κράτηση, ημερολόγιο και χάρτης παραλαβής — όλα σε μία σελίδα.",
@@ -669,7 +730,7 @@ class TenantSiteAppearanceService:
         try:
             if "rent_logo_height_px" in updated:
                 updated["rent_logo_height_px"] = max(
-                    20, min(96, int(updated["rent_logo_height_px"]))
+                    20, min(120, int(updated["rent_logo_height_px"]))
                 )
         except (TypeError, ValueError):
             updated["rent_logo_height_px"] = 40
@@ -694,11 +755,6 @@ class TenantSiteAppearanceService:
                 )
         except (TypeError, ValueError):
             updated["rent_logo_padding_px"] = 0
-        if "rent_logo_bg_mode" in updated:
-            mode = str(updated.get("rent_logo_bg_mode") or "none").strip().lower()
-            updated["rent_logo_bg_mode"] = (
-                mode if mode in ("none", "white", "soft", "dark") else "none"
-            )
         if "rent_logo_shadow" in updated:
             updated["rent_logo_shadow"] = bool(updated["rent_logo_shadow"])
         if "hero_image_url" in patch:
@@ -713,7 +769,7 @@ class TenantSiteAppearanceService:
         # Clamp logo sizing if present.
         try:
             if "logo_height_px" in updated:
-                updated["logo_height_px"] = max(20, min(96, int(updated["logo_height_px"])))
+                updated["logo_height_px"] = max(20, min(120, int(updated["logo_height_px"])))
         except (TypeError, ValueError):
             updated["logo_height_px"] = 40
         try:
@@ -731,13 +787,11 @@ class TenantSiteAppearanceService:
                 updated["logo_padding_px"] = max(0, min(24, int(updated["logo_padding_px"])))
         except (TypeError, ValueError):
             updated["logo_padding_px"] = 0
-        if "logo_bg_mode" in updated:
-            mode = str(updated.get("logo_bg_mode") or "none").strip().lower()
-            updated["logo_bg_mode"] = mode if mode in ("none", "white", "soft", "dark") else "none"
         if "logo_shadow" in updated:
             updated["logo_shadow"] = bool(updated["logo_shadow"])
         if "logo_show_name" in updated:
             updated["logo_show_name"] = bool(updated["logo_show_name"])
+        _normalize_logo_studio_fields(updated)
         try:
             if "hero_overlay_opacity" in updated:
                 updated["hero_overlay_opacity"] = max(
@@ -777,14 +831,23 @@ class TenantSiteAppearanceService:
                 "logo_radius_px",
                 "logo_padding_px",
                 "logo_bg_mode",
+                "logo_bg_color",
                 "logo_shadow",
                 "logo_show_name",
+                "logo_zoom_pct",
+                "logo_shape",
+                "logo_fit",
+                "logo_tagline",
                 "rent_logo_height_px",
                 "rent_logo_max_width_px",
                 "rent_logo_radius_px",
                 "rent_logo_padding_px",
                 "rent_logo_bg_mode",
+                "rent_logo_bg_color",
                 "rent_logo_shadow",
+                "rent_logo_zoom_pct",
+                "rent_logo_shape",
+                "rent_logo_fit",
                 "rent_logo_show_name",
                 "rent_header_compact",
                 "hero_image_focal",

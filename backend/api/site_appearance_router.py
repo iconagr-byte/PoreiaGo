@@ -91,8 +91,13 @@ DEFAULT_SITE_APPEARANCE = {
     "logo_radius_px": 0,
     "logo_padding_px": 0,
     "logo_bg_mode": "none",
+    "logo_bg_color": "#ffffff",
     "logo_shadow": False,
     "logo_show_name": True,
+    "logo_zoom_pct": 100,
+    "logo_shape": "wide",
+    "logo_fit": "contain",
+    "logo_tagline": "",
     "hero_image_url": "",
     "hero_image_focal": "center",
     "hero_overlay_opacity": 100,
@@ -129,7 +134,11 @@ DEFAULT_SITE_APPEARANCE = {
     "rent_logo_radius_px": 0,
     "rent_logo_padding_px": 0,
     "rent_logo_bg_mode": "none",
+    "rent_logo_bg_color": "#ffffff",
     "rent_logo_shadow": False,
+    "rent_logo_zoom_pct": 100,
+    "rent_logo_shape": "wide",
+    "rent_logo_fit": "contain",
     "rent_header_compact": False,
     "rent_hero_title": "Το όχημά σας, σε λίγα βήματα",
     "rent_hero_copy": "Κράτηση, ημερολόγιο και χάρτης παραλαβής — όλα σε μία σελίδα.",
@@ -260,8 +269,13 @@ class SiteAppearanceResponse(BaseModel):
     logo_radius_px: int = 0
     logo_padding_px: int = 0
     logo_bg_mode: str = "none"
+    logo_bg_color: str = "#ffffff"
     logo_shadow: bool = False
     logo_show_name: bool = True
+    logo_zoom_pct: int = 100
+    logo_shape: str = "wide"
+    logo_fit: str = "contain"
+    logo_tagline: str = ""
     hero_image_url: str = ""
     hero_image_focal: str = "center"
     hero_overlay_opacity: int = 100
@@ -298,7 +312,11 @@ class SiteAppearanceResponse(BaseModel):
     rent_logo_radius_px: int = 0
     rent_logo_padding_px: int = 0
     rent_logo_bg_mode: str = "none"
+    rent_logo_bg_color: str = "#ffffff"
     rent_logo_shadow: bool = False
+    rent_logo_zoom_pct: int = 100
+    rent_logo_shape: str = "wide"
+    rent_logo_fit: str = "contain"
     rent_header_compact: bool = False
     rent_hero_title: str = "Το όχημά σας, σε λίγα βήματα"
     rent_hero_copy: str = (
@@ -422,8 +440,13 @@ class SiteAppearanceUpdate(BaseModel):
     logo_radius_px: int | None = None
     logo_padding_px: int | None = None
     logo_bg_mode: str | None = None
+    logo_bg_color: str | None = None
     logo_shadow: bool | None = None
     logo_show_name: bool | None = None
+    logo_zoom_pct: int | None = None
+    logo_shape: str | None = None
+    logo_fit: str | None = None
+    logo_tagline: str | None = None
     hero_image_url: str | None = None
     hero_image_focal: str | None = None
     hero_overlay_opacity: int | None = None
@@ -457,7 +480,11 @@ class SiteAppearanceUpdate(BaseModel):
     rent_logo_radius_px: int | None = None
     rent_logo_padding_px: int | None = None
     rent_logo_bg_mode: str | None = None
+    rent_logo_bg_color: str | None = None
     rent_logo_shadow: bool | None = None
+    rent_logo_zoom_pct: int | None = None
+    rent_logo_shape: str | None = None
+    rent_logo_fit: str | None = None
     rent_header_compact: bool | None = None
     rent_hero_title: str | None = None
     rent_hero_copy: str | None = None
@@ -549,7 +576,7 @@ def _clamp_logo_fields(data: dict) -> dict:
     out = {**data}
     if "logo_height_px" in out and out["logo_height_px"] is not None:
         try:
-            out["logo_height_px"] = max(20, min(96, int(out["logo_height_px"])))
+            out["logo_height_px"] = max(20, min(120, int(out["logo_height_px"])))
         except (TypeError, ValueError):
             out["logo_height_px"] = 40
     if "logo_max_width_px" in out and out["logo_max_width_px"] is not None:
@@ -569,7 +596,23 @@ def _clamp_logo_fields(data: dict) -> dict:
             out["logo_padding_px"] = 0
     if "logo_bg_mode" in out and out["logo_bg_mode"] is not None:
         mode = str(out.get("logo_bg_mode") or "none").strip().lower()
-        out["logo_bg_mode"] = mode if mode in ("none", "white", "soft", "dark") else "none"
+        out["logo_bg_mode"] = mode if mode in ("none", "white", "soft", "dark", "custom") else "none"
+    if "logo_bg_color" in out and out["logo_bg_color"] is not None:
+        color = str(out.get("logo_bg_color") or "#ffffff").strip()
+        out["logo_bg_color"] = color if color.startswith("#") and len(color) in (4, 7) else "#ffffff"
+    if "logo_zoom_pct" in out and out["logo_zoom_pct"] is not None:
+        try:
+            out["logo_zoom_pct"] = max(80, min(180, int(out["logo_zoom_pct"])))
+        except (TypeError, ValueError):
+            out["logo_zoom_pct"] = 100
+    if "logo_shape" in out and out["logo_shape"] is not None:
+        shape = str(out.get("logo_shape") or "wide").strip().lower()
+        out["logo_shape"] = shape if shape in ("wide", "square", "circle", "frameless") else "wide"
+    if "logo_fit" in out and out["logo_fit"] is not None:
+        fit = str(out.get("logo_fit") or "contain").strip().lower()
+        out["logo_fit"] = fit if fit in ("contain", "cover") else "contain"
+    if "logo_tagline" in out and out["logo_tagline"] is not None:
+        out["logo_tagline"] = str(out.get("logo_tagline") or "").strip()[:80]
     if "logo_shadow" in out and out["logo_shadow"] is not None:
         out["logo_shadow"] = bool(out["logo_shadow"])
     if "logo_show_name" in out and out["logo_show_name"] is not None:
@@ -593,7 +636,7 @@ def _clamp_logo_fields(data: dict) -> dict:
         out["hero_image_focal"] = focal if focal in allowed else "center"
     if "rent_logo_height_px" in out and out["rent_logo_height_px"] is not None:
         try:
-            out["rent_logo_height_px"] = max(20, min(96, int(out["rent_logo_height_px"])))
+            out["rent_logo_height_px"] = max(20, min(120, int(out["rent_logo_height_px"])))
         except (TypeError, ValueError):
             out["rent_logo_height_px"] = 40
     if "rent_logo_max_width_px" in out and out["rent_logo_max_width_px"] is not None:
@@ -613,7 +656,21 @@ def _clamp_logo_fields(data: dict) -> dict:
             out["rent_logo_padding_px"] = 0
     if "rent_logo_bg_mode" in out and out["rent_logo_bg_mode"] is not None:
         mode = str(out.get("rent_logo_bg_mode") or "none").strip().lower()
-        out["rent_logo_bg_mode"] = mode if mode in ("none", "white", "soft", "dark") else "none"
+        out["rent_logo_bg_mode"] = mode if mode in ("none", "white", "soft", "dark", "custom") else "none"
+    if "rent_logo_bg_color" in out and out["rent_logo_bg_color"] is not None:
+        color = str(out.get("rent_logo_bg_color") or "#ffffff").strip()
+        out["rent_logo_bg_color"] = color if color.startswith("#") and len(color) in (4, 7) else "#ffffff"
+    if "rent_logo_zoom_pct" in out and out["rent_logo_zoom_pct"] is not None:
+        try:
+            out["rent_logo_zoom_pct"] = max(80, min(180, int(out["rent_logo_zoom_pct"])))
+        except (TypeError, ValueError):
+            out["rent_logo_zoom_pct"] = 100
+    if "rent_logo_shape" in out and out["rent_logo_shape"] is not None:
+        shape = str(out.get("rent_logo_shape") or "wide").strip().lower()
+        out["rent_logo_shape"] = shape if shape in ("wide", "square", "circle", "frameless") else "wide"
+    if "rent_logo_fit" in out and out["rent_logo_fit"] is not None:
+        fit = str(out.get("rent_logo_fit") or "contain").strip().lower()
+        out["rent_logo_fit"] = fit if fit in ("contain", "cover") else "contain"
     if "rent_logo_shadow" in out and out["rent_logo_shadow"] is not None:
         out["rent_logo_shadow"] = bool(out["rent_logo_shadow"])
     if "rent_logo_show_name" in out and out["rent_logo_show_name"] is not None:

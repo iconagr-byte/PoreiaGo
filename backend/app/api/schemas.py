@@ -527,8 +527,13 @@ class TenantSiteAppearanceResponse(BaseModel):
     logo_radius_px: int = 0
     logo_padding_px: int = 0
     logo_bg_mode: str = "none"
+    logo_bg_color: str = "#ffffff"
     logo_shadow: bool = False
     logo_show_name: bool = True
+    logo_zoom_pct: int = 100
+    logo_shape: str = "wide"
+    logo_fit: str = "contain"
+    logo_tagline: str = ""
     hero_image_url: str = ""
     hero_image_focal: str = "center"
     hero_overlay_opacity: int = 100
@@ -544,7 +549,22 @@ class TenantSiteAppearanceResponse(BaseModel):
     footer_address: str = ""
     footer_contact_phone: str = ""
     footer_contact_email: str = ""
+    footer_hours: str = ""
+    footer_tagline: str = ""
     rent_office_name: str = ""
+    rent_logo_url: str = ""
+    rent_logo_show_name: bool = True
+    rent_logo_height_px: int = 40
+    rent_logo_max_width_px: int = 160
+    rent_logo_radius_px: int = 0
+    rent_logo_padding_px: int = 0
+    rent_logo_bg_mode: str = "none"
+    rent_logo_bg_color: str = "#ffffff"
+    rent_logo_shadow: bool = False
+    rent_logo_zoom_pct: int = 100
+    rent_logo_shape: str = "wide"
+    rent_logo_fit: str = "contain"
+    rent_header_compact: bool = False
     rent_hero_title: str = ""
     rent_hero_copy: str = ""
     rent_guest_hero_title: str = ""
@@ -641,13 +661,18 @@ class TenantSiteAppearanceResponse(BaseModel):
 
 class TenantSiteAppearanceUpdate(BaseModel):
     logo_url: str | None = None
-    logo_height_px: int | None = Field(default=None, ge=20, le=96)
+    logo_height_px: int | None = Field(default=None, ge=20, le=120)
     logo_max_width_px: int | None = Field(default=None, ge=60, le=400)
     logo_radius_px: int | None = Field(default=None, ge=0, le=48)
     logo_padding_px: int | None = Field(default=None, ge=0, le=24)
     logo_bg_mode: str | None = None
+    logo_bg_color: str | None = None
     logo_shadow: bool | None = None
     logo_show_name: bool | None = None
+    logo_zoom_pct: int | None = Field(default=None, ge=80, le=180)
+    logo_shape: str | None = None
+    logo_fit: str | None = None
+    logo_tagline: str | None = Field(default=None, max_length=80)
     hero_image_url: str | None = None
     hero_image_focal: str | None = None
     hero_overlay_opacity: int | None = None
@@ -663,7 +688,22 @@ class TenantSiteAppearanceUpdate(BaseModel):
     footer_address: str | None = None
     footer_contact_phone: str | None = None
     footer_contact_email: str | None = None
+    footer_hours: str | None = None
+    footer_tagline: str | None = None
     rent_office_name: str | None = None
+    rent_logo_url: str | None = None
+    rent_logo_show_name: bool | None = None
+    rent_logo_height_px: int | None = Field(default=None, ge=20, le=120)
+    rent_logo_max_width_px: int | None = Field(default=None, ge=60, le=400)
+    rent_logo_radius_px: int | None = Field(default=None, ge=0, le=48)
+    rent_logo_padding_px: int | None = Field(default=None, ge=0, le=24)
+    rent_logo_bg_mode: str | None = None
+    rent_logo_bg_color: str | None = None
+    rent_logo_shadow: bool | None = None
+    rent_logo_zoom_pct: int | None = Field(default=None, ge=80, le=180)
+    rent_logo_shape: str | None = None
+    rent_logo_fit: str | None = None
+    rent_header_compact: bool | None = None
     rent_hero_title: str | None = None
     rent_hero_copy: str | None = None
     rent_guest_hero_title: str | None = None

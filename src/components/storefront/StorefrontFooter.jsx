@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { resolveSiteAssetUrl } from '../../services/siteAppearanceApi.js';
-import { officeLogoImageStyle, resolveOfficeBrand } from '../../lib/branding/officeBrand.js';
+import { resolveOfficeBrand } from '../../lib/branding/officeBrand.js';
+import OfficeLogoMark from '../branding/OfficeLogoMark.jsx';
 import { isTenantStorefrontHost } from '../../lib/platform/tenantHost.js';
 import { resolveFooterContact } from '../../lib/storefront/footerContact.js';
 import OfficeLoginLink from './OfficeLoginLink.jsx';
@@ -12,16 +13,17 @@ function FooterBrandBlock({ siteAppearance, tone = 'light', tagline = '' }) {
   const brand = resolveOfficeBrand(siteAppearance);
   const logoSrc = brand.hasLogo ? resolveSiteAssetUrl(brand.logoUrl) : '';
   const nameClass = tone === 'dark' ? 'text-white' : 'sf-footer__brand-name';
-  const logoStyle = {
-    ...officeLogoImageStyle(siteAppearance),
-    height: `${Math.max(Math.min(brand.heightPx, 56), 36)}px`,
-    maxWidth: `${Math.min(brand.maxWidthPx, 160)}px`,
-  };
-
   return (
     <div>
       {logoSrc ? (
-        <img src={logoSrc} alt={brand.displayName || brand.name || 'Logo'} style={logoStyle} className="mb-3 object-contain" />
+        <OfficeLogoMark
+          src={logoSrc}
+          alt={brand.displayName || brand.name || 'Logo'}
+          appearance={siteAppearance}
+          heightPx={Math.max(Math.min(brand.heightPx, 56), 36)}
+          maxWidthPx={Math.min(brand.maxWidthPx, 160)}
+          className="mb-3"
+        />
       ) : brand.displayName ? (
         <p className={nameClass}>{brand.displayName}</p>
       ) : null}
@@ -400,14 +402,17 @@ export default function StorefrontFooter({
 
   if (templateId === 'compact_inline') {
     const logoSrc = brand.hasLogo ? resolveSiteAssetUrl(brand.logoUrl) : '';
-    const logoStyle = officeLogoImageStyle(siteAppearance);
     return (
       <footer id="contact" className="scroll-mt-24 bg-surface-container-low py-8 border-t">
         <div className="max-w-container-max mx-auto px-4 sm:px-margin-desktop space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-sm text-secondary">
             <div className="flex items-center gap-3 min-w-0">
               {logoSrc ? (
-                <img src={logoSrc} alt={brand.displayName || 'Logo'} style={logoStyle} className="object-contain" />
+                <OfficeLogoMark
+                  src={logoSrc}
+                  alt={brand.displayName || 'Logo'}
+                  appearance={siteAppearance}
+                />
               ) : brand.displayName ? (
                 <span className="font-bold text-on-surface">{brand.displayName}</span>
               ) : null}

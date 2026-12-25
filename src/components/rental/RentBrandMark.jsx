@@ -25,7 +25,11 @@ export default function RentBrandMark({
   logoRadiusPx,
   logoPaddingPx,
   logoBgMode,
+  logoBgColor,
   logoShadow,
+  logoZoomPct,
+  logoShape,
+  logoFit,
 } = {}) {
   const [imgBroken, setImgBroken] = useState(false);
   const name = String(label || '').trim() || DEFAULT_LABEL;
@@ -35,11 +39,13 @@ export default function RentBrandMark({
   const showSub = Boolean(sub) && sub.toLowerCase() !== name.toLowerCase();
   const onDark = variant === 'onDark';
   const bgMode = String(logoBgMode || 'none').trim().toLowerCase();
+  const shape = String(logoShape || 'wide').trim().toLowerCase();
   const rootClass = [
     'rent-brand-mark',
     compact ? 'rent-brand-mark--compact' : '',
     onDark ? 'rent-brand-mark--on-dark' : '',
     bgMode !== 'none' ? `rent-brand-mark--bg-${bgMode}` : '',
+    shape && shape !== 'wide' ? `rent-brand-mark--shape-${shape}` : '',
   ]
     .filter(Boolean)
     .join(' ');
@@ -50,7 +56,11 @@ export default function RentBrandMark({
     logoRadiusPx,
     logoPaddingPx,
     logoBgMode,
+    logoBgColor,
     logoShadow,
+    logoZoomPct,
+    logoShape,
+    logoFit,
   });
 
   const wordmark = (

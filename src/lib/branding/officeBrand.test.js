@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
   isPlatformPlaceholderLogo,
+  officeLogoFrameStyle,
   officeLogoImageStyle,
+  officeLogoImgStyle,
   resolveOfficeBrand,
   scrubSiteAppearancePlaceholders,
 } from './officeBrand.js';
+import { applyLogoShapePreset, buildLogoStudioPatch, readLogoStudio } from './logoStudio.js';
 
 describe('isPlatformPlaceholderLogo', () => {
   it('keeps uploaded site asset and data URLs', () => {
@@ -42,6 +45,17 @@ describe('resolveOfficeBrand', () => {
     expect(brand.showName).toBe(false);
   });
 
+  it('exposes tagline and studio defaults for tenants without saved settings', () => {
+    const brand = resolveOfficeBrand({
+      logo_url: '/api/site/assets/logo',
+      footer_brand_name: 'PoreiaGo Office',
+    });
+    expect(brand.shape).toBe('wide');
+    expect(brand.fit).toBe('contain');
+    expect(brand.zoomPct).toBe(100);
+    expect(brand.tagline).toBe('');
+  });
+
   it('applies rounded logo styles', () => {
     const style = officeLogoImageStyle({
       logo_height_px: 48,
@@ -72,6 +86,59 @@ describe('resolveOfficeBrand', () => {
     expect(style.maxHeight).toBe('36px');
     expect(style.padding).toBe('2px');
     expect(style.boxShadow).toBeUndefined();
+  });
+
+  it('renders square / circle frames and inner zoom', () => {
+    const frame = officeLogoFrameStyle({
+      logo_height_px: 64,
+      logo_shape: 'circle',
+      logo_bg_mode: 'custom',
+      logo_bg_color: '#112233',
+    });
+    expect(frame.width).toBe('64px');
+    expect(frame.height).toBe('64px');
+    expect(frame.borderRadius).toBe('999px');
+    expect(frame.background).toBe('#112233');
+
+    const img = officeLogoImgStyle({
+      logo_height_px: 64,
+      logo_shape: 'wide',
+      logo_fit: 'cover',
+      logo_zoom_pct: 140,
+    });
+    expect(img.objectFit).toBe('cover');
+    expect(img.transform).toBe('scale(1.4)');
+
+    const enlarged = officeLogoFrameStyle({
+      logo_height_px: 64,
+      logo_max_width_px: 180,
+      logo_fit: 'contain',
+      logo_zoom_pct: 150,
+    });
+    expect(enlarged.height).toBe('96px');
+    expect(enlarged.maxWidth).toBe('270px');
+  });
+});
+
+describe('logo studio patch', () => {
+  it('syncs office studio fields onto rent_* keys', () => {
+    const patch = buildLogoStudioPatch({
+      logo_height_px: 72,
+      logo_max_width_px: 320,
+      logo_shape: 'wide',
+      logo_zoom_pct: 130,
+      logo_show_name: false,
+    });
+    expect(patch.logo_height_px).toBe(72);
+    expect(patch.rent_logo_height_px).toBe(72);
+    expect(patch.rent_logo_zoom_pct).toBe(130);
+    expect(patch.rent_logo_show_name).toBe(false);
+  });
+
+  it('applies wide / circle shape presets', () => {
+    expect(applyLogoShapePreset('wide', { logo_max_width_px: 180 }).logo_max_width_px).toBe(280);
+    expect(applyLogoShapePreset('circle', {}).logo_radius_px).toBe(48);
+    expect(readLogoStudio({}).logo_shape).toBe('wide');
   });
 });
 

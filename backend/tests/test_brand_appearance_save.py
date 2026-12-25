@@ -25,6 +25,8 @@ class BrandAppearanceSaveTests(unittest.IsolatedAsyncioTestCase):
                     "rent_office_name": "Achillio Travel",
                     "logo_height_px": 96,
                     "logo_max_width_px": 320,
+                    "logo_zoom_pct": 140,
+                    "logo_shape": "wide",
                     "logo_url": "/api/site/office-assets/t/logo/logo.jpg",
                 }
             )
@@ -98,6 +100,15 @@ class BrandAppearanceSaveTests(unittest.IsolatedAsyncioTestCase):
                 "rent_office_name": "Achillio Travel",
                 "logo_height_px": 96,
                 "logo_max_width_px": 320,
+                "logo_zoom_pct": 140,
+                "logo_shape": "wide",
+                "logo_fit": "cover",
+                "logo_bg_mode": "custom",
+                "logo_bg_color": "#112233",
+                "logo_show_name": False,
+                "logo_tagline": "Εκδρομές",
+                "rent_logo_height_px": 96,
+                "rent_logo_shape": "wide",
                 "logo_url": "/api/site/office-assets/t/logo/logo.jpg",
             },
             actor_email="admin@achilliotravel.com",
@@ -106,10 +117,20 @@ class BrandAppearanceSaveTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(out["footer_brand_name"], "Achillio Travel")
         self.assertEqual(out["logo_height_px"], 96)
         self.assertEqual(out["logo_max_width_px"], 320)
+        self.assertEqual(out["logo_zoom_pct"], 140)
+        self.assertEqual(out["logo_shape"], "wide")
+        self.assertEqual(out["logo_fit"], "cover")
+        self.assertEqual(out["logo_bg_mode"], "custom")
+        self.assertEqual(out["logo_bg_color"], "#112233")
+        self.assertEqual(out["logo_show_name"], False)
+        self.assertEqual(out["logo_tagline"], "Εκδρομές")
+        self.assertEqual(out["rent_logo_height_px"], 96)
         self.assertNotIn("AAAAA", tenant.settings_json)
         written = json.loads(tenant.settings_json)
         self.assertEqual(written["site_appearance"]["footer_brand_name"], "Achillio Travel")
         self.assertEqual(written["site_appearance"]["logo_height_px"], 96)
+        self.assertEqual(written["site_appearance"]["logo_zoom_pct"], 140)
+        self.assertEqual(written["site_appearance"]["rent_logo_shape"], "wide")
         session.flush.assert_awaited()
 
     async def test_nuclear_retry_does_not_remerge_poison(self):

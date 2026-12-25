@@ -25,7 +25,11 @@ export default function RentGuestHero({
   logoRadiusPx,
   logoPaddingPx,
   logoBgMode,
+  logoBgColor,
   logoShadow,
+  logoZoomPct,
+  logoShape,
+  logoFit,
   heroStyle = 'coastal',
   heroLayout: heroLayoutProp = 'strip',
   heroImageUrl = '',
@@ -154,7 +158,11 @@ export default function RentGuestHero({
             logoRadiusPx={logoRadiusPx}
             logoPaddingPx={logoPaddingPx}
             logoBgMode={logoBgMode}
+            logoBgColor={liveBrand?.logoBgColor || logoBgColor}
             logoShadow={logoShadow}
+            logoZoomPct={liveBrand?.logoZoomPct ?? logoZoomPct}
+            logoShape={liveBrand?.logoShape || logoShape}
+            logoFit={liveBrand?.logoFit || logoFit}
           />
         </div>
 

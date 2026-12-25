@@ -218,7 +218,11 @@ export default function RentBrandDesigner({
                   logoRadiusPx={preview.logoRadiusPx}
                   logoPaddingPx={preview.logoPaddingPx}
                   logoBgMode={preview.logoBgMode}
+                  logoBgColor={preview.logoBgColor}
                   logoShadow={preview.logoShadow}
+                  logoZoomPct={preview.logoZoomPct}
+                  logoShape={preview.logoShape}
+                  logoFit={preview.logoFit}
                 />
               </div>
               <div className="hidden items-center gap-2 sm:flex">
@@ -412,7 +416,7 @@ export default function RentBrandDesigner({
               <input
                 type="range"
                 min={24}
-                max={96}
+                max={120}
                 step={1}
                 value={height}
                 onChange={(e) =>

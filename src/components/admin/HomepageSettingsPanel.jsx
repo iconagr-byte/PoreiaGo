@@ -55,8 +55,8 @@ import {
   clampLogoPadding,
   clampLogoRadius,
   normalizeLogoBgMode,
-  officeLogoImageStyle,
 } from '../../lib/branding/officeBrand.js';
+import OfficeLogoMark from '../branding/OfficeLogoMark.jsx';
 import {
   resolveRentAppBranding,
 } from '../../lib/rental/rentAppBranding.js';
@@ -191,7 +191,6 @@ function LogoBlock({
   const padding = clampLogoPadding(form.logo_padding_px);
   const bgMode = normalizeLogoBgMode(form.logo_bg_mode);
   const shadowOn = form.logo_shadow === true;
-  const logoStyle = officeLogoImageStyle(form);
   const brandName = (form.footer_brand_name || '').trim();
   const showName = form.logo_show_name !== false;
 
@@ -312,7 +311,7 @@ function LogoBlock({
             />
             {previewUrl ? (
               <span className="inline-flex items-center gap-2.5 max-w-full pointer-events-none">
-                <img src={previewUrl} alt="" style={logoStyle} className="object-contain" />
+                <OfficeLogoMark src={previewUrl} alt="" appearance={form} />
                 {showName && brandName ? (
                   <span
                     className={`font-bold text-sm truncate ${
@@ -376,7 +375,7 @@ function LogoBlock({
               <input
                 type="range"
                 min={20}
-                max={96}
+                max={120}
                 step={2}
                 value={height}
                 onChange={(e) => setForm((p) => ({ ...p, logo_height_px: Number(e.target.value) }))}
