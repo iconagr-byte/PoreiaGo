@@ -1,159 +1,226 @@
-/* Flagship /rent guest storefront — obsidian canvas, teal precision, editorial rhythm. */
+/* Flagship /rent guest storefront — COROS light studio canvas, charcoal type, editorial rhythm. */
 
 .rent-app--guest.rent-app--flagship {
-  --rent-ink: #f4f7f8;
-  --rent-secondary: rgba(244, 247, 248, 0.62);
-  --rent-fill: #0e1116;
-  --rent-card: rgba(14, 17, 22, 0.86);
-  --rent-stroke: rgba(255, 255, 255, 0.08);
-  --rent-deep: #0d9488;
-  --rent-teal: #14b8a6;
-  --rent-blue: #14b8a6;
-  --rent-flagship-bg: #090b0e;
-  --rent-flagship-surface: #0e1116;
-  --rent-flagship-raised: #14181f;
-  --rent-flagship-line: rgba(255, 255, 255, 0.08);
-  --rent-flagship-teal: #14b8a6;
-  --rent-flagship-teal-deep: #0d9488;
-  --wallet-ink: #f4f7f8;
-  --wallet-muted: rgba(244, 247, 248, 0.62);
-  --wallet-accent: #14b8a6;
-  --wallet-paper: #0e1116;
+  --rent-ink: #111315;
+  --rent-secondary: #525866;
+  --rent-fill: #f4f4f4;
+  --rent-card: #ffffff;
+  --rent-stroke: #e4e6ea;
+  --rent-deep: #111315;
+  --rent-teal: #111315;
+  --rent-blue: #111315;
+  --rent-flagship-bg: #f4f4f4;
+  --rent-flagship-surface: #ffffff;
+  --rent-flagship-raised: #f7f8fa;
+  --rent-flagship-line: #e4e6ea;
+  --rent-flagship-teal: #111315;
+  --rent-flagship-teal-deep: #111315;
+  --rent-flagship-muted: #525866;
+  --rent-flagship-accent: #0f766e;
+  --wallet-ink: #111315;
+  --wallet-muted: #525866;
+  --wallet-accent: #111315;
+  --wallet-paper: #ffffff;
   background: var(--rent-flagship-bg);
-  color: #f4f7f8;
+  color: #111315;
 }
 
 .rent-phone-stage:has(.rent-app--flagship),
 .rent-phone-stage--desktop:has(.rent-app--flagship) {
-  background: #090b0e;
+  background: #f4f4f4;
 }
 
 .rent-app--flagship .rent-home,
 .rent-app--flagship .rent-book-mid,
 .rent-app--flagship .rent-home-stack--book-mid,
 .rent-app--flagship .rent-home-stack--landing {
-  background: #090b0e;
+  background: #f4f4f4;
 }
 
-/* —— Sticky dark glass navbar —— */
+/* —— Sticky light glass navbar —— */
 .rent-app--flagship .rent-topbar {
   position: sticky;
   top: 0;
   z-index: 30;
+  min-height: 4.75rem;
+  align-items: center;
+  overflow: visible;
 }
 
 .rent-app--flagship .rent-topbar,
 .rent-phone-stage--desktop .rent-app--flagship .rent-topbar,
-.rent-phone-stage:not(.rent-phone-stage--desktop) .rent-app--flagship .rent-topbar--guest {
-  background: rgba(9, 11, 14, 0.72);
+.rent-phone-stage:not(.rent-phone-stage--desktop) .rent-app--flagship .rent-topbar--guest,
+.rent-app--flagship .rent-topbar--hdr-glass,
+.rent-app--flagship .rent-topbar--hdr-solid,
+.rent-app--flagship .rent-topbar--hdr-soft,
+.rent-app--flagship .rent-topbar--hdr-dark,
+.rent-app--flagship .rent-topbar--hdr-ink,
+.rent-app--flagship .rent-topbar--hdr-brand {
+  background: rgba(255, 255, 255, 0.92);
   backdrop-filter: saturate(160%) blur(22px);
   -webkit-backdrop-filter: saturate(160%) blur(22px);
-  border-bottom: 1px solid var(--rent-flagship-line);
-  color: #f4f7f8;
+  border-bottom: 1px solid #e5e7eb;
+  color: #111315;
   box-shadow: none;
+}
+
+.rent-app--flagship .rent-topbar-row {
+  align-items: center;
+  min-height: 3.15rem;
 }
 
 .rent-app--flagship .rent-topbar-brand,
 .rent-phone-stage--desktop .rent-app--flagship .rent-topbar-brand,
 .rent-app--flagship .rent-brand-mark-name,
 .rent-app--flagship .rent-brand-mark-word,
-.rent-app--flagship .rent-brand-mark-sub {
-  color: #f4f7f8;
+.rent-app--flagship .rent-brand-mark-sub,
+.rent-app--flagship .rent-topbar--hdr-dark .rent-brand-mark-name,
+.rent-app--flagship .rent-topbar--hdr-ink .rent-brand-mark-name,
+.rent-app--flagship .rent-topbar--hdr-brand .rent-brand-mark-name,
+.rent-app--flagship .rent-topbar--hdr-dark .rent-brand-mark-word,
+.rent-app--flagship .rent-topbar--hdr-ink .rent-brand-mark-word,
+.rent-app--flagship .rent-topbar--hdr-brand .rent-brand-mark-word,
+.rent-app--flagship .rent-topbar--hdr-dark .rent-brand-mark-sub,
+.rent-app--flagship .rent-topbar--hdr-ink .rent-brand-mark-sub,
+.rent-app--flagship .rent-topbar--hdr-brand .rent-brand-mark-sub {
+  color: #111315;
 }
 
-.rent-app--flagship .rent-brand-mark-rent {
-  color: var(--rent-flagship-teal);
+.rent-app--flagship .rent-brand-mark-rent,
+.rent-app--flagship .rent-topbar--hdr-dark .rent-brand-mark-rent,
+.rent-app--flagship .rent-topbar--hdr-ink .rent-brand-mark-rent,
+.rent-app--flagship .rent-topbar--hdr-brand .rent-brand-mark-rent {
+  color: #111315;
+}
+
+/* Keep Logo Studio sizes on the hero; clamp the navbar mark so large / zoomed / circular logos never leave the header. */
+.rent-app--flagship .rent-topbar-brand {
+  max-height: 3.85rem;
+  min-height: 2.5rem;
+  overflow: hidden;
+  align-items: center;
+}
+
+.rent-app--flagship .rent-topbar .rent-brand-mark {
+  max-height: 3.75rem;
+  align-items: center;
+}
+
+.rent-app--flagship .rent-topbar .rent-brand-mark-logo-wrap,
+.rent-app--flagship .rent-topbar .rent-brand-mark-badge {
+  height: 3.5rem !important;
+  max-height: 3.5rem !important;
+  width: auto;
+  max-width: 10rem !important;
+}
+
+.rent-app--flagship .rent-topbar .rent-brand-mark--shape-circle .rent-brand-mark-logo-wrap,
+.rent-app--flagship .rent-topbar .rent-brand-mark--shape-square .rent-brand-mark-logo-wrap,
+.rent-app--flagship .rent-topbar .rent-brand-mark--shape-circle .rent-brand-mark-badge,
+.rent-app--flagship .rent-topbar .rent-brand-mark--shape-square .rent-brand-mark-badge {
+  width: 3.5rem !important;
+  max-width: 3.5rem !important;
+  height: 3.5rem !important;
+}
+
+.rent-app--flagship .rent-topbar .rent-brand-mark-logo {
+  max-height: 100%;
+  max-width: 100%;
 }
 
 .rent-app--flagship .rent-top-chip,
 .rent-app--flagship .rent-top-chip--menu,
 .rent-app--flagship .rent-top-chip--ghost {
-  background: rgba(255, 255, 255, 0.06);
-  color: #f4f7f8;
-  border: 1px solid var(--rent-flagship-line);
+  background: #f7f8fa;
+  color: #111315;
+  border: 1px solid #e5e7eb;
 }
 
 .rent-app--flagship .rent-top-chip:hover,
 .rent-app--flagship .rent-top-chip.is-open,
 .rent-app--flagship .rent-top-chip--menu:hover,
 .rent-app--flagship .rent-top-chip--menu.is-open {
-  background: rgba(20, 184, 166, 0.14);
-  color: #fff;
+  background: #eceeef;
+  color: #111315;
 }
 
 .rent-app--flagship .rent-top-icon-btn,
 .rent-app--flagship .rent-top-icon-btn--soft {
-  background: rgba(255, 255, 255, 0.06);
-  color: #f4f7f8;
-  border: 1px solid var(--rent-flagship-line);
+  background: #f7f8fa;
+  color: #111315;
+  border: 1px solid #e5e7eb;
 }
 
 .rent-app--flagship .rent-top-lang {
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid var(--rent-flagship-line);
+  background: #f7f8fa;
+  border: 1px solid #e5e7eb;
 }
 
 .rent-app--flagship .rent-top-lang button {
-  color: rgba(244, 247, 248, 0.62);
+  color: #525866;
 }
 
 .rent-app--flagship .rent-top-lang button.is-active {
-  background: rgba(20, 184, 166, 0.18);
+  background: #111315;
   color: #fff;
-  box-shadow: 0 0 0 1px rgba(20, 184, 166, 0.35);
+  box-shadow: none;
 }
 
 .rent-app--flagship .rent-top-chip--wallet {
-  background: var(--rent-flagship-teal);
-  color: #04110f;
+  background: #111315;
+  color: #fff;
   border: 0;
-  box-shadow: 0 0 24px rgba(20, 184, 166, 0.22);
+  box-shadow: none;
 }
 
 .rent-app--flagship .rent-top-chip--wallet:hover {
-  background: #2dd4bf;
-  color: #04110f;
+  background: #2a2e33;
+  color: #fff;
 }
 
 .rent-app--flagship .rent-top-menu {
-  background: rgba(14, 17, 22, 0.94);
-  border: 1px solid var(--rent-flagship-line);
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  box-shadow: 0 18px 40px rgba(17, 19, 21, 0.1);
 }
 
 .rent-app--flagship .rent-top-menu-kicker,
 .rent-app--flagship .rent-top-menu-lang-label {
-  color: rgba(244, 247, 248, 0.48);
+  color: #525866;
   letter-spacing: 0.12em;
   text-transform: none;
 }
 
 .rent-app--flagship .rent-top-menu-item,
 .rent-app--flagship .rent-top-menu-item .material-symbols-outlined {
-  color: #f4f7f8;
+  color: #111315;
 }
 
 .rent-app--flagship .rent-top-menu-item:hover {
-  background: rgba(20, 184, 166, 0.12);
-  color: #fff;
+  background: #f4f4f4;
+  color: #111315;
 }
 
 .rent-app--flagship .rent-top-menu-cta {
-  background: var(--rent-flagship-teal);
-  color: #04110f;
+  background: #111315;
+  color: #fff;
 }
 
-/* —— Cinematic hero —— */
+/* —— Bright coastal hero —— */
 .rent-app--flagship .rent-hero--booking,
 .rent-app--flagship .rent-hero--bookfirst,
 .rent-phone-stage--desktop .rent-app--flagship .rent-hero--booking {
   min-height: min(100dvh, 980px);
-  background: #090b0e;
-  color: #f4f7f8;
+  background: #d9dee4;
+  color: #fff;
+  padding-top: 2.75rem;
 }
 
-.rent-app--flagship .rent-hero--booking .rent-hero-media img {
-  filter: brightness(0.62) saturate(0.92) contrast(1.08);
+.rent-app--flagship .rent-hero--booking .rent-hero-media img,
+.rent-app--flagship .rent-hero--cinematic .rent-hero-media img,
+.rent-app--flagship .rent-hero--night .rent-hero-media img,
+.rent-app--flagship .rent-hero--coastal .rent-hero-media img {
+  filter: none;
 }
 
 .rent-app--flagship .rent-hero-shade--bluefade {
@@ -164,9 +231,20 @@
 .rent-app--flagship .rent-hero--coastal .rent-hero-shade--booking,
 .rent-app--flagship .rent-hero--cinematic .rent-hero-shade--booking {
   background:
-    linear-gradient(180deg, rgba(9, 11, 14, 0.42) 0%, rgba(9, 11, 14, 0.18) 38%, rgba(9, 11, 14, 0.82) 100%),
-    radial-gradient(80% 70% at 18% 20%, rgba(20, 184, 166, 0.16), transparent 55%),
-    linear-gradient(90deg, rgba(9, 11, 14, 0.55) 0%, rgba(9, 11, 14, 0.12) 58%, rgba(9, 11, 14, 0.4) 100%);
+    linear-gradient(90deg, rgba(17, 19, 21, 0.46) 0%, rgba(17, 19, 21, 0.18) 42%, rgba(17, 19, 21, 0.06) 72%, rgba(17, 19, 21, 0.12) 100%),
+    linear-gradient(180deg, rgba(17, 19, 21, 0.18) 0%, rgba(17, 19, 21, 0.04) 36%, rgba(17, 19, 21, 0.22) 78%, rgba(244, 244, 244, 0.92) 100%);
+}
+
+.rent-app--flagship .rent-hero-booking-brand {
+  margin: 1.35rem 0 1.15rem;
+}
+
+.rent-app--flagship .rent-hero .rent-brand-mark--on-dark .rent-brand-mark-name,
+.rent-app--flagship .rent-hero .rent-brand-mark--on-dark .rent-brand-mark-word,
+.rent-app--flagship .rent-hero .rent-brand-mark--on-dark .rent-brand-mark-rent,
+.rent-app--flagship .rent-hero .rent-brand-mark--on-dark .rent-brand-mark-sub {
+  color: #ffffff;
+  text-shadow: 0 1px 12px rgba(17, 19, 21, 0.45);
 }
 
 .rent-app--flagship .rent-hero-welcome,
@@ -176,8 +254,8 @@
   font-weight: 600;
   letter-spacing: -0.02em;
   text-transform: none;
-  color: rgba(244, 247, 248, 0.92);
-  text-shadow: none;
+  color: rgba(255, 255, 255, 0.96);
+  text-shadow: 0 1px 12px rgba(17, 19, 21, 0.35);
 }
 
 .rent-app--flagship .rent-hero-booking-title,
@@ -189,12 +267,13 @@
   line-height: 0.94;
   text-transform: none;
   color: #fff;
+  text-shadow: 0 2px 18px rgba(17, 19, 21, 0.32);
 }
 
 .rent-app--flagship .rent-hero-accent {
   display: block;
   margin-top: 0.35rem;
-  color: rgba(244, 247, 248, 0.78);
+  color: rgba(255, 255, 255, 0.9);
   font-weight: 550;
   letter-spacing: -0.04em;
   text-transform: none;
@@ -205,38 +284,39 @@
 .rent-app--flagship .rent-hero-booking-copy,
 .rent-app--flagship .rent-hero-landing-copy {
   max-width: 38rem;
-  color: rgba(244, 247, 248, 0.74);
+  color: rgba(255, 255, 255, 0.9);
   font-size: clamp(0.98rem, 1.5vw, 1.15rem);
   line-height: 1.55;
+  text-shadow: 0 1px 10px rgba(17, 19, 21, 0.28);
 }
 
 .rent-phone-stage--desktop .rent-app--flagship .rent-hero-booking-inner {
   max-width: 1180px;
 }
 
-/* —— Dark glass search —— */
+/* —— White studio search —— */
 .rent-app--flagship .rent-book-card {
-  background: rgba(14, 17, 22, 0.78);
-  border: 1px solid var(--rent-flagship-line);
+  background: #ffffff;
+  border: 1px solid #e2e5ea;
   border-radius: 22px;
   box-shadow:
-    0 0 0 1px rgba(255, 255, 255, 0.03),
-    0 28px 70px rgba(0, 0, 0, 0.42);
-  backdrop-filter: blur(22px) saturate(150%);
-  -webkit-backdrop-filter: blur(22px) saturate(150%);
-  color: #f4f7f8;
+    0 1px 0 rgba(255, 255, 255, 0.8),
+    0 18px 44px rgba(17, 19, 21, 0.12);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  color: #111315;
 }
 
 .rent-app--flagship .rent-book-place,
 .rent-app--flagship .rent-book-leg {
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid var(--rent-flagship-line);
-  color: #f4f7f8;
+  background: #f7f8fa;
+  border: 1px solid #e2e5ea;
+  color: #111315;
 }
 
 .rent-app--flagship .rent-book-place-icon,
 .rent-app--flagship .rent-book-link {
-  color: var(--rent-flagship-teal);
+  color: #111315;
 }
 
 .rent-app--flagship .rent-book-label,
@@ -244,70 +324,70 @@
 .rent-app--flagship .rent-loc-picker-meta,
 .rent-app--flagship .rent-loc-picker-chevron,
 .rent-app--flagship .rent-book-trip-arrow {
-  color: rgba(244, 247, 248, 0.52);
+  color: #525866;
 }
 
 .rent-app--flagship .rent-loc-picker-value,
 .rent-app--flagship .rent-book-leg-date,
 .rent-app--flagship .rent-book-promo-field input {
-  color: #f4f7f8;
+  color: #111315;
 }
 
 .rent-app--flagship .rent-book-leg-inputs input,
 .rent-app--flagship .rent-book-promo-field input {
-  background: rgba(9, 11, 14, 0.55);
-  color: #f4f7f8;
-  border: 1px solid var(--rent-flagship-line);
+  background: #ffffff;
+  color: #111315;
+  border: 1px solid #e2e5ea;
 }
 
 .rent-app--flagship .rent-book-place:has(.rent-loc-picker.is-open),
 .rent-app--flagship .rent-book-leg.is-prompt,
 .rent-app--flagship .rent-book-trip.is-dates-focus .rent-book-leg {
-  border-color: rgba(20, 184, 166, 0.45);
-  box-shadow: 0 0 0 3px rgba(20, 184, 166, 0.16);
-  background: rgba(20, 184, 166, 0.08);
+  border-color: #111315;
+  box-shadow: 0 0 0 3px rgba(17, 19, 21, 0.08);
+  background: #ffffff;
 }
 
 .rent-app--flagship .rent-loc-picker-panel {
-  background: #12161c;
-  border: 1px solid var(--rent-flagship-line);
-  box-shadow: 0 22px 50px rgba(0, 0, 0, 0.45);
+  background: #ffffff;
+  border: 1px solid #e2e5ea;
+  box-shadow: 0 18px 40px rgba(17, 19, 21, 0.12);
 }
 
 .rent-app--flagship .rent-loc-picker-search {
-  background: rgba(255, 255, 255, 0.05);
+  background: #f7f8fa;
 }
 
 .rent-app--flagship .rent-loc-picker-search input,
 .rent-app--flagship .rent-loc-picker-option,
 .rent-app--flagship .rent-loc-picker-option-label,
 .rent-app--flagship .rent-loc-picker-list button {
-  color: #f4f7f8;
+  color: #111315;
 }
 
 .rent-app--flagship .rent-loc-picker-option:hover,
 .rent-app--flagship .rent-loc-picker-option.is-active,
 .rent-app--flagship .rent-loc-picker-option.is-selected {
-  background: rgba(20, 184, 166, 0.12);
+  background: #f4f4f4;
 }
 
 .rent-app--flagship .rent-loc-picker-option-icon {
-  background: rgba(255, 255, 255, 0.06);
-  color: #f4f7f8;
+  background: #eceeef;
+  color: #111315;
 }
 
 .rent-app--flagship .rent-loc-picker-option-icon.is-office,
 .rent-app--flagship .rent-loc-picker-check {
-  color: var(--rent-flagship-teal);
+  color: #111315;
 }
 
 .rent-app--flagship .rent-loc-picker-option-meta,
 .rent-app--flagship .rent-loc-picker-empty {
-  color: rgba(244, 247, 248, 0.5);
+  color: #525866;
 }
 
 .rent-app--flagship .rent-book-leg-inputs input {
-  color-scheme: dark;
+  color-scheme: light;
 }
 
 .rent-app--flagship .rent-book-link {
@@ -316,23 +396,23 @@
 
 .rent-app--flagship .rent-search--hero .rent-book-submit,
 .rent-app--flagship .rent-search--book .rent-book-submit {
-  background: var(--rent-flagship-teal);
-  color: #04110f;
+  background: #111315;
+  color: #ffffff;
   letter-spacing: 0.08em;
   text-transform: none;
   font-size: 0.92rem;
-  box-shadow: 0 0 28px rgba(20, 184, 166, 0.28);
+  box-shadow: none;
 }
 
 .rent-app--flagship .rent-search--hero .rent-book-submit:hover,
 .rent-app--flagship .rent-search--book .rent-book-submit:hover {
-  background: #2dd4bf;
+  background: #2a2e33;
 }
 
 .rent-app--flagship .rent-search-dates-prompt {
-  background: rgba(20, 184, 166, 0.12);
-  border: 1px solid rgba(20, 184, 166, 0.28);
-  color: #f4f7f8;
+  background: #f7f8fa;
+  border: 1px solid #e2e5ea;
+  color: #111315;
 }
 
 /* —— Fleet + filters —— */
@@ -340,18 +420,18 @@
 .rent-app--flagship .rent-land-band--pick,
 .rent-phone-stage--desktop .rent-app--flagship .rent-fleet-shell,
 .rent-phone-stage--desktop .rent-app--flagship .rent-land-band--pick {
-  background: #090b0e;
+  background: #f4f4f4;
 }
 
 .rent-app--flagship .rent-side-filters-card {
-  background: rgba(14, 17, 22, 0.92);
-  border: 1px solid var(--rent-flagship-line);
-  box-shadow: none;
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  box-shadow: 0 8px 24px rgba(17, 19, 21, 0.04);
 }
 
 .rent-app--flagship .rent-side-filters-head,
 .rent-app--flagship .rent-side-filters-section {
-  border-bottom-color: var(--rent-flagship-line);
+  border-bottom-color: #e5e7eb;
 }
 
 .rent-app--flagship .rent-side-filters-head h3,
@@ -361,29 +441,29 @@
 .rent-app--flagship .rent-pick-head-sub,
 .rent-app--flagship .rent-home-fleet-empty,
 .rent-app--flagship .rent-pick-empty {
-  color: #f4f7f8;
+  color: #111315;
 }
 
 .rent-app--flagship .rent-side-filters-hint,
 .rent-app--flagship .rent-side-filter-opt-count,
 .rent-app--flagship .rent-pick-eyebrow,
 .rent-app--flagship .rent-pick-head-sub {
-  color: rgba(244, 247, 248, 0.55);
+  color: #525866;
 }
 
 .rent-app--flagship .rent-side-filters-clear,
 .rent-app--flagship .rent-pick-active-chip {
-  color: var(--rent-flagship-teal);
+  color: #111315;
 }
 
 .rent-app--flagship .rent-side-filter-opt input {
-  background: #090b0e;
-  border-color: rgba(255, 255, 255, 0.22);
+  background: #ffffff;
+  border-color: #cfd4dc;
 }
 
 .rent-app--flagship .rent-side-filter-opt input:checked {
-  background: var(--rent-flagship-teal);
-  border-color: var(--rent-flagship-teal);
+  background: #111315;
+  border-color: #111315;
 }
 
 .rent-app--flagship .rent-pick-eyebrow {
@@ -391,7 +471,7 @@
   text-transform: none;
   font-size: 0.72rem;
   font-weight: 700;
-  color: var(--rent-flagship-teal);
+  color: #525866;
 }
 
 .rent-app--flagship .rent-pick-head-title {
@@ -400,78 +480,85 @@
 }
 
 .rent-app--flagship .rent-pick-count {
-  background: rgba(20, 184, 166, 0.16);
-  color: var(--rent-flagship-teal);
+  background: #eceeef;
+  color: #111315;
 }
 
 .rent-app--flagship .rent-pick-cat {
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid var(--rent-flagship-line);
-  color: rgba(244, 247, 248, 0.72);
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  color: #525866;
 }
 
 .rent-app--flagship .rent-pick-cat.is-active {
-  background: rgba(20, 184, 166, 0.16);
-  border-color: rgba(20, 184, 166, 0.45);
+  background: #111315;
+  border-color: #111315;
   color: #fff;
-  box-shadow: 0 0 18px rgba(20, 184, 166, 0.16);
+  box-shadow: none;
 }
 
 .rent-app--flagship .rent-pick-filter,
 .rent-app--flagship .rent-pick-filter input,
 .rent-app--flagship .rent-pick-filter select {
-  background: rgba(14, 17, 22, 0.92);
-  color: #f4f7f8;
-  border-color: var(--rent-flagship-line);
+  background: #ffffff;
+  color: #111315;
+  border-color: #e5e7eb;
 }
 
 .rent-app--flagship .rent-offer,
 .rent-app--flagship[data-rent-card] .rent-offer {
-  background: #0e1116;
-  border: 1px solid var(--rent-flagship-line);
-  box-shadow: none;
-  color: #f4f7f8;
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  box-shadow: 0 8px 22px rgba(17, 19, 21, 0.04);
+  color: #111315;
 }
 
 .rent-app--flagship .rent-offer:hover {
-  border-color: rgba(20, 184, 166, 0.35);
-  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.28);
+  border-color: #cfd4dc;
+  box-shadow: 0 16px 36px rgba(17, 19, 21, 0.08);
 }
 
 .rent-app--flagship .rent-offer-class,
 .rent-app--flagship .rent-offer-price {
-  color: #fff;
+  color: #111315;
 }
 
 .rent-app--flagship .rent-offer-model,
 .rent-app--flagship .rent-offer-specs li,
 .rent-app--flagship .rent-offer-kicker {
-  color: rgba(244, 247, 248, 0.58);
+  color: #525866;
+}
+
+.rent-app--flagship .rent-offer-specs li {
+  background: #f7f8fa;
+  border: 1px solid #e5e7eb;
+  border-radius: 999px;
+  padding: 0.18rem 0.5rem;
 }
 
 .rent-app--flagship .rent-offer-media {
-  background: linear-gradient(180deg, #14181f 0%, #0b0d11 100%);
+  background: linear-gradient(180deg, #f7f8fa 0%, #eceeef 100%);
 }
 
 .rent-app--flagship .rent-offer-foot {
-  border-top-color: var(--rent-flagship-line);
+  border-top-color: #e5e7eb;
 }
 
 .rent-app--flagship .rent-offer-cta,
 .rent-app--flagship[data-rent-card] .rent-offer-cta {
-  background: var(--rent-flagship-teal);
-  color: #04110f;
+  background: #111315;
+  color: #ffffff;
 }
 
 .rent-app--flagship .rent-offer-badge {
-  background: rgba(20, 184, 166, 0.16);
-  color: #99f6e4;
-  border: 1px solid rgba(20, 184, 166, 0.28);
+  background: #111315;
+  color: #ffffff;
+  border: 0;
 }
 
 .rent-app--flagship .rent-offer.is-selected {
-  border-color: rgba(20, 184, 166, 0.55);
-  box-shadow: 0 0 0 2px rgba(20, 184, 166, 0.18);
+  border-color: #111315;
+  box-shadow: 0 0 0 2px rgba(17, 19, 21, 0.12);
 }
 
 /* —— Editorial story —— */
@@ -500,7 +587,7 @@
   font-weight: 700;
   letter-spacing: 0.22em;
   text-transform: none;
-  color: var(--rent-flagship-teal, #14b8a6);
+  color: #525866;
 }
 
 .rent-flagship-display {
@@ -511,7 +598,7 @@
   letter-spacing: -0.055em;
   line-height: 0.94;
   text-transform: none;
-  color: #fff;
+  color: #111315;
 }
 
 .rent-flagship-display--sm {
@@ -525,13 +612,13 @@
   font-weight: 720;
   letter-spacing: -0.045em;
   text-transform: none;
-  color: #fff;
+  color: #111315;
 }
 
 .rent-flagship-lead {
   margin: 1.15rem 0 0;
   max-width: 40rem;
-  color: rgba(244, 247, 248, 0.68);
+  color: #525866;
   font-size: 1.05rem;
   line-height: 1.65;
 }
@@ -557,39 +644,37 @@
   text-align: left;
   padding: 0.95rem 1rem;
   border-radius: 16px;
-  border: 1px solid var(--rent-flagship-line, rgba(255, 255, 255, 0.08));
-  background: rgba(255, 255, 255, 0.03);
-  color: rgba(244, 247, 248, 0.72);
+  border: 1px solid #e5e7eb;
+  background: #ffffff;
+  color: #525866;
   font: inherit;
   font-weight: 650;
   cursor: pointer;
 }
 
 .rent-flagship-highlight-tab span {
-  color: rgba(244, 247, 248, 0.38);
+  color: #8b919c;
   font-size: 0.75rem;
   letter-spacing: 0.12em;
 }
 
 .rent-flagship-highlight-tab.is-active {
-  background: rgba(20, 184, 166, 0.12);
-  border-color: rgba(20, 184, 166, 0.4);
+  background: #111315;
+  border-color: #111315;
   color: #fff;
-  box-shadow: 0 0 24px rgba(20, 184, 166, 0.12);
+  box-shadow: none;
 }
 
 .rent-flagship-highlight-tab.is-active span {
-  color: var(--rent-flagship-teal, #14b8a6);
+  color: rgba(255, 255, 255, 0.72);
 }
 
 .rent-flagship-highlight-panel {
   min-height: 16rem;
   padding: 1.6rem 1.5rem;
   border-radius: 22px;
-  border: 1px solid var(--rent-flagship-line, rgba(255, 255, 255, 0.08));
-  background:
-    radial-gradient(80% 80% at 100% 0%, rgba(20, 184, 166, 0.14), transparent 50%),
-    #0e1116;
+  border: 1px solid #e5e7eb;
+  background: #ffffff;
 }
 
 .rent-flagship-highlight-panel h3 {
@@ -597,13 +682,13 @@
   font-size: clamp(1.5rem, 3vw, 2.3rem);
   letter-spacing: -0.04em;
   text-transform: none;
-  color: #fff;
+  color: #111315;
 }
 
 .rent-flagship-highlight-panel p:last-child {
   margin: 0;
   max-width: 36rem;
-  color: rgba(244, 247, 248, 0.7);
+  color: #525866;
   line-height: 1.65;
 }
 
@@ -612,8 +697,8 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1rem;
   padding: 1.5rem 0;
-  border-top: 1px solid var(--rent-flagship-line, rgba(255, 255, 255, 0.08));
-  border-bottom: 1px solid var(--rent-flagship-line, rgba(255, 255, 255, 0.08));
+  border-top: 1px solid #e5e7eb;
+  border-bottom: 1px solid #e5e7eb;
 }
 
 .rent-flagship-stat {
@@ -626,11 +711,11 @@
   font-weight: 750;
   letter-spacing: -0.07em;
   line-height: 0.9;
-  color: #fff;
+  color: #111315;
 }
 
 .rent-flagship-stat span {
-  color: rgba(244, 247, 248, 0.55);
+  color: #525866;
   letter-spacing: 0.08em;
   text-transform: none;
   font-size: 0.78rem;
@@ -644,14 +729,14 @@
 }
 
 .rent-flagship-detail {
-  border: 1px solid var(--rent-flagship-line, rgba(255, 255, 255, 0.08));
+  border: 1px solid #e5e7eb;
   border-radius: 18px;
-  background: #0e1116;
+  background: #ffffff;
   overflow: hidden;
 }
 
 .rent-flagship-detail.is-open {
-  border-color: rgba(20, 184, 166, 0.35);
+  border-color: #cfd4dc;
 }
 
 .rent-flagship-detail-toggle {
@@ -664,7 +749,7 @@
   padding: 1.15rem 1.2rem;
   border: 0;
   background: transparent;
-  color: #fff;
+  color: #111315;
   font: inherit;
   font-size: 1.02rem;
   font-weight: 700;
@@ -674,7 +759,7 @@
 }
 
 .rent-flagship-plus {
-  color: var(--rent-flagship-teal, #14b8a6);
+  color: #111315;
   font-size: 1.4rem;
   line-height: 1;
 }
@@ -682,7 +767,7 @@
 .rent-flagship-detail p {
   margin: 0;
   padding: 0 1.2rem 1.2rem;
-  color: rgba(244, 247, 248, 0.68);
+  color: #525866;
   line-height: 1.6;
 }
 
@@ -696,8 +781,8 @@
   min-height: 10.5rem;
   padding: 1.25rem 1.2rem;
   border-radius: 20px;
-  border: 1px solid var(--rent-flagship-line, rgba(255, 255, 255, 0.08));
-  background: #0e1116;
+  border: 1px solid #e5e7eb;
+  background: #ffffff;
 }
 
 .rent-flagship-bento-card h3 {
@@ -705,48 +790,46 @@
   font-size: 1.35rem;
   letter-spacing: -0.03em;
   text-transform: none;
-  color: #fff;
+  color: #111315;
 }
 
 .rent-flagship-bento-card p:last-child {
   margin: 0;
-  color: rgba(244, 247, 248, 0.66);
+  color: #525866;
   line-height: 1.55;
 }
 
 .rent-flagship-bento-card--pickup {
-  background:
-    radial-gradient(90% 80% at 100% 0%, rgba(20, 184, 166, 0.16), transparent 55%),
-    #0e1116;
+  background: #ffffff;
 }
 
 /* —— Mosaic + newsletter: COROS crisp light editorial band —— */
 .rent-app--flagship .rent-svc-mosaic {
-  --svc-ink: #0f1115;
-  --svc-muted: #4b5563;
-  --svc-foam: #f5f5f5;
+  --svc-ink: #111315;
+  --svc-muted: #525866;
+  --svc-foam: #f4f4f4;
   --svc-line: #e5e7eb;
-  --svc-teal: #0d9488;
-  background: #f5f5f5;
+  --svc-teal: #111315;
+  background: #f4f4f4;
   border-top: 0;
-  color: #0f1115;
+  color: #111315;
   padding-top: 3.25rem;
   padding-bottom: 2.25rem;
 }
 
 .rent-app--flagship .rent-svc-mosaic-kicker {
-  color: #4b5563;
+  color: #525866;
   letter-spacing: 0.16em;
 }
 
 .rent-app--flagship .rent-svc-mosaic-title {
-  color: #0f1115;
+  color: #111315;
   font-weight: 750;
   letter-spacing: -0.04em;
 }
 
 .rent-app--flagship .rent-svc-mosaic-lead {
-  color: #4b5563;
+  color: #525866;
 }
 
 .rent-app--flagship .rent-svc-pane-link {
@@ -754,46 +837,46 @@
   border: 1px solid #e5e7eb;
   border-radius: 10px;
   box-shadow: none;
-  color: #0f1115;
+  color: #111315;
 }
 
 .rent-app--flagship .rent-svc-pane-link:hover,
 .rent-app--flagship .rent-svc-pane-link:focus-visible {
   border-color: #cfd4dc;
-  box-shadow: 0 10px 28px rgba(15, 17, 21, 0.08);
+  box-shadow: 0 10px 28px rgba(17, 19, 21, 0.08);
   transform: translateY(-2px);
 }
 
 .rent-app--flagship .rent-svc-pane-media {
-  background: #f0f1f3;
+  background: #eceeef;
 }
 
 .rent-app--flagship .rent-svc-pane-media::after {
   background: linear-gradient(
     180deg,
-    rgba(15, 17, 21, 0.08) 0%,
+    rgba(17, 19, 21, 0.08) 0%,
     transparent 38%,
     transparent 100%
   );
 }
 
 .rent-app--flagship .rent-svc-pane-copy h3 {
-  color: #0f1115;
+  color: #111315;
 }
 
 .rent-app--flagship .rent-svc-pane-copy p {
-  color: #4b5563;
+  color: #525866;
 }
 
 .rent-app--flagship .rent-svc-pane-cta {
-  color: #0d9488;
+  color: #111315;
 }
 
 .rent-app--flagship .rent-svc-pane-index {
   min-width: 2rem;
   padding: 0.22rem 0.42rem;
   border-radius: 4px;
-  background: #0f1115;
+  background: #111315;
   color: #ffffff;
   letter-spacing: 0.08em;
   backdrop-filter: none;
@@ -803,41 +886,41 @@
   border-radius: 12px;
   border-color: #e5e7eb;
   background: #ffffff;
-  color: #0f1115;
+  color: #111315;
 }
 
 .rent-app--flagship .rent-svc-detail-body h3,
 .rent-app--flagship .rent-svc-detail-lead,
 .rent-app--flagship .rent-svc-detail-text {
-  color: #0f1115;
+  color: #111315;
 }
 
 .rent-app--flagship .rent-svc-detail-lead,
 .rent-app--flagship .rent-svc-detail-text {
-  color: #4b5563;
+  color: #525866;
 }
 
 .rent-app--flagship .rent-svc-detail-cta {
   border-radius: 8px;
-  background: #0f1115;
+  background: #111315;
   color: #ffffff;
 }
 
 .rent-app--flagship .rent-sheet,
 .rent-app--flagship .rent-sheet--detail {
-  background: #0e1116;
-  color: #f4f7f8;
-  border: 1px solid var(--rent-flagship-line);
+  background: #ffffff;
+  color: #111315;
+  border: 1px solid #e5e7eb;
 }
 
 .rent-app--flagship .rent-nl {
-  --rent-nl-ink: #0f1115;
-  --rent-nl-muted: #4b5563;
+  --rent-nl-ink: #111315;
+  --rent-nl-muted: #525866;
   --rent-nl-panel: #ffffff;
   --rent-nl-line: #e5e7eb;
   --rent-nl-field: #ffffff;
-  background: #f5f5f5;
-  color: #0f1115;
+  background: #eceeef;
+  color: #111315;
   padding-top: 0.35rem;
   padding-bottom: 3rem;
 }
@@ -849,34 +932,34 @@
   background: #ffffff;
   border: 1px solid #e5e7eb;
   box-shadow: none;
-  color: #0f1115;
+  color: #111315;
 }
 
 .rent-app--flagship .rent-nl-media {
-  background: #f0f1f3;
+  background: #eceeef;
   min-height: 280px;
 }
 
 .rent-app--flagship .rent-nl-panel {
   background: #ffffff;
   border: 0;
-  color: #0f1115;
+  color: #111315;
 }
 
 .rent-app--flagship .rent-nl-title {
-  color: #0f1115;
+  color: #111315;
   font-weight: 750;
   letter-spacing: -0.035em;
 }
 
 .rent-app--flagship .rent-nl-email-label {
-  color: #4b5563;
+  color: #525866;
 }
 
 .rent-app--flagship .rent-nl-email-field input {
   border: 1px solid #e5e7eb;
   border-radius: 6px;
-  color: #0f1115;
+  color: #111315;
   background: #ffffff;
 }
 
@@ -885,40 +968,40 @@
 }
 
 .rent-app--flagship .rent-nl-email-field input:focus {
-  border-color: #0f1115;
-  box-shadow: 0 0 0 3px rgba(15, 17, 21, 0.08);
+  border-color: #111315;
+  box-shadow: 0 0 0 3px rgba(17, 19, 21, 0.08);
 }
 
 .rent-app--flagship .rent-nl-submit {
-  border: 1px solid #0f1115;
+  border: 1px solid #111315;
   border-radius: 6px;
-  background: #0f1115;
-  color: #ffffff;
-}
-
-.rent-app--flagship .rent-nl-submit:hover:not(:disabled) {
   background: #111315;
   color: #ffffff;
 }
 
+.rent-app--flagship .rent-nl-submit:hover:not(:disabled) {
+  background: #2a2e33;
+  color: #ffffff;
+}
+
 .rent-app--flagship .rent-nl-consent {
-  color: #4b5563;
+  color: #525866;
 }
 
 .rent-app--flagship .rent-nl-consent a {
-  color: #0f1115;
+  color: #111315;
 }
 
 .rent-app--flagship .rent-nl-consent a:hover {
-  color: #0d9488;
+  color: #111315;
 }
 
 .rent-app--flagship .rent-nl-consent input {
-  accent-color: #0d9488;
+  accent-color: #111315;
 }
 
 .rent-app--flagship .rent-nl-success {
-  color: #0d9488;
+  color: #111315;
 }
 
 @media (max-width: 860px) {
@@ -937,11 +1020,11 @@
 }
 
 .rent-app--flagship .sf-footer {
-  --sf-footer-muted: rgba(244, 247, 248, 0.55);
-  --sf-footer-ink: #f4f7f8;
-  background: #090b0e;
-  border-top: 1px solid var(--rent-flagship-line);
-  color: #f4f7f8;
+  --sf-footer-muted: #525866;
+  --sf-footer-ink: #111315;
+  background: #f4f4f4;
+  border-top: 1px solid #e5e7eb;
+  color: #111315;
 }
 
 .rent-app--flagship .sf-footer a,
@@ -952,17 +1035,39 @@
   color: inherit;
 }
 
+.rent-app--flagship .sf-footer__hook {
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  color: #111315;
+}
+
+.rent-app--flagship .sf-footer a.sf-footer__hook-cta,
+.rent-app--flagship .sf-footer__hook-cta {
+  background: #111315;
+  color: #ffffff;
+}
+
+.rent-app--flagship .sf-footer a.sf-footer__hook-cta:hover,
+.rent-app--flagship .sf-footer__hook-cta:hover {
+  background: #2a2e33;
+  color: #ffffff;
+}
+
+.rent-app--flagship .sf-footer__hook-link {
+  color: #111315;
+}
+
 .rent-app--flagship .rent-guest-dock {
-  background: rgba(9, 11, 14, 0.92);
-  border-top: 1px solid var(--rent-flagship-line);
+  background: #ffffff;
+  border-top: 1px solid #e5e7eb;
 }
 
 .rent-app--flagship .rent-guest-dock-item {
-  color: rgba(244, 247, 248, 0.58);
+  color: #525866;
 }
 
 .rent-app--flagship .rent-guest-dock-item.is-active {
-  color: var(--rent-flagship-teal);
+  color: #111315;
 }
 
 @media (min-width: 900px) {
@@ -990,62 +1095,62 @@
   }
 }
 
-/* Theme CSS forces ink-on-light fleet copy — keep flagship contrast. */
+/* Theme CSS forces ink-on-light fleet copy — keep studio contrast. */
 .rent-app--guest.rent-app--flagship[data-rent-theme] .rent-fleet-shell,
 .rent-app--guest.rent-app--flagship[data-rent-theme] .rent-land-band--pick,
 .rent-app--guest.rent-app--flagship .rent-fleet-shell,
 .rent-app--guest.rent-app--flagship .rent-land-band--pick {
-  color: #f4f7f8 !important;
-  background: #090b0e !important;
+  color: #111315 !important;
+  background: #f4f4f4 !important;
 }
 
 .rent-app--guest.rent-app--flagship[data-rent-theme] .rent-pick-head-title,
 .rent-app--guest.rent-app--flagship[data-rent-theme] .rent-pick-head-sub,
 .rent-app--guest.rent-app--flagship .rent-pick-head-title,
 .rent-app--guest.rent-app--flagship .rent-pick-head-sub {
-  color: #f4f7f8 !important;
+  color: #111315 !important;
 }
 
 .rent-app--flagship .rent-pick-toolbar,
 .rent-phone-stage--desktop .rent-app--flagship .rent-pick-toolbar {
-  background: rgba(14, 17, 22, 0.92);
-  border: 1px solid var(--rent-flagship-line);
-  backdrop-filter: blur(16px);
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  backdrop-filter: none;
 }
 
 .rent-app--flagship .rent-pick-cats {
-  background: rgba(255, 255, 255, 0.04);
+  background: #f7f8fa;
 }
 
 .rent-app--flagship .rent-pick-cat,
 .rent-app--flagship .rent-pick-cat:hover,
 .rent-app--flagship .rent-pick-cat-count {
-  color: rgba(244, 247, 248, 0.78);
+  color: #525866;
 }
 
 .rent-app--flagship .rent-pick-cat.is-active {
-  background: rgba(20, 184, 166, 0.18);
+  background: #111315;
   color: #fff;
   box-shadow: none;
 }
 
 .rent-app--flagship .rent-pick-cat.is-active .rent-pick-cat-count {
-  color: #99f6e4;
+  color: rgba(255, 255, 255, 0.78);
 }
 
 .rent-app--flagship .rent-pick-filter--search,
 .rent-app--flagship .rent-pick-filter select,
 .rent-app--flagship .rent-pick-filter input {
-  background: rgba(9, 11, 14, 0.72);
-  color: #f4f7f8;
-  border-color: var(--rent-flagship-line);
+  background: #ffffff;
+  color: #111315;
+  border-color: #e5e7eb;
 }
 
 .rent-app--flagship .rent-pick-empty,
 .rent-app--flagship .rent-home-fleet-empty {
-  background: #0e1116;
-  color: #f4f7f8;
-  border: 1px solid var(--rent-flagship-line);
+  background: #ffffff;
+  color: #111315;
+  border: 1px solid #e5e7eb;
   border-radius: 16px;
   padding: 1.25rem;
 }
@@ -1053,59 +1158,57 @@
 .rent-app--flagship .rent-side-filters-more,
 .rent-app--flagship .rent-side-filters-clear,
 .rent-app--flagship .rent-pick-empty-reset {
-  color: var(--rent-flagship-teal);
+  color: #111315;
 }
 
 .rent-app--flagship .rent-office-staff-foot {
-  background: #090b0e;
-  border-top-color: var(--rent-flagship-line);
-  color: rgba(244, 247, 248, 0.55);
+  background: #f4f4f4;
+  border-top-color: #e5e7eb;
+  color: #525866;
 }
 
 .rent-app--flagship .rent-top-menu {
-  background: rgba(10, 12, 16, 0.98);
+  background: #ffffff;
 }
 
 .rent-app--flagship .rent-show-hub {
-  --rent-show-ink: #f4f7f8;
-  --rent-show-muted: rgba(244, 247, 248, 0.68);
-  --rent-show-bg: #090b0e;
-  background:
-    radial-gradient(ellipse 55% 45% at 88% 18%, rgba(20, 184, 166, 0.16), transparent 60%),
-    linear-gradient(180deg, #090b0e 0%, #0e1116 100%);
-  color: #f4f7f8;
+  --rent-show-ink: #111315;
+  --rent-show-muted: #525866;
+  --rent-show-bg: #f4f4f4;
+  background: #f4f4f4;
+  color: #111315;
 }
 
 .rent-app--flagship .rent-show-hub-headline,
 .rent-app--flagship .rent-show-hub-brand,
 .rent-app--flagship .rent-show-hub-support,
 .rent-app--flagship .rent-show-hub-micro {
-  color: #f4f7f8;
+  color: #111315;
 }
 
 .rent-app--flagship .rent-show-hub-cta-primary {
-  background: var(--rent-flagship-teal);
-  color: #04110f;
+  background: #111315;
+  color: #ffffff;
 }
 
 .rent-app--flagship .rent-show-hub-cta-secondary {
-  background: rgba(255, 255, 255, 0.06);
-  border-color: var(--rent-flagship-line);
-  color: #f4f7f8;
+  background: #ffffff;
+  border-color: #e5e7eb;
+  color: #111315;
 }
 
 .rent-app--flagship .rent-show-hub-cta-secondary:hover {
-  background: rgba(20, 184, 166, 0.14);
-  border-color: rgba(20, 184, 166, 0.35);
-  color: #fff;
+  background: #f7f8fa;
+  border-color: #cfd4dc;
+  color: #111315;
 }
 
 .rent-app--flagship .rent-cap-session,
 .rent-app--flagship .rent-stripe-session,
 .rent-app--flagship .pg-session--rent-contracts,
 .rent-app--flagship .rent-land--stripe {
-  background: #090b0e;
-  color: #f4f7f8;
+  background: #eceeef;
+  color: #111315;
 }
 
 .rent-app--flagship .rent-cap-hook,
@@ -1119,15 +1222,15 @@
 .rent-app--flagship .pg-session--rent-contracts .pg-session-hook,
 .rent-app--flagship .pg-session--rent-contracts .pg-session-support,
 .rent-app--flagship .pg-session--rent-contracts .pg-session-kicker {
-  color: #f4f7f8;
+  color: #111315;
 }
 
 .rent-app--flagship .rent-stripe-card,
 .rent-app--flagship .rent-cap-col,
 .rent-app--flagship .rent-stripe-step {
-  background: #0e1116;
-  border: 1px solid var(--rent-flagship-line);
-  color: #f4f7f8;
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  color: #111315;
 }
 
 .rent-app--flagship,
@@ -1200,6 +1303,19 @@
 
   .rent-phone-stage:not(.rent-phone-stage--desktop) .rent-app--flagship .rent-topbar-brand {
     max-width: min(46vw, 10.5rem);
+    max-height: 3.15rem;
+  }
+
+  .rent-phone-stage:not(.rent-phone-stage--desktop) .rent-app--flagship .rent-topbar .rent-brand-mark-logo-wrap {
+    height: 2.95rem !important;
+    max-height: 2.95rem !important;
+    max-width: 7.5rem !important;
+  }
+
+  .rent-phone-stage:not(.rent-phone-stage--desktop) .rent-app--flagship .rent-topbar .rent-brand-mark--shape-circle .rent-brand-mark-logo-wrap,
+  .rent-phone-stage:not(.rent-phone-stage--desktop) .rent-app--flagship .rent-topbar .rent-brand-mark--shape-square .rent-brand-mark-logo-wrap {
+    width: 2.95rem !important;
+    max-width: 2.95rem !important;
   }
 
   .rent-phone-stage:not(.rent-phone-stage--desktop) .rent-app--flagship .rent-brand-mark-copy {
@@ -1215,6 +1331,11 @@
 
   .rent-app--flagship .rent-hero-booking-brand {
     display: none;
+  }
+
+  .rent-app--flagship .rent-hero--booking,
+  .rent-app--flagship .rent-hero--bookfirst {
+    padding-top: 1.15rem;
   }
 }
 
