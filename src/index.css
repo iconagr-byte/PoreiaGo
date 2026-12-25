@@ -92,6 +92,7 @@
   font-weight: 800;
   letter-spacing: 0.02em;
   cursor: pointer;
+  outline: none;
   transition:
     background 0.15s ease,
     color 0.15s ease,
@@ -104,9 +105,48 @@
   line-height: 1;
 }
 
+/* Domain colors stay visible in both idle and selected states. */
+.admin-nav-mode-btn--all {
+  color: #4f46e5;
+}
+
+.admin-nav-mode-btn--buses {
+  color: #0284c7;
+}
+
+.admin-nav-mode-btn--rent {
+  color: #0d9488;
+}
+
+.admin-nav-mode-btn--all .material-symbols-outlined {
+  color: #6366f1;
+}
+
+.admin-nav-mode-btn--buses .material-symbols-outlined {
+  color: #0ea5e9;
+}
+
+.admin-nav-mode-btn--rent .material-symbols-outlined {
+  color: #14b8a6;
+}
+
 .admin-nav-mode-btn:hover {
   background: rgba(255, 255, 255, 0.85);
-  color: #334155;
+}
+
+.admin-nav-mode-btn--all:hover {
+  color: #4338ca;
+  background: color-mix(in srgb, #eef2ff 82%, #fff);
+}
+
+.admin-nav-mode-btn--buses:hover {
+  color: #0369a1;
+  background: color-mix(in srgb, #e0f2fe 82%, #fff);
+}
+
+.admin-nav-mode-btn--rent:hover {
+  color: #0f766e;
+  background: color-mix(in srgb, #ccfbf1 72%, #fff);
 }
 
 .admin-nav-mode-btn.is-active {
@@ -116,18 +156,41 @@
 
 .admin-nav-mode-btn--all.is-active {
   color: #4338ca;
-  border-color: color-mix(in srgb, #6366f1 28%, transparent);
+  border-color: color-mix(in srgb, #6366f1 52%, transparent);
+  background: linear-gradient(180deg, #eef2ff 0%, #fff 100%);
 }
 
 .admin-nav-mode-btn--buses.is-active {
   color: #0369a1;
-  border-color: color-mix(in srgb, #0ea5e9 30%, transparent);
+  border-color: color-mix(in srgb, #0ea5e9 58%, transparent);
+  background: linear-gradient(180deg, #e0f2fe 0%, #fff 100%);
 }
 
 .admin-nav-mode-btn--rent.is-active {
   color: #0f766e;
-  border-color: color-mix(in srgb, #14b8a6 35%, transparent);
+  border-color: color-mix(in srgb, #14b8a6 58%, transparent);
   background: linear-gradient(180deg, #f0fdfa 0%, #fff 100%);
+}
+
+.admin-nav-mode-btn--all.is-active .material-symbols-outlined {
+  color: #4f46e5;
+}
+
+.admin-nav-mode-btn--buses.is-active .material-symbols-outlined {
+  color: #0284c7;
+}
+
+.admin-nav-mode-btn--rent.is-active .material-symbols-outlined {
+  color: #0f766e;
+}
+
+.admin-nav-mode-btn:focus {
+  outline: none;
+}
+
+.admin-nav-mode-btn:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 1px;
 }
 
 .admin-nav-mode-label {

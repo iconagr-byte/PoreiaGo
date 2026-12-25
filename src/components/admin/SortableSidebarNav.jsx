@@ -523,7 +523,11 @@ export default function SortableSidebarNav({
                   }`}
                   onClick={() => applyServiceMode(mode.id)}
                 >
-                  <span className="material-symbols-outlined" aria-hidden>
+                  <span
+                    className="material-symbols-outlined"
+                    aria-hidden
+                    style={{ fontVariationSettings: "'FILL' 1" }}
+                  >
                     {mode.icon}
                   </span>
                   <span className="admin-nav-mode-label">{mode.short}</span>
