@@ -33,6 +33,7 @@ export default function RentBrandMark({
   logoShape,
   logoFit,
   maxHeightPx,
+  logoSurface = 'hero',
 } = {}) {
   const [imgBroken, setImgBroken] = useState(false);
   const name = String(label || '').trim() || DEFAULT_LABEL;
@@ -65,6 +66,7 @@ export default function RentBrandMark({
     logoShape,
     logoFit,
     maxHeightPx,
+    logoSurface,
   });
 
   const wordmark = (

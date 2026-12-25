@@ -5,8 +5,6 @@ import { useMemo, useRef, useState } from 'react';
 import RentBrandMark from '../../rental/RentBrandMark.jsx';
 import { useUiLang } from '../../../hooks/useUiLang.js';
 import {
-  clampLogoHeight,
-  clampLogoMaxWidth,
   clampLogoPadding,
   clampLogoZoom,
   normalizeLogoBgMode,
@@ -16,6 +14,9 @@ import {
 import {
   RENT_LOGO_STUDIO_RESET,
   clampRentHeaderLogoHeight,
+  clampRentHeaderLogoWidth,
+  clampRentHeroLogoHeight,
+  clampRentHeroLogoWidth,
   resolveRentAppBranding,
 } from '../../../lib/rental/rentAppBranding.js';
 import { resolveSiteAssetUrl, uploadSiteAsset } from '../../../services/siteAppearanceApi.js';
@@ -43,8 +44,10 @@ const COPY = {
     remove: 'Αφαίρεση λογοτύπου',
     uploading: 'Ανέβασμα…',
     size: 'Μέγεθος λογοτύπου',
-    headerSize: 'Μέγεθος στο Header',
+    headerSize: 'Μέγεθος στο Header (Ύψος)',
+    headerWidth: 'Πλάτος στο Header',
     heroSize: 'Μέγεθος στο Hero',
+    heroWidth: 'Πλάτος στο Hero',
     shape: 'Σχήμα πλαισίου',
     frameless: 'Χωρίς πλαίσιο',
     rounded: 'Στρογγυλεμένο',
@@ -90,8 +93,10 @@ const COPY = {
     remove: 'Remove logo',
     uploading: 'Uploading…',
     size: 'Logo size',
-    headerSize: 'Header size',
+    headerSize: 'Header size (height)',
+    headerWidth: 'Header width',
     heroSize: 'Hero size',
+    heroWidth: 'Hero width',
     shape: 'Frame shape',
     frameless: 'No frame',
     rounded: 'Rounded',
@@ -119,10 +124,11 @@ const COPY = {
 };
 
 const SIZE_PRESETS = [
-  { id: 's', label: 'S', header: 32, hero: 48, maxWidth: 140 },
-  { id: 'm', label: 'M', header: 40, hero: 64, maxWidth: 200 },
-  { id: 'l', label: 'L', header: 48, hero: 80, maxWidth: 260 },
-  { id: 'xl', label: 'XL', header: 56, hero: 96, maxWidth: 320 },
+  { id: 's', label: 'S', header: 32, hero: 48, headerWidth: 160, heroWidth: 200 },
+  { id: 'm', label: 'M', header: 48, hero: 72, headerWidth: 220, heroWidth: 280 },
+  { id: 'l', label: 'L', header: 72, hero: 112, headerWidth: 280, heroWidth: 340 },
+  { id: 'xl', label: 'XL', header: 100, hero: 160, headerWidth: 320, heroWidth: 400 },
+  { id: 'xxl', label: 'XXL', header: 128, hero: 200, headerWidth: 360, heroWidth: 440 },
 ];
 
 const SHAPES = ['frameless', 'rounded', 'circle', 'square', 'pill'];
@@ -180,9 +186,15 @@ export default function RentLogoStudioFields({ form, setForm }) {
   const branding = useMemo(() => resolveRentAppBranding(form, { guest: true }), [form]);
   const logoSrc = branding.logoUrl ? resolveSiteAssetUrl(branding.logoUrl) : '';
   const headerH = clampRentHeaderLogoHeight(
-    form.rent_logo_header_height_px ?? form.rent_logo_height_px ?? 40,
+    form.rent_logo_header_height_px ?? form.rent_logo_height_px ?? 48,
   );
-  const heroH = clampLogoHeight(form.rent_logo_hero_height_px ?? form.rent_logo_height_px ?? 64);
+  const heroH = clampRentHeroLogoHeight(form.rent_logo_hero_height_px ?? form.rent_logo_height_px ?? 64);
+  const headerW = clampRentHeaderLogoWidth(
+    form.rent_logo_header_max_width_px ?? form.rent_logo_max_width_px ?? 240,
+  );
+  const heroW = clampRentHeroLogoWidth(
+    form.rent_logo_hero_max_width_px ?? form.rent_logo_max_width_px ?? 280,
+  );
   const shape = normalizeLogoShape(form.rent_logo_shape);
   const bgMode = normalizeLogoBgMode(form.rent_logo_bg_mode ?? 'none');
   const fit = normalizeLogoFit(form.rent_logo_fit);
@@ -202,7 +214,9 @@ export default function RentLogoStudioFields({ form, setForm }) {
       rent_logo_header_height_px: preset.header,
       rent_logo_hero_height_px: preset.hero,
       rent_logo_height_px: preset.hero,
-      rent_logo_max_width_px: clampLogoMaxWidth(preset.maxWidth),
+      rent_logo_max_width_px: preset.headerWidth,
+      rent_logo_header_max_width_px: preset.headerWidth,
+      rent_logo_hero_max_width_px: preset.heroWidth,
     });
   };
 
@@ -277,7 +291,7 @@ export default function RentLogoStudioFields({ form, setForm }) {
               hideFallbackBadge={branding.hideFallbackBadge === true}
               subtitle={branding.brandSubtitle}
               logoHeightPx={branding.logoHeaderHeightPx}
-              logoMaxWidthPx={branding.logoMaxWidthPx}
+              logoMaxWidthPx={branding.logoHeaderMaxWidthPx}
               logoRadiusPx={branding.logoRadiusPx}
               logoPaddingPx={branding.logoPaddingPx}
               logoBgMode={branding.logoBgMode}
@@ -286,7 +300,7 @@ export default function RentLogoStudioFields({ form, setForm }) {
               logoZoomPct={branding.logoZoomPct}
               logoShape={branding.logoShape}
               logoFit={branding.logoFit}
-              maxHeightPx={56}
+              logoSurface="header"
             />
           </div>
           <div
@@ -304,7 +318,8 @@ export default function RentLogoStudioFields({ form, setForm }) {
               subtitle={branding.brandSubtitle}
               variant="onDark"
               logoHeightPx={branding.logoHeroHeightPx}
-              logoMaxWidthPx={branding.logoMaxWidthPx}
+              logoMaxWidthPx={branding.logoHeroMaxWidthPx}
+              logoSurface="hero"
               logoRadiusPx={branding.logoRadiusPx}
               logoPaddingPx={branding.logoPaddingPx}
               logoBgMode={branding.logoBgMode}
@@ -438,7 +453,9 @@ export default function RentLogoStudioFields({ form, setForm }) {
         <PillGroup
           options={SIZE_PRESETS.map((p) => ({ id: p.id, label: p.label }))}
           value={
-            SIZE_PRESETS.find((p) => p.header === headerH && p.hero === heroH)?.id || ''
+            SIZE_PRESETS.find(
+              (p) => p.header === headerH && p.hero === heroH && p.headerWidth === headerW,
+            )?.id || ''
           }
           onChange={(id) => {
             const preset = SIZE_PRESETS.find((p) => p.id === id);
@@ -451,8 +468,9 @@ export default function RentLogoStudioFields({ form, setForm }) {
           </span>
           <input
             type="range"
-            min={20}
-            max={56}
+            min={24}
+            max={140}
+            step={2}
             value={headerH}
             onChange={(e) =>
               patch({ rent_logo_header_height_px: clampRentHeaderLogoHeight(e.target.value) })
@@ -461,18 +479,53 @@ export default function RentLogoStudioFields({ form, setForm }) {
         </label>
         <label className="rent-logo-studio__slider">
           <span>
+            {t.headerWidth} · {headerW}px
+          </span>
+          <input
+            type="range"
+            min={80}
+            max={360}
+            step={4}
+            value={headerW}
+            onChange={(e) => {
+              const next = clampRentHeaderLogoWidth(e.target.value);
+              patch({
+                rent_logo_header_max_width_px: next,
+                rent_logo_max_width_px: next,
+              });
+            }}
+          />
+        </label>
+        <label className="rent-logo-studio__slider">
+          <span>
             {t.heroSize} · {heroH}px
           </span>
           <input
             type="range"
-            min={20}
-            max={120}
+            min={40}
+            max={220}
+            step={2}
             value={heroH}
             onChange={(e) =>
               patch({
-                rent_logo_hero_height_px: clampLogoHeight(e.target.value),
-                rent_logo_height_px: clampLogoHeight(e.target.value),
+                rent_logo_hero_height_px: clampRentHeroLogoHeight(e.target.value),
+                rent_logo_height_px: clampRentHeroLogoHeight(e.target.value),
               })
+            }
+          />
+        </label>
+        <label className="rent-logo-studio__slider">
+          <span>
+            {t.heroWidth} · {heroW}px
+          </span>
+          <input
+            type="range"
+            min={80}
+            max={440}
+            step={4}
+            value={heroW}
+            onChange={(e) =>
+              patch({ rent_logo_hero_max_width_px: clampRentHeroLogoWidth(e.target.value) })
             }
           />
         </label>
@@ -533,8 +586,9 @@ export default function RentLogoStudioFields({ form, setForm }) {
           </span>
           <input
             type="range"
-            min={80}
-            max={180}
+            min={50}
+            max={300}
+            step={5}
             value={zoom}
             onChange={(e) => patch({ rent_logo_zoom_pct: clampLogoZoom(e.target.value) })}
           />

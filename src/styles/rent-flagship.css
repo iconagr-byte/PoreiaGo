@@ -42,7 +42,9 @@
   position: sticky;
   top: 0;
   z-index: 30;
-  min-height: 4.75rem;
+  min-height: 64px;
+  height: auto;
+  padding-block: 8px;
   align-items: center;
   overflow: visible;
 }
@@ -66,7 +68,7 @@
 
 .rent-app--flagship .rent-topbar-row {
   align-items: center;
-  min-height: 3.15rem;
+  min-height: 48px;
 }
 
 .rent-app--flagship .rent-topbar-brand,
@@ -93,37 +95,40 @@
   color: #111315;
 }
 
-/* Keep Logo Studio sizes on the hero; clamp the navbar mark so large / zoomed / circular logos never leave the header. */
+/* Honor Logo Studio sizes; the navbar grows with the mark and never clips it. */
 .rent-app--flagship .rent-topbar-brand {
-  max-height: 3.85rem;
+  max-height: none;
   min-height: 2.5rem;
-  overflow: hidden;
+  max-width: min(72vw, 26rem);
+  overflow: visible;
   align-items: center;
 }
 
 .rent-app--flagship .rent-topbar .rent-brand-mark {
-  max-height: 3.75rem;
+  max-height: none;
   align-items: center;
 }
 
 .rent-app--flagship .rent-topbar .rent-brand-mark-logo-wrap,
 .rent-app--flagship .rent-topbar .rent-brand-mark-badge {
-  height: 3.5rem !important;
-  max-height: 3.5rem !important;
-  width: auto;
-  max-width: 10rem !important;
+  height: var(--rent-logo-h, 3rem);
+  max-height: none;
+  width: var(--rent-logo-w, auto);
+  max-width: var(--rent-logo-max-w, 15rem);
 }
 
 .rent-app--flagship .rent-topbar .rent-brand-mark--shape-circle .rent-brand-mark-logo-wrap,
 .rent-app--flagship .rent-topbar .rent-brand-mark--shape-square .rent-brand-mark-logo-wrap,
 .rent-app--flagship .rent-topbar .rent-brand-mark--shape-circle .rent-brand-mark-badge,
 .rent-app--flagship .rent-topbar .rent-brand-mark--shape-square .rent-brand-mark-badge {
-  width: 3.5rem !important;
-  max-width: 3.5rem !important;
-  height: 3.5rem !important;
+  width: var(--rent-logo-h, 3rem);
+  max-width: var(--rent-logo-h, 3rem);
+  height: var(--rent-logo-h, 3rem);
 }
 
 .rent-app--flagship .rent-topbar .rent-brand-mark-logo {
+  height: 100%;
+  width: auto;
   max-height: 100%;
   max-width: 100%;
 }
@@ -1326,21 +1331,29 @@
     padding: 0.32rem 0.28rem;
   }
 
+  .rent-phone-stage:not(.rent-phone-stage--desktop) .rent-app--flagship .rent-topbar {
+    min-height: 88px;
+    height: auto;
+    padding-block: 8px;
+    align-items: center;
+  }
+
   .rent-phone-stage:not(.rent-phone-stage--desktop) .rent-app--flagship .rent-topbar-brand {
-    max-width: min(46vw, 10.5rem);
-    max-height: 3.15rem;
+    max-width: min(55vw, 16rem);
+    max-height: none;
   }
 
   .rent-phone-stage:not(.rent-phone-stage--desktop) .rent-app--flagship .rent-topbar .rent-brand-mark-logo-wrap {
-    height: 2.95rem !important;
-    max-height: 2.95rem !important;
-    max-width: 7.5rem !important;
+    height: min(var(--rent-logo-h, 3rem), 72px);
+    max-height: 72px;
+    max-width: min(var(--rent-logo-max-w, 15rem), 55vw);
   }
 
   .rent-phone-stage:not(.rent-phone-stage--desktop) .rent-app--flagship .rent-topbar .rent-brand-mark--shape-circle .rent-brand-mark-logo-wrap,
   .rent-phone-stage:not(.rent-phone-stage--desktop) .rent-app--flagship .rent-topbar .rent-brand-mark--shape-square .rent-brand-mark-logo-wrap {
-    width: 2.95rem !important;
-    max-width: 2.95rem !important;
+    width: min(var(--rent-logo-h, 3rem), 72px);
+    max-width: min(var(--rent-logo-h, 3rem), 72px);
+    height: min(var(--rent-logo-h, 3rem), 72px);
   }
 
   .rent-phone-stage:not(.rent-phone-stage--desktop) .rent-app--flagship .rent-brand-mark-copy {

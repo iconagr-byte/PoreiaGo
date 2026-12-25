@@ -562,6 +562,8 @@ class TenantSiteAppearanceResponse(BaseModel):
     rent_logo_header_height_px: int = 40
     rent_logo_hero_height_px: int = 64
     rent_logo_max_width_px: int = 160
+    rent_logo_header_max_width_px: int = 240
+    rent_logo_hero_max_width_px: int = 280
     rent_logo_radius_px: int = 0
     rent_logo_padding_px: int = 0
     rent_logo_bg_mode: str = "none"
@@ -670,14 +672,14 @@ class TenantSiteAppearanceResponse(BaseModel):
 class TenantSiteAppearanceUpdate(BaseModel):
     logo_url: str | None = None
     logo_height_px: int | None = Field(default=None, ge=20, le=120)
-    logo_max_width_px: int | None = Field(default=None, ge=60, le=400)
+    logo_max_width_px: int | None = Field(default=None, ge=60, le=440)
     logo_radius_px: int | None = Field(default=None, ge=0, le=48)
     logo_padding_px: int | None = Field(default=None, ge=0, le=24)
     logo_bg_mode: str | None = None
     logo_bg_color: str | None = None
     logo_shadow: bool | None = None
     logo_show_name: bool | None = None
-    logo_zoom_pct: int | None = Field(default=None, ge=80, le=180)
+    logo_zoom_pct: int | None = Field(default=None, ge=50, le=300)
     logo_shape: str | None = None
     logo_fit: str | None = None
     logo_tagline: str | None = Field(default=None, max_length=80)
@@ -704,16 +706,18 @@ class TenantSiteAppearanceUpdate(BaseModel):
     rent_logo_show_name: bool | None = None
     rent_logo_show_in_header: bool | None = None
     rent_logo_show_in_hero: bool | None = None
-    rent_logo_height_px: int | None = Field(default=None, ge=20, le=120)
-    rent_logo_header_height_px: int | None = Field(default=None, ge=20, le=56)
-    rent_logo_hero_height_px: int | None = Field(default=None, ge=20, le=120)
-    rent_logo_max_width_px: int | None = Field(default=None, ge=60, le=400)
+    rent_logo_height_px: int | None = Field(default=None, ge=20, le=220)
+    rent_logo_header_height_px: int | None = Field(default=None, ge=24, le=140)
+    rent_logo_hero_height_px: int | None = Field(default=None, ge=40, le=220)
+    rent_logo_max_width_px: int | None = Field(default=None, ge=60, le=440)
+    rent_logo_header_max_width_px: int | None = Field(default=None, ge=80, le=360)
+    rent_logo_hero_max_width_px: int | None = Field(default=None, ge=80, le=440)
     rent_logo_radius_px: int | None = Field(default=None, ge=0, le=48)
     rent_logo_padding_px: int | None = Field(default=None, ge=0, le=24)
     rent_logo_bg_mode: str | None = None
     rent_logo_bg_color: str | None = None
     rent_logo_shadow: bool | None = None
-    rent_logo_zoom_pct: int | None = Field(default=None, ge=80, le=180)
+    rent_logo_zoom_pct: int | None = Field(default=None, ge=50, le=300)
     rent_logo_shape: str | None = None
     rent_logo_fit: str | None = None
     rent_logo_tagline: str | None = None

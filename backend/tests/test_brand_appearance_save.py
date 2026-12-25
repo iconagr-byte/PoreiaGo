@@ -187,6 +187,53 @@ class BrandAppearanceSaveTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(written["site_appearance"]["rent_logo_cleared"], True)
         self.assertEqual(written["site_appearance"]["rent_logo_show_name"], False)
 
+    async def test_expanded_rent_logo_sizes_are_not_clamped_tiny(self):
+        tenant_id = uuid4()
+        tenant = MagicMock()
+        tenant.id = tenant_id
+        tenant.slug = "icona-rent"
+        tenant.legal_name = "ICONA RENT"
+        tenant.settings_json = json.dumps({"site_appearance": {**DEFAULT_SITE_APPEARANCE}})
+
+        session = AsyncMock()
+        session.flush = AsyncMock()
+        session.rollback = AsyncMock()
+        nested = AsyncMock()
+        nested.__aenter__ = AsyncMock(return_value=None)
+        nested.__aexit__ = AsyncMock(return_value=False)
+        session.begin_nested = MagicMock(return_value=nested)
+
+        result = MagicMock()
+        result.scalar_one_or_none.return_value = tenant
+        session.execute = AsyncMock(return_value=result)
+
+        svc = TenantSiteAppearanceService(session)
+        svc._audit = MagicMock()
+        svc._audit.record = AsyncMock()
+
+        out = await svc.update_appearance(
+            tenant_id,
+            {
+                "rent_logo_header_height_px": 128,
+                "rent_logo_hero_height_px": 200,
+                "rent_logo_height_px": 200,
+                "rent_logo_header_max_width_px": 360,
+                "rent_logo_hero_max_width_px": 440,
+                "rent_logo_max_width_px": 360,
+                "rent_logo_zoom_pct": 240,
+            },
+        )
+
+        self.assertEqual(out["rent_logo_header_height_px"], 128)
+        self.assertEqual(out["rent_logo_hero_height_px"], 200)
+        self.assertEqual(out["rent_logo_height_px"], 200)
+        self.assertEqual(out["rent_logo_header_max_width_px"], 360)
+        self.assertEqual(out["rent_logo_hero_max_width_px"], 440)
+        self.assertEqual(out["rent_logo_zoom_pct"], 240)
+        written = json.loads(tenant.settings_json)
+        self.assertEqual(written["site_appearance"]["rent_logo_header_height_px"], 128)
+        self.assertEqual(written["site_appearance"]["rent_logo_zoom_pct"], 240)
+
     async def test_nuclear_retry_does_not_remerge_poison(self):
         tenant_id = uuid4()
         tenant = MagicMock()

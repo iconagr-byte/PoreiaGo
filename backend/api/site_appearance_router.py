@@ -136,6 +136,8 @@ DEFAULT_SITE_APPEARANCE = {
     "rent_logo_header_height_px": 40,
     "rent_logo_hero_height_px": 64,
     "rent_logo_max_width_px": 160,
+    "rent_logo_header_max_width_px": 240,
+    "rent_logo_hero_max_width_px": 280,
     "rent_logo_radius_px": 0,
     "rent_logo_padding_px": 0,
     "rent_logo_bg_mode": "none",
@@ -321,6 +323,8 @@ class SiteAppearanceResponse(BaseModel):
     rent_logo_header_height_px: int = 40
     rent_logo_hero_height_px: int = 64
     rent_logo_max_width_px: int = 160
+    rent_logo_header_max_width_px: int = 240
+    rent_logo_hero_max_width_px: int = 280
     rent_logo_radius_px: int = 0
     rent_logo_padding_px: int = 0
     rent_logo_bg_mode: str = "none"
@@ -496,6 +500,8 @@ class SiteAppearanceUpdate(BaseModel):
     rent_logo_header_height_px: int | None = None
     rent_logo_hero_height_px: int | None = None
     rent_logo_max_width_px: int | None = None
+    rent_logo_header_max_width_px: int | None = None
+    rent_logo_hero_max_width_px: int | None = None
     rent_logo_radius_px: int | None = None
     rent_logo_padding_px: int | None = None
     rent_logo_bg_mode: str | None = None
@@ -602,7 +608,7 @@ def _clamp_logo_fields(data: dict) -> dict:
             out["logo_height_px"] = 40
     if "logo_max_width_px" in out and out["logo_max_width_px"] is not None:
         try:
-            out["logo_max_width_px"] = max(60, min(400, int(out["logo_max_width_px"])))
+            out["logo_max_width_px"] = max(60, min(440, int(out["logo_max_width_px"])))
         except (TypeError, ValueError):
             out["logo_max_width_px"] = 180
     if "logo_radius_px" in out and out["logo_radius_px"] is not None:
@@ -623,7 +629,7 @@ def _clamp_logo_fields(data: dict) -> dict:
         out["logo_bg_color"] = color if color.startswith("#") and len(color) in (4, 7) else "#ffffff"
     if "logo_zoom_pct" in out and out["logo_zoom_pct"] is not None:
         try:
-            out["logo_zoom_pct"] = max(80, min(180, int(out["logo_zoom_pct"])))
+            out["logo_zoom_pct"] = max(50, min(300, int(out["logo_zoom_pct"])))
         except (TypeError, ValueError):
             out["logo_zoom_pct"] = 100
     if "logo_shape" in out and out["logo_shape"] is not None:
@@ -657,12 +663,12 @@ def _clamp_logo_fields(data: dict) -> dict:
         out["hero_image_focal"] = focal if focal in allowed else "center"
     if "rent_logo_height_px" in out and out["rent_logo_height_px"] is not None:
         try:
-            out["rent_logo_height_px"] = max(20, min(120, int(out["rent_logo_height_px"])))
+            out["rent_logo_height_px"] = max(20, min(220, int(out["rent_logo_height_px"])))
         except (TypeError, ValueError):
             out["rent_logo_height_px"] = 40
     if "rent_logo_max_width_px" in out and out["rent_logo_max_width_px"] is not None:
         try:
-            out["rent_logo_max_width_px"] = max(60, min(400, int(out["rent_logo_max_width_px"])))
+            out["rent_logo_max_width_px"] = max(60, min(440, int(out["rent_logo_max_width_px"])))
         except (TypeError, ValueError):
             out["rent_logo_max_width_px"] = 160
     if "rent_logo_radius_px" in out and out["rent_logo_radius_px"] is not None:
@@ -683,7 +689,7 @@ def _clamp_logo_fields(data: dict) -> dict:
         out["rent_logo_bg_color"] = color if color.startswith("#") and len(color) in (4, 7) else "#ffffff"
     if "rent_logo_zoom_pct" in out and out["rent_logo_zoom_pct"] is not None:
         try:
-            out["rent_logo_zoom_pct"] = max(80, min(180, int(out["rent_logo_zoom_pct"])))
+            out["rent_logo_zoom_pct"] = max(50, min(300, int(out["rent_logo_zoom_pct"])))
         except (TypeError, ValueError):
             out["rent_logo_zoom_pct"] = 100
     if "rent_logo_shape" in out and out["rent_logo_shape"] is not None:
@@ -711,14 +717,24 @@ def _clamp_logo_fields(data: dict) -> dict:
         out["rent_logo_show_in_hero"] = bool(out["rent_logo_show_in_hero"])
     if "rent_logo_header_height_px" in out and out["rent_logo_header_height_px"] is not None:
         try:
-            out["rent_logo_header_height_px"] = max(20, min(56, int(out["rent_logo_header_height_px"])))
+            out["rent_logo_header_height_px"] = max(24, min(140, int(out["rent_logo_header_height_px"])))
         except (TypeError, ValueError):
             out["rent_logo_header_height_px"] = 40
     if "rent_logo_hero_height_px" in out and out["rent_logo_hero_height_px"] is not None:
         try:
-            out["rent_logo_hero_height_px"] = max(20, min(120, int(out["rent_logo_hero_height_px"])))
+            out["rent_logo_hero_height_px"] = max(40, min(220, int(out["rent_logo_hero_height_px"])))
         except (TypeError, ValueError):
             out["rent_logo_hero_height_px"] = 64
+    if "rent_logo_header_max_width_px" in out and out["rent_logo_header_max_width_px"] is not None:
+        try:
+            out["rent_logo_header_max_width_px"] = max(80, min(360, int(out["rent_logo_header_max_width_px"])))
+        except (TypeError, ValueError):
+            out["rent_logo_header_max_width_px"] = 240
+    if "rent_logo_hero_max_width_px" in out and out["rent_logo_hero_max_width_px"] is not None:
+        try:
+            out["rent_logo_hero_max_width_px"] = max(80, min(440, int(out["rent_logo_hero_max_width_px"])))
+        except (TypeError, ValueError):
+            out["rent_logo_hero_max_width_px"] = 280
     if "rent_logo_tagline" in out and out["rent_logo_tagline"] is not None:
         out["rent_logo_tagline"] = str(out.get("rent_logo_tagline") or "").strip()[:80]
     if "rent_logo_hero_align" in out and out["rent_logo_hero_align"] is not None:

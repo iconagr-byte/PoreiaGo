@@ -58,6 +58,7 @@ import {
 } from '../../lib/branding/officeBrand.js';
 import OfficeLogoMark from '../branding/OfficeLogoMark.jsx';
 import {
+  clampRentHeroLogoHeight,
   resolveRentAppBranding,
 } from '../../lib/rental/rentAppBranding.js';
 import {
@@ -1103,7 +1104,7 @@ export default function HomepageSettingsPanel({ initialDesignPage } = {}) {
                     const patch = {
                       rent_office_name: brandName,
                       rent_logo_show_name: form.rent_logo_show_name !== false,
-                      rent_logo_height_px: clampLogoHeight(
+                      rent_logo_height_px: clampRentHeroLogoHeight(
                         form.rent_logo_height_px ?? 64,
                       ),
                       rent_logo_max_width_px: clampLogoMaxWidth(
