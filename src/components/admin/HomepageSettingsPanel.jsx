@@ -2,18 +2,19 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import TemplatePicker from './homepage/TemplatePicker.jsx';
-import ThemeGallery, { isHomepageThemesPlaceholder } from './homepage/ThemeGallery.jsx';
+import ThemeGallery from './homepage/ThemeGallery.jsx';
 import RentThemeGallery from './homepage/RentThemeGallery.jsx';
 import PageDesignWizardShell from './homepage/PageDesignWizardShell.jsx';
 import PageDesignBuilderPanel, {
   isPageDesignBuilderSection,
 } from './homepage/PageDesignBuilderPanel.jsx';
 import '../../styles/page-design-wizard.css';
+import '../../styles/page-design-editor.css';
 import BrandColorEditor from './homepage/BrandColorEditor.jsx';
-import RentAppBrandingEditor from './fleet/RentAppBrandingEditor.jsx';
 import RentServicesMosaicEditor from './fleet/RentServicesMosaicEditor.jsx';
 import RentNewsletterStripEditor from './fleet/RentNewsletterStripEditor.jsx';
-import RentBrandDesigner from './RentBrandDesigner.jsx';
+import RentLogoStudioFields from './homepage/RentLogoStudioFields.jsx';
+import { RentContactFields, RentHeroCopyFields } from './homepage/RentStudioFields.jsx';
 import WalletHomeCopyEditor from './WalletHomeCopyEditor.jsx';
 import PageSliderEditor from './homepage/PageSliderEditor.jsx';
 import HeroImageBlock from './homepage/HeroImageBlock.jsx';
@@ -26,7 +27,6 @@ import {
 } from '../../lib/homepage/homepageThemes.js';
 import {
   DEFAULT_RENT_THEME_ID,
-  RENT_THEMES,
   getRentThemeById,
   rentThemeToAppearancePatch,
 } from '../../lib/rental/rentThemes.js';
@@ -59,13 +59,9 @@ import {
   normalizeLogoBgMode,
 } from '../../lib/branding/officeBrand.js';
 import OfficeLogoMark from '../branding/OfficeLogoMark.jsx';
-import {
-  clampRentHeroLogoHeight,
-  resolveRentAppBranding,
-} from '../../lib/rental/rentAppBranding.js';
+import { resolveRentAppBranding } from '../../lib/rental/rentAppBranding.js';
 import {
   DEFAULT_OFFICE_MODULES,
-  contractDesignLabel,
   designPagesForModules,
   fetchAdminOfficeModules,
   officeModeFromModules,
@@ -137,12 +133,22 @@ const HOME_SECTIONS = [
 ];
 
 const RENT_SECTIONS = [
-  { id: 'themes', label: 'Θέματα', icon: 'palette', accent: 'bg-fuchsia-500' },
-  { id: 'branding', label: 'Μάρκα', icon: 'image', accent: 'bg-amber-500' },
-  { id: 'copy', label: 'Κείμενα', icon: 'edit_note', accent: 'bg-cyan-600' },
+  { id: 'themes', label: 'Θέμα', icon: 'palette', accent: 'bg-fuchsia-500' },
+  { id: 'branding', label: 'Λογότυπο', icon: 'image', accent: 'bg-amber-500' },
+  { id: 'hero', label: 'Hero & Κείμενα', icon: 'panorama', accent: 'bg-cyan-600' },
   { id: 'fleet', label: 'Στόλος', icon: 'directions_car', accent: 'bg-sky-600' },
-  { id: 'slider', label: 'Slider', icon: 'slideshow', accent: 'bg-emerald-600' },
+  { id: 'sections', label: 'Ενότητες', icon: 'view_quilt', accent: 'bg-emerald-600' },
 ];
+
+const RENT_SECTION_ALIASES = {
+  copy: 'hero',
+  slider: 'hero',
+  logo: 'branding',
+  'rent-brand': 'branding',
+  'rent-hero': 'hero',
+  'rent-fleet': 'fleet',
+  'rent-newsletter': 'sections',
+};
 
 const WALLET_SECTIONS = [
   { id: 'copy', label: 'Κείμενα', icon: 'edit_note', accent: 'bg-sky-600' },
@@ -568,11 +574,13 @@ function SaveButton({ saving, label = 'Αποθήκευση ενότητας', p
 
 function sanitizeSection(value, sections) {
   const ids = sections.map((s) => s.id);
+  const aliased = RENT_SECTION_ALIASES[value] || value;
+  if (aliased && aliased !== 'overview' && ids.includes(aliased)) return aliased;
   if (value && value !== 'overview' && ids.includes(value)) return value;
   return ids.includes(DEFAULT_SECTION) ? DEFAULT_SECTION : ids[0] || DEFAULT_SECTION;
 }
 
-export default function HomepageSettingsPanel({ initialDesignPage } = {}) {
+export default function HomepageSettingsPanel({ initialDesignPage, onOpenMenu } = {}) {
   const [searchParams, setSearchParams] = useSearchParams();
   const pageFromQuery = searchParams.get('page') || searchParams.get('designPage');
   const sectionFromQuery = searchParams.get('section');
@@ -670,8 +678,11 @@ export default function HomepageSettingsPanel({ initialDesignPage } = {}) {
         // The Edit chip still does. Unknown rent ids (rent-hero, rent-fleet, …)
         // must not snap the left nav back to Θέματα and shrink the preview.
         if (designPage === 'rent') {
+          const mapped = RENT_SECTION_ALIASES[msg.section] || msg.section;
           const ids = RENT_SECTIONS.map((s) => s.id);
-          if (!ids.includes(msg.section)) return;
+          if (!ids.includes(mapped)) return;
+          selectSection(mapped, { scroll: false });
+          return;
         }
         // Preview already shows this section (Builder / click-to-edit). Update
         // left-nav only — scrolling would jump the iframe (e.g. Γενικά → hero top).
@@ -746,7 +757,6 @@ export default function HomepageSettingsPanel({ initialDesignPage } = {}) {
       ? `${window.location.origin}${String(openSiteHref || '/').split('?')[0]}`
       : openSiteHref;
   const rentPreview = resolveRentAppBranding(form, { guest: false });
-  const contractBadge = contractDesignLabel(officeMode);
   const brandName =
     (form.footer_brand_name || form.display_name || rentPreview.brandLabel || '').trim();
 
@@ -993,7 +1003,6 @@ export default function HomepageSettingsPanel({ initialDesignPage } = {}) {
   };
 
   const logoPreview = form.logo_url ? resolveSiteAssetUrl(form.logo_url) : '';
-  const hasCustomRentLogo = Boolean(form.rent_logo_url);
   const heroPreview = resolveSiteAssetUrl(form.hero_image_url);
   const hasCustomLogo = Boolean(form.logo_url);
   const hasCustomHero =
@@ -1026,12 +1035,8 @@ export default function HomepageSettingsPanel({ initialDesignPage } = {}) {
             {section === 'themes' && (
               <>
                 <PanelCard
-                  title="Θέματα σελίδας /rent"
-                  description={
-                    RENT_THEMES.length <= 1
-                      ? 'Κύριο θέμα /rent — Light Studio. Πρόσθετα θέματα θα προστίθενται ένα-ένα.'
-                      : 'Επίλεξε πλήρη σελίδα /rent, μετά ρύθμισε τα χρώματα.'
-                  }
+                  title="Θέμα σελίδας"
+                  description="Διάλεξε Light Studio ή Graphite Drive. Η προεπισκόπηση ενημερώνεται αμέσως."
                 >
                   <RentThemeGallery
                     activeThemeId={form.rent_theme_id || DEFAULT_RENT_THEME_ID}
@@ -1051,8 +1056,8 @@ export default function HomepageSettingsPanel({ initialDesignPage } = {}) {
                   )}
                 >
                   <PanelCard
-                    title="2. Χρώματα μετά το θέμα"
-                    description="Άλλαξε accent, secondary και surface χωρίς να χαλάσει η διάταξη που επέλεξες."
+                    title="Χρώματα"
+                    description="Άλλαξε τα χρώματα χωρίς να χαλάσει η διάταξη του θέματος."
                     action={<SaveButton saving={saving} label="Αποθήκευση ενότητας" />}
                   >
                     <BrandColorEditor
@@ -1094,132 +1099,70 @@ export default function HomepageSettingsPanel({ initialDesignPage } = {}) {
             )}
             {section === 'branding' && (
               <PanelCard
-                title="Μάρκα & header /rent"
-                description="Ξεχωριστό branding για ενοικιάσεις — live preview, μεγέθη, στυλ logo και επιλογές header."
+                title="Λογότυπο"
+                description="Όνομα γραφείου, εμφάνιση λογοτύπου και Mini Logo Studio."
               >
-                <RentBrandDesigner
-                  form={form}
-                  setForm={setForm}
-                  uploading={uploadingLogo}
-                  saving={saving}
-                  hasCustomLogo={hasCustomRentLogo}
-                  onUpload={(e) => handleImageUpload('rent_logo', e)}
-                  onClear={() => handleClearAsset('rent_logo')}
-                  onSave={async () => {
-                    const brandName = String(form.rent_office_name || '').trim();
-                    const patch = {
-                      rent_office_name: brandName,
-                      rent_logo_show_name: form.rent_logo_show_name !== false,
-                      rent_logo_height_px: clampRentHeroLogoHeight(
-                        form.rent_logo_height_px ?? 64,
-                      ),
-                      rent_logo_max_width_px: clampLogoMaxWidth(
-                        form.rent_logo_max_width_px ?? 240,
-                      ),
-                      rent_logo_radius_px: clampLogoRadius(
-                        form.rent_logo_radius_px ?? 0,
-                      ),
-                      rent_logo_padding_px: clampLogoPadding(
-                        form.rent_logo_padding_px ?? 0,
-                      ),
-                      rent_logo_bg_mode: normalizeLogoBgMode(
-                        form.rent_logo_bg_mode ?? 'none',
-                      ),
-                      rent_logo_shadow: form.rent_logo_shadow === true,
-                      rent_header_compact: form.rent_header_compact === true,
-                    };
-                    let logo = String(form.rent_logo_url || '');
-                    setSaving(true);
-                    try {
-                      if (logo.startsWith('data:')) {
-                        setUploadingLogo(true);
-                        const file = await dataUrlToFile(logo, 'rent-logo');
-                        const result = await uploadSiteAsset('rent_logo', file);
-                        if (!result?.url) throw new Error('Αποτυχία ανεβάσματος λογοτύπου');
-                        logo = result.url;
-                        setForm((p) => ({
-                          ...p,
-                          ...(result.appearance || {}),
-                          rent_logo_url: logo,
-                        }));
-                      }
-                      patch.rent_logo_url = logo && !logo.startsWith('data:') ? logo : '';
-                      patch.rent_logo_cleared = !patch.rent_logo_url;
-                      const result = await updateSiteAppearance(patch);
-                      setForm((p) => ({
-                        ...p,
-                        ...result.data,
-                        ...patch,
-                        rent_logo_url: patch.rent_logo_url,
-                        rent_logo_cleared: patch.rent_logo_cleared,
-                      }));
-                      toast.success('Η μάρκα /rent αποθηκεύτηκε', { id: 'rent-brand-save-ok' });
-                    } catch (err) {
-                      if (err.message === 'AUTH_EXPIRED') {
-                        toast.error('Η συνεδρία έληξε — συνδεθείτε ξανά', {
-                          id: 'rent-brand-save-err',
-                        });
-                      } else {
-                        toast.error(err.message || 'Αποτυχία αποθήκευσης', {
-                          id: 'rent-brand-save-err',
-                        });
-                      }
-                    } finally {
-                      setUploadingLogo(false);
-                      setSaving(false);
-                    }
-                  }}
-                />
+                <RentLogoStudioFields form={form} setForm={setForm} />
               </PanelCard>
             )}
-            {section === 'copy' && (
+            {section === 'hero' && (
               <>
                 <PanelCard
-                  title="Όνομα & κείμενα /rent"
-                  description="Εμφανίζονται αμέσως στην εφαρμογή ενοικίασης μετά την αποθήκευση."
+                  title="Κείμενα hero"
+                  description="Τίτλος, υπότιτλος και κουμπί που βλέπει ο επισκέπτης."
                 >
-                  <RentAppBrandingEditor
-                    embedded
-                    onSaved={(appearance) => {
-                      if (appearance) setForm((p) => ({ ...p, ...appearance }));
-                    }}
+                  <RentHeroCopyFields form={form} setForm={setForm} />
+                </PanelCard>
+                <PanelCard
+                  title="Φωτογραφίες hero"
+                  description="Slider εικόνων για την κορυφή της σελίδας /rent."
+                >
+                  <PageSliderEditor
+                    page="rent"
+                    enabled={Boolean(form.rent_slider_enabled)}
+                    autoplay={form.rent_slider_autoplay !== false}
+                    intervalSec={form.rent_slider_interval_sec}
+                    options={form.rent_slider_options}
+                    slides={form.rent_slider_slides}
+                    saving={saving}
+                    onChange={(next) =>
+                      setForm((p) => ({
+                        ...p,
+                        ...pageSliderPatch('rent', next),
+                      }))
+                    }
+                    onSave={() =>
+                      patchForm(
+                        pageSliderPatch('rent', {
+                          enabled: Boolean(form.rent_slider_enabled),
+                          autoplay: form.rent_slider_autoplay !== false,
+                          interval_sec: form.rent_slider_interval_sec,
+                          options: form.rent_slider_options,
+                          slides: form.rent_slider_slides,
+                        }),
+                        'Το slider ενοικιάσεων αποθηκεύτηκε',
+                      )()
+                    }
                   />
                 </PanelCard>
-                <div className="mt-6">
-                  <PanelCard
-                    title="Υπηρεσίες κάτω από τον στόλο"
-                    description="Coastal story panes στο /rent — τίτλοι, κείμενα, links και φωτό από το γραφείο."
-                  >
-                    <RentServicesMosaicEditor
-                      embedded
-                      onSaved={(appearance) => {
-                        if (appearance) setForm((p) => ({ ...p, ...appearance }));
-                      }}
-                    />
-                  </PanelCard>
-                </div>
-                <div className="mt-6">
-                  <PanelCard
-                    title="Newsletter κάτω από τις υπηρεσίες"
-                    description="Φωτό + φόρμα εγγραφής στο /rent — κείμενα, χρώμα panel και κουμπί από το γραφείο."
-                  >
-                    <RentNewsletterStripEditor
-                      embedded
-                      onSaved={(appearance) => {
-                        if (appearance) setForm((p) => ({ ...p, ...appearance }));
-                      }}
-                    />
-                  </PanelCard>
-                </div>
               </>
             )}
 
             {section === 'fleet' && (
               <>
+                {(form.rent_theme_id || DEFAULT_RENT_THEME_ID) === 'graphite_drive' ? (
+                  <p className="page-design-editor-note">
+                    Το Graphite Drive έχει δικό του στόλο. Οι επιλογές διάταξης ισχύουν κυρίως στο Light Studio.
+                  </p>
+                ) : (
+                  <p className="page-design-editor-note">
+                    Διάλεξε πώς εμφανίζονται τα οχήματα στη σελίδα /rent.
+                  </p>
+                )}
                 <form onSubmit={saveRentFleetLayout}>
                   <PanelCard
-                    title="Διάταξη στόλου ενοικίασης"
-                    description="Πώς εμφανίζονται τα οχήματα στο block ενοικίασης της αρχικής / στο storefront."
+                    title="Διάταξη στόλου"
+                    description="Πλέγμα, μεγάλες κάρτες ή λίστα σύγκρισης."
                     action={<SaveButton saving={saving} label="Αποθήκευση ενότητας" />}
                   >
                     <TemplatePicker
@@ -1228,13 +1171,14 @@ export default function HomepageSettingsPanel({ initialDesignPage } = {}) {
                       value={form.rent_fleet_layout_template || 'rent_grid_three'}
                       onChange={(id) => setForm((p) => ({ ...p, rent_fleet_layout_template: id }))}
                       accent="teal"
+                      quiet
                     />
                   </PanelCard>
                 </form>
-                <form onSubmit={saveRentFleetLayout} className="mt-6">
+                <form onSubmit={saveRentFleetLayout}>
                   <PanelCard
-                    title="Στυλ κάρτας οχήματος"
-                    description="Premium showroom, overlay, συμπαγής λίστα ή spec sheet — επιλέξτε εμφάνιση κάρτας."
+                    title="Στυλ κάρτας"
+                    description="Η εμφάνιση κάθε οχήματος στη λίστα."
                     action={<SaveButton saving={saving} label="Αποθήκευση ενότητας" />}
                   >
                     <TemplatePicker
@@ -1243,46 +1187,52 @@ export default function HomepageSettingsPanel({ initialDesignPage } = {}) {
                       value={form.rent_fleet_card_template || 'rent_premium'}
                       onChange={(id) => setForm((p) => ({ ...p, rent_fleet_card_template: id }))}
                       accent="teal"
-                      columns={3}
+                      quiet
                     />
                   </PanelCard>
                 </form>
               </>
             )}
 
-            {section === 'slider' && (
-          <PanelCard
-            title="Hero Slider · Ενοικιάσεις"
-            description="Soliloquy-style builder για /rent — drag & drop, captions, transitions, thumbnails, lightbox, schedule."
-          >
-            <PageSliderEditor
-              page="rent"
-              enabled={Boolean(form.rent_slider_enabled)}
-              autoplay={form.rent_slider_autoplay !== false}
-              intervalSec={form.rent_slider_interval_sec}
-              options={form.rent_slider_options}
-              slides={form.rent_slider_slides}
-              saving={saving}
-              onChange={(next) =>
-                setForm((p) => ({
-                  ...p,
-                  ...pageSliderPatch('rent', next),
-                }))
-              }
-              onSave={() =>
-                patchForm(
-                  pageSliderPatch('rent', {
-                    enabled: Boolean(form.rent_slider_enabled),
-                    autoplay: form.rent_slider_autoplay !== false,
-                    interval_sec: form.rent_slider_interval_sec,
-                    options: form.rent_slider_options,
-                    slides: form.rent_slider_slides,
-                  }),
-                  'Το slider ενοικιάσεων αποθηκεύτηκε',
-                )()
-              }
-            />
-              </PanelCard>
+            {section === 'sections' && (
+              <>
+                <PanelCard
+                  title="Υπηρεσίες"
+                  description="Κάρτες υπηρεσιών κάτω από τον στόλο."
+                >
+                  <RentServicesMosaicEditor
+                    embedded
+                    onSaved={(appearance) => {
+                      if (appearance) setForm((p) => ({ ...p, ...appearance }));
+                    }}
+                  />
+                </PanelCard>
+                <PanelCard
+                  title="Newsletter"
+                  description="Λωρίδα εγγραφής κάτω από τις υπηρεσίες."
+                >
+                  <RentNewsletterStripEditor
+                    embedded
+                    onSaved={(appearance) => {
+                      if (appearance) setForm((p) => ({ ...p, ...appearance }));
+                    }}
+                  />
+                </PanelCard>
+                <PanelCard
+                  title="Επικοινωνία & υποσέλιδο"
+                  description="Στοιχεία που εμφανίζονται στο footer της σελίδας /rent."
+                >
+                  <RentContactFields form={form} setForm={setForm} />
+                </PanelCard>
+                <PanelCard
+                  title="Online check-in"
+                  description="Η ζώνη check-in εμφανίζεται στη σελίδα /rent για κρατήσεις πελατών."
+                >
+                  <p className="page-design-editor-note">
+                    Οι πελάτες συμπληρώνουν επώνυμο και κωδικό κράτησης. Δεν χρειάζεται επιπλέον ρύθμιση εδώ.
+                  </p>
+                </PanelCard>
+              </>
             )}
           </>
         ) : null}
@@ -1326,11 +1276,7 @@ export default function HomepageSettingsPanel({ initialDesignPage } = {}) {
               (designPage === 'rent' ? RENT_SECTIONS : HOME_SECTIONS).find((s) => s.id === section)
                 ?.label || section
             }`}
-            description={
-              designPage === 'rent'
-                ? 'Στο Split / Προεπισκόπηση πάτα «Builder» δίπλα στο «Υπηρεσίες του γραφείου μας» για φωτό και κείμενα. Εδώ εμφανίζεται μόνο όταν δεν υπάρχει ζωντανή προεπισκόπηση.'
-                : 'Στο Split / Προεπισκόπηση πάτα «Builder» δίπλα στον τίτλο ενότητας (εκδρομές, στόλος, rent — ένα πρότυπο για όλες τις κάρτες). Εδώ εμφανίζεται μόνο όταν δεν υπάρχει ζωντανή προεπισκόπηση.'
-            }
+            description="Οι αλλαγές φαίνονται αμέσως στη ζωντανή προεπισκόπηση."
           >
             <PageDesignBuilderPanel
               section={section}
@@ -1476,8 +1422,6 @@ export default function HomepageSettingsPanel({ initialDesignPage } = {}) {
       </div>
   );
 
-  const builderActive = isPageDesignBuilderSection(designPage, section);
-
   return (
     <div className="page-design-wizard">
       <PageDesignWizardShell
@@ -1485,34 +1429,22 @@ export default function HomepageSettingsPanel({ initialDesignPage } = {}) {
         activePageMeta={activePageMeta}
         canSwitchPages={canSwitchPages}
         availablePages={availablePages}
-        contractBadge={contractBadge}
-        officeMode={officeMode}
         navSections={navSections}
         section={section}
         onSelectPage={selectDesignPage}
         onSelectSection={selectSection}
+        onOpenMenu={onOpenMenu}
         previewTo={previewTo}
         previewLabel={previewLabel}
         previewSrc={previewSrc}
         previewPathLabel={previewPathLabel}
         openSiteHref={openSiteHref}
         copyLinkHref={copyLinkHref}
-        siteLabel={
-          designPage === 'rent'
-            ? 'Ενοικιάσεις'
-            : designPage === 'wallet'
-              ? 'My Wallet'
-              : 'Ιστοσελίδα γραφείου'
-        }
         brandName={brandName}
         saving={saving}
         dirty={designPage === 'wallet' ? false : dirty}
         onSave={designPage === 'wallet' ? undefined : saveAll}
         previewRefreshToken={previewRefreshToken}
-        editorSparse={
-          builderActive ||
-          (designPage === 'home' && section === 'themes' && isHomepageThemesPlaceholder())
-        }
       >
         {sectionContent}
       </PageDesignWizardShell>

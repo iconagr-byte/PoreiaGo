@@ -11,6 +11,10 @@ import {
 } from '../../../lib/homepage/homepageTemplates.js';
 import { pageSliderPatch } from '../../../lib/homepage/pageSlider.js';
 import { DEFAULT_RENT_APP_BRANDING } from '../../../lib/rental/rentAppBranding.js';
+import {
+  RENT_GUEST_HERO_BENEFITS,
+  resolveRentGuestHeroBenefits,
+} from '../../../lib/rental/rentGuestHero.js';
 import { DEFAULT_RENT_NEWSLETTER } from '../../../lib/rental/rentNewsletterStrip.js';
 import { uploadSiteAsset } from '../../../services/siteAppearanceApi.js';
 
@@ -64,6 +68,149 @@ export function BusBrandStudioFields({ form, setForm }) {
           return result?.url || result;
         }}
       />
+    </div>
+  );
+}
+
+function benefitsText(form) {
+  const list = resolveRentGuestHeroBenefits(form.rent_guest_hero_benefits, { allowEmpty: true });
+  return list.join('\n');
+}
+
+/** Hero copy + search labels bound to the parent appearance form (live preview). */
+export function RentHeroCopyFields({ form, setForm }) {
+  const set = (key) => (e) => setForm((p) => ({ ...p, [key]: e.target.value }));
+  return (
+    <div className="pdw-builder__stack">
+      <Field label="Τίτλος επισκέπτη">
+        <input
+          className={inputClass}
+          value={form.rent_guest_hero_title || ''}
+          onChange={set('rent_guest_hero_title')}
+          placeholder={DEFAULT_RENT_APP_BRANDING.rent_guest_hero_title}
+        />
+      </Field>
+      <Field label="Έμφαση τίτλου">
+        <input
+          className={inputClass}
+          value={form.rent_guest_hero_title_accent || ''}
+          onChange={set('rent_guest_hero_title_accent')}
+          placeholder={DEFAULT_RENT_APP_BRANDING.rent_guest_hero_title_accent}
+        />
+      </Field>
+      <Field label="Υπότιτλος">
+        <textarea
+          className={inputClass}
+          rows={3}
+          value={form.rent_guest_hero_copy || ''}
+          onChange={set('rent_guest_hero_copy')}
+          placeholder={DEFAULT_RENT_APP_BRANDING.rent_guest_hero_copy}
+        />
+      </Field>
+      <Field label="Κείμενο κουμπιού">
+        <input
+          className={inputClass}
+          value={form.rent_cta_label || ''}
+          onChange={set('rent_cta_label')}
+          placeholder={DEFAULT_RENT_APP_BRANDING.rent_cta_label}
+        />
+      </Field>
+      <Field label="Πλεονεκτήματα (ένα ανά γραμμή)">
+        <textarea
+          className={inputClass}
+          rows={4}
+          value={benefitsText(form)}
+          placeholder={RENT_GUEST_HERO_BENEFITS.join('\n')}
+          onChange={(e) =>
+            setForm((p) => ({
+              ...p,
+              rent_guest_hero_benefits: resolveRentGuestHeroBenefits(e.target.value, {
+                allowEmpty: true,
+              }),
+            }))
+          }
+        />
+      </Field>
+      <Field label="Τίτλος μετά τη σύνδεση">
+        <input
+          className={inputClass}
+          value={form.rent_hero_title || ''}
+          onChange={set('rent_hero_title')}
+          placeholder={DEFAULT_RENT_APP_BRANDING.rent_hero_title}
+        />
+      </Field>
+      <Field label="Κείμενο μετά τη σύνδεση">
+        <textarea
+          className={inputClass}
+          rows={2}
+          value={form.rent_hero_copy || ''}
+          onChange={set('rent_hero_copy')}
+          placeholder={DEFAULT_RENT_APP_BRANDING.rent_hero_copy}
+        />
+      </Field>
+      <label className="flex items-center gap-2 text-sm font-semibold text-slate-800">
+        <input
+          type="checkbox"
+          checked={form.rent_search_show_dropoff_toggle !== false}
+          onChange={(e) =>
+            setForm((p) => ({ ...p, rent_search_show_dropoff_toggle: e.target.checked }))
+          }
+        />
+        Εμφάνιση «Παράδοση σε διαφορετικό σημείο»
+      </label>
+      <label className="flex items-center gap-2 text-sm font-semibold text-slate-800">
+        <input
+          type="checkbox"
+          checked={form.rent_search_show_promo !== false}
+          onChange={(e) => setForm((p) => ({ ...p, rent_search_show_promo: e.target.checked }))}
+        />
+        Εμφάνιση «Κωδικός προσφοράς»
+      </label>
+      <Field label="Κείμενο αναζήτησης">
+        <input
+          className={inputClass}
+          value={form.rent_search_submit_label || ''}
+          onChange={set('rent_search_submit_label')}
+          placeholder={DEFAULT_RENT_APP_BRANDING.rent_search_submit_label}
+        />
+      </Field>
+    </div>
+  );
+}
+
+export function RentContactFields({ form, setForm }) {
+  const set = (key) => (e) => setForm((p) => ({ ...p, [key]: e.target.value }));
+  return (
+    <div className="pdw-builder__stack">
+      <Field label="Email επικοινωνίας">
+        <input
+          className={inputClass}
+          type="email"
+          value={form.footer_contact_email || ''}
+          onChange={set('footer_contact_email')}
+        />
+      </Field>
+      <Field label="Τηλέφωνο">
+        <input
+          className={inputClass}
+          value={form.footer_contact_phone || ''}
+          onChange={set('footer_contact_phone')}
+        />
+      </Field>
+      <Field label="Διεύθυνση">
+        <input
+          className={inputClass}
+          value={form.footer_address || ''}
+          onChange={set('footer_address')}
+        />
+      </Field>
+      <Field label="Ωράριο">
+        <input
+          className={inputClass}
+          value={form.footer_hours || ''}
+          onChange={set('footer_hours')}
+        />
+      </Field>
     </div>
   );
 }

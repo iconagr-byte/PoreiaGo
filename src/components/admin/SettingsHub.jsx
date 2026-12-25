@@ -325,30 +325,17 @@ export default function SettingsHub({
                 ) : null}
               </div>
             </div>
-          ) : (
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#86868b]">
-                  {t('settings_homepage')}
-                </p>
-                <h2 className="text-xl font-bold text-[#1d1d1f] tracking-tight mt-0.5">
-                  {hintFor('homepage')}
-                </h2>
-              </div>
-              <div className="flex items-center gap-2 shrink-0">
-                <div className="hidden sm:flex items-center gap-2 px-4 py-2 rounded-full bg-[#5e5ce6]/10 border border-[#5e5ce6]/20">
-                  <span className="material-symbols-outlined text-[20px] text-[#5e5ce6]">palette</span>
-                  <span className="text-sm font-bold text-[#5e5ce6]">{t('settings_homepage')}</span>
-                </div>
-              </div>
-            </div>
-          )}
+          ) : null}
 
           <SettingsTabPanels
             tab={tab || defaultTab}
             onOpenPayments={() => selectTab('payments')}
             contractPrefs={contractPrefs}
             officeMode={officeMode}
+            onOpenDesignMenu={() => {
+              setRailOpen(true);
+              document.querySelector('.admin-topbar-menu')?.click();
+            }}
           />
         </AdminMenuFade>
       </div>
