@@ -2,6 +2,7 @@ from fastapi import APIRouter
 
 from app.api.aade import router as aade_router
 from app.api.api_keys import router as api_keys_router
+from app.api.admin_security import router as admin_security_router
 from app.api.auth import router as auth_router
 from app.api.billing import router as billing_router
 from app.api.branding import router as branding_router
@@ -21,6 +22,7 @@ saas_router = APIRouter(prefix="/api/v1")
 saas_router.include_router(health_router)
 saas_router.include_router(metrics_router)
 saas_router.include_router(auth_router)
+saas_router.include_router(admin_security_router)
 saas_router.include_router(billing_router)
 saas_router.include_router(branding_router)
 saas_router.include_router(tenant_settings_router)

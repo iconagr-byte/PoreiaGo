@@ -27,6 +27,7 @@ export function isOfficeAuthSurface(pathname = '') {
 
 function clearLocalAuthSession() {
   localStorage.removeItem(SAAS_TOKEN_KEY);
+  localStorage.removeItem('saas_refresh_token');
   localStorage.removeItem(SAAS_TENANT_KEY);
   localStorage.removeItem(SAAS_EMAIL_KEY);
   localStorage.removeItem(SAAS_ROLES_KEY);

@@ -126,6 +126,26 @@ FILE_STORE_ADMIN_PREFIXES = (
 )
 
 
+def _session_revoked_response(payload: dict) -> JSONResponse | None:
+    """Reject access tokens whose server-side session or token version was revoked."""
+    try:
+        from travel_platform.settings.admin_session_store import (
+            SessionRevoked,
+            assert_access_token_active,
+        )
+
+        assert_access_token_active(payload)
+    except SessionRevoked as exc:
+        return JSONResponse(status_code=401, content={"detail": str(exc)})
+    except Exception:
+        if payload.get("sid") or payload.get("tv") is not None:
+            return JSONResponse(
+                status_code=401,
+                content={"detail": "Η σύνδεση δεν είναι έγκυρη — συνδεθείτε ξανά στο γραφείο"},
+            )
+    return None
+
+
 def _attach_bearer_tenant_context(
     request: Request,
     jwt_secret: str,
@@ -243,6 +263,9 @@ async def _require_admin_bearer(
         )
     if payload.get("impersonating"):
         request.state.impersonating = True
+    revoked = _session_revoked_response(payload)
+    if revoked is not None:
+        return revoked
     # SEAL: Achillio Travel JWT must not serve drivers/settings on poreiago.com
     # (and the reverse). Same οδηγός appearing / deleting on both URLs.
     try:
@@ -425,6 +448,9 @@ class TenantContextMiddleware(BaseHTTPMiddleware):
         roles = list(payload.get("roles") or [])
         request.state.user_id = payload.get("sub")
         request.state.roles = roles
+        revoked = _session_revoked_response(payload)
+        if revoked is not None:
+            return revoked
 
         if path.startswith(ADMIN_PREFIX) and not _admin_public_get(path, request.method):
             if not set(roles) & ADMIN_ACCESS_ROLES:

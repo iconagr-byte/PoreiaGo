@@ -202,6 +202,16 @@ async def update_tenant_user(
         if len(pwd) < 6:
             raise ValueError("Password too short")
         user.password_hash = hash_password(pwd)
+        try:
+            from travel_platform.settings.admin_session_store import (
+                bump_token_version,
+                revoke_all_sessions,
+            )
+
+            bump_token_version(str(user.id))
+            revoke_all_sessions(user_id=str(user.id))
+        except Exception:
+            logger.warning("session revoke after admin password set failed", exc_info=True)
     await session.flush()
     return user
 

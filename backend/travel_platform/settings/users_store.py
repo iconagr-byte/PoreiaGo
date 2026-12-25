@@ -108,6 +108,16 @@ def update_user(user_id: str, patch: dict) -> PlatformUser:
         user.is_active = patch["is_active"]
     if patch.get("password"):
         user.password_hash = _hash_password(patch["password"])
+        try:
+            from travel_platform.settings.admin_session_store import (
+                bump_token_version,
+                revoke_all_sessions,
+            )
+
+            bump_token_version(str(user_id))
+            revoke_all_sessions(user_id=str(user_id))
+        except Exception:
+            pass
     return user
 
 

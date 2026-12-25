@@ -23,6 +23,7 @@ export default defineConfig({
       'src/lib/admin/excursionsTableLayout.test.js',
       'src/lib/admin/dashboardKpis.test.js',
       'src/lib/admin/dashboardAgenda.test.js',
+      'src/components/admin/AdminAccountMenu.test.js',
     ],
   },
 });

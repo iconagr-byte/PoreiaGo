@@ -26,6 +26,10 @@ _TENANT_NO_HEAVY = (
 )
 
 
+class MfaRequiredError(ValueError):
+    """Password/Google identity is valid, but the account requires a TOTP/backup code."""
+
+
 def hash_password(password: str) -> str:
     salt = secrets.token_hex(16)
     digest = hashlib.pbkdf2_hmac("sha256", password.encode(), salt.encode(), 120_000)
@@ -148,23 +152,16 @@ class AuthService:
         roles = [UserRole(r) for r in (user.roles or []) if r in {e.value for e in UserRole}]
         mfa_verified = True
 
-        required = {r.strip() for r in self._settings.mfa_required_roles.split(",") if r.strip()}
-        if user.mfa_enabled and roles and any(r.value in required for r in roles):
-            if not user.mfa_secret_encrypted or not mfa_code:
-                raise ValueError("MFA code required")
-            secret = MfaService.decrypt_secret_from_storage(
-                user.mfa_secret_encrypted,
-                pepper=self._settings.auth_jwt_secret,
-            )
-            if not self._mfa.verify(secret, mfa_code):
+        # Opt-in 2FA: only accounts that completed TOTP setup are challenged.
+        # Password-only users keep logging in exactly as before.
+        if user.mfa_enabled and user.mfa_secret_encrypted:
+            if not mfa_code:
+                raise MfaRequiredError("MFA code required")
+            from app.services.admin_security_service import verify_user_mfa
+
+            if not verify_user_mfa(user, mfa_code):
                 raise ValueError("Invalid MFA code")
             mfa_verified = True
-        elif user.mfa_enabled and mfa_code and user.mfa_secret_encrypted:
-            secret = MfaService.decrypt_secret_from_storage(
-                user.mfa_secret_encrypted,
-                pepper=self._settings.auth_jwt_secret,
-            )
-            mfa_verified = self._mfa.verify(secret, mfa_code)
 
         token = create_access_token(
             user_id=user.id,
@@ -239,6 +236,7 @@ class AuthService:
         tenant_id: UUID | None = None,
         tenant_slug: str | None = None,
         google_name: str | None = None,
+        mfa_code: str | None = None,
     ) -> tuple[str, str, User, Tenant]:
         """Admin login via verified Google email — user must already exist with admin roles."""
         resolved_id = await self._resolve_tenant_id_for_google(
@@ -251,6 +249,7 @@ class AuthService:
             tenant_id=resolved_id,
             email=email,
             google_name=google_name,
+            mfa_code=mfa_code,
         )
         tenant_result = await self._session.execute(
             select(Tenant).options(*_TENANT_NO_HEAVY).where(Tenant.id == resolved_id),
@@ -264,6 +263,7 @@ class AuthService:
         tenant_id: UUID,
         email: str,
         google_name: str | None = None,
+        mfa_code: str | None = None,
     ) -> tuple[str, str, User]:
         tenant_result = await self._session.execute(
             select(Tenant).options(*_TENANT_NO_HEAVY).where(Tenant.id == tenant_id),
@@ -289,12 +289,22 @@ class AuthService:
         user = await self._apply_office_safe_roles(user, tenant)
         roles = [r for r in (user.roles or []) if r in _ADMIN_ROLES]
 
+        mfa_verified = True
+        if user.mfa_enabled and user.mfa_secret_encrypted:
+            if not mfa_code:
+                raise MfaRequiredError("MFA code required")
+            from app.services.admin_security_service import verify_user_mfa
+
+            if not verify_user_mfa(user, mfa_code):
+                raise ValueError("Invalid MFA code")
+            mfa_verified = True
+
         role_enums = [UserRole(r) for r in roles if r in {e.value for e in UserRole}]
         token = create_access_token(
             user_id=user.id,
             tenant_id=user.tenant_id,
             roles=role_enums or [UserRole.TENANT_ADMIN],
-            mfa_verified=True,
+            mfa_verified=mfa_verified,
             extra={"tenant_slug": tenant.slug, "provider": "google"},
         )
         refresh = await RefreshTokenService(self._session).issue(
