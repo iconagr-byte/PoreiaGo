@@ -7,6 +7,9 @@ from typing import Any
 DEFAULT_RENT_THEME_ID = "light_studio"
 ACTIVE_RENT_THEME_IDS = frozenset({"light_studio", "graphite_drive"})
 THEME_ID_ALIASES = {"yellow_drive": "graphite_drive"}
+RENT_FLEET_CARD_IDS = frozenset(
+    {"rent_premium", "rent_soft", "rent_overlay", "rent_compact", "rent_spec"}
+)
 LEGACY_RENT_THEME_IDS = frozenset(
     {
         "aegean_coast",
@@ -42,6 +45,20 @@ def normalize_rent_theme_id(value: Any) -> str:
     return DEFAULT_RENT_THEME_ID
 
 
+def normalize_rent_fleet_card_template(value: Any) -> str:
+    raw = str(value or "").strip().lower()
+    if raw in RENT_FLEET_CARD_IDS:
+        return raw
+    return "rent_premium"
+
+
+def _is_leftover_legacy_theme_id(value: Any) -> bool:
+    raw = str(value or "").strip()
+    if not raw or raw in ACTIVE_RENT_THEME_IDS or raw in THEME_ID_ALIASES:
+        return False
+    return normalize_rent_theme_id(raw) == DEFAULT_RENT_THEME_ID
+
+
 def _normalize_hex(value: Any) -> str:
     raw = str(value or "").strip().lower()
     if raw.startswith("#") and len(raw) == 7:
@@ -68,15 +85,21 @@ def normalize_rent_theme_appearance(data: dict[str, Any] | None) -> dict[str, An
     photos and logo-studio fields are left intact.
     """
     out = dict(data or {})
-    theme_id = normalize_rent_theme_id(out.get("rent_theme_id"))
+    raw_theme_id = out.get("rent_theme_id")
+    theme_id = normalize_rent_theme_id(raw_theme_id)
     out["rent_theme_id"] = theme_id
+    leftover_legacy = _is_leftover_legacy_theme_id(raw_theme_id)
+    out["rent_fleet_card_template"] = (
+        "rent_premium"
+        if leftover_legacy
+        else normalize_rent_fleet_card_template(out.get("rent_fleet_card_template"))
+    )
     if theme_id != DEFAULT_RENT_THEME_ID:
         return out
     out["rent_hero_style"] = "coastal"
     out["rent_hero_layout"] = "strip"
     out["rent_header_style"] = "glass"
     out["rent_fleet_layout_template"] = "rent_grid_three"
-    out["rent_fleet_card_template"] = "rent_premium"
     out["rent_accent_color"] = _locked_color(
         out.get("rent_accent_color"), LIGHT_STUDIO_ACCENT, _LEGACY_RENT_ACCENTS
     )

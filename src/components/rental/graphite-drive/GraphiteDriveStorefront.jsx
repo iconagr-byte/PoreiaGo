@@ -8,7 +8,7 @@ import { resolveRentGuestHeroBenefits } from '../../../lib/rental/rentGuestHero.
 import { resolveRentServicesMosaic, followRentServicesMosaicHref } from '../../../lib/rental/rentServicesMosaic.js';
 import { resolveSiteAssetUrl } from '../../../services/siteAppearanceApi.js';
 import { readPageSlider } from '../../../lib/homepage/pageSlider.js';
-import { rentHeroPhoto } from '../../../lib/rental/rentThemes.js';
+import { rentHeroPhoto, resolveRentTheme } from '../../../lib/rental/rentThemes.js';
 import { rentDurationDays } from './graphiteDriveDuration.js';
 import {
   buildRentLocationOptions,
@@ -61,6 +61,8 @@ export default function GraphiteDriveStorefront({
   const preview = usePreviewDesignMode();
   const liveBrand = preview?.form ? resolveRentAppBranding(preview.form, { guest: true }) : branding;
   const appearance = preview?.form || siteAppearance || {};
+  const rentTheme = resolveRentTheme(appearance);
+  const fleetCard = rentTheme.fleetCard || 'rent_premium';
   const defaults = rentHeroDefaults(lang);
   const [homeCategory, setHomeCategory] = useState('');
   const [showAll, setShowAll] = useState(false);
@@ -140,6 +142,8 @@ export default function GraphiteDriveStorefront({
       <div
         className="rent-app rent-app--guest rent-app--graphite-drive"
         data-rent-theme="graphite_drive"
+        data-rent-card={fleetCard}
+        data-rent-fleet={rentTheme.fleetLayout || 'rent_grid_three'}
         style={rentThemeVars}
       >
         <GraphiteDriveHeader
@@ -322,7 +326,20 @@ export default function GraphiteDriveStorefront({
           </section>
 
           <section id="rent-guest-fleet" className="yd-fleet" aria-label={t('fleet_rental')}>
-            <div className="yd-fleet-head">
+            <div
+              className={`yd-fleet-head${preview?.enabled ? ' pdw-click-block' : ''}`}
+              data-pdw-block={preview?.enabled ? '1' : undefined}
+              onClick={(e) => {
+                if (!preview?.enabled || !preview.openBlock) return;
+                if (e.target.closest?.('button, input, select, textarea, label, a')) return;
+                preview.openBlock({
+                  sectionId: 'rent-fleet',
+                  instanceId: 'rent-fleet-layout',
+                  title: 'Στόλος',
+                  initialTab: 'layout',
+                });
+              }}
+            >
               <h2>{searchActive ? t('available_dates', { n: matchedFleet.length }) : t('fleet')}</h2>
               <div className="yd-fleet-cats" role="tablist" aria-label={t('fleet')}>
                 {categories.map((c) => (
@@ -353,16 +370,40 @@ export default function GraphiteDriveStorefront({
                   <p className="yd-fleet-empty">{t('loading_fleet')}</p>
                 ) : filteredFleet.length ? (
                   <div className="yd-fleet-grid">
-                    {filteredFleet.map((v) => (
-                      <GraphiteDriveFleetCard
-                        key={v.id}
-                        vehicle={v}
-                        durationDays={durationDays}
-                        appearance={appearance}
-                        onSelect={onSelectVehicle}
-                        onOpenDetails={onDetailVehicle}
-                      />
-                    ))}
+                    {filteredFleet.map((v) => {
+                      const name = v.display_name || v.model || 'Κάρτα οχήματος';
+                      const openCardStudio = () => {
+                        preview.openBlock({
+                          sectionId: 'rent-fleet',
+                          instanceId: `fleet-card:${v.id || name}`,
+                          title: name,
+                          initialTab: 'card',
+                        });
+                      };
+                      const studio = Boolean(preview?.enabled && preview.openBlock);
+                      const card = (
+                        <GraphiteDriveFleetCard
+                          key={studio ? undefined : v.id}
+                          vehicle={v}
+                          durationDays={durationDays}
+                          appearance={appearance}
+                          templateId={fleetCard}
+                          onSelect={studio ? openCardStudio : onSelectVehicle}
+                          onOpenDetails={studio ? openCardStudio : onDetailVehicle}
+                        />
+                      );
+                      if (!studio) return card;
+                      return (
+                        <div
+                          key={v.id}
+                          className="pdw-click-block"
+                          data-pdw-block="1"
+                          onClick={openCardStudio}
+                        >
+                          {card}
+                        </div>
+                      );
+                    })}
                   </div>
                 ) : (
                   <div className="yd-fleet-empty-wrap">

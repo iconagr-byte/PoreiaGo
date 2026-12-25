@@ -9,6 +9,7 @@ import {
   filterRentThemes,
   getRentThemeById,
   isRentThemeCatalogLocked,
+  normalizeRentFleetCard,
   normalizeRentFleetLayout,
   rentThemeStyleVars,
   rentThemeToAppearancePatch,
@@ -88,6 +89,26 @@ describe('rent Light Studio catalog', () => {
     expect(resolved.fleetCard).toBe('rent_premium');
     expect(resolved.headerCompact).toBe(false);
     expect(resolved.heroImageUrl).toBe('/uploads/office-rent-hero.jpg');
+  });
+
+  it('honors a saved Light Studio vehicle card style', () => {
+    const resolved = resolveRentTheme({
+      rent_theme_id: 'light_studio',
+      rent_fleet_card_template: 'rent_overlay',
+    });
+    expect(resolved.themeId).toBe('light_studio');
+    expect(resolved.fleetCard).toBe('rent_overlay');
+    expect(normalizeRentFleetCard('rent_compact')).toBe('rent_compact');
+    expect(normalizeRentFleetCard('nope')).toBe('rent_premium');
+  });
+
+  it('honors a saved Graphite Drive vehicle card style', () => {
+    const resolved = resolveRentTheme({
+      rent_theme_id: 'graphite_drive',
+      rent_fleet_card_template: 'rent_spec',
+    });
+    expect(resolved.themeId).toBe('graphite_drive');
+    expect(resolved.fleetCard).toBe('rent_spec');
   });
 
   it('maps leftover legacy default palettes to Light Studio colors', () => {

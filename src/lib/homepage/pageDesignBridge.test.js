@@ -131,5 +131,6 @@ describe('pageDesignBridge scroll targets', () => {
     expect(document.defaultView.scrollTo).toHaveBeenCalled();
     expect(mod.PDW_BRIDGE.OPEN_BUILDER).toBe('open-builder');
     expect(mod.PDW_BRIDGE.CLOSE_BUILDER).toBe('close-builder');
+    expect(mod.PDW_BRIDGE.APPEARANCE_SYNC).toBe('appearance-sync');
   });
 });

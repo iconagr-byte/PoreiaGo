@@ -733,6 +733,7 @@ function RentalGuestPreviewApp({ onRequireLogin, onPickVehicle } = {}) {
                             totalPrice={v.daily_rate_eur}
                             priceKicker={t('from_per_day')}
                             ctaLabel={t('select')}
+                            templateId={rentTheme.fleetCard}
                             onSelect={() => goToServicesStep(v)}
                             onOpenDetails={() => setDetailVehicle(v)}
                           />
@@ -1193,6 +1194,7 @@ function RentalAuthenticatedApp({ walletFocus = false } = {}) {
                           totalPrice={v.daily_rate_eur}
                           priceKicker={t('from_per_day')}
                           ctaLabel={t('select')}
+                          templateId={rentTheme.fleetCard}
                           onSelect={() => pickVehicle(v)}
                           onOpenDetails={() => setDetailVehicle(v)}
                         />

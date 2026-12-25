@@ -201,6 +201,8 @@ export const DEFAULT_RENT_THEME_ID = 'light_studio';
 
 export const RENT_FLEET_LAYOUTS = ['rent_grid_three', 'rent_grid_two', 'rent_list', 'rent_featured'];
 
+export const RENT_FLEET_CARDS = ['rent_premium', 'rent_soft', 'rent_overlay', 'rent_compact', 'rent_spec'];
+
 export function isRentThemeCatalogLocked() {
   return RENT_THEMES.length <= 1;
 }
@@ -217,6 +219,18 @@ export function normalizeRentFleetLayout(value) {
   const mode = String(value || '').trim().toLowerCase();
   if (mode === 'rent_scroll') return 'rent_grid_three';
   return RENT_FLEET_LAYOUTS.includes(mode) ? mode : 'rent_grid_three';
+}
+
+export function normalizeRentFleetCard(value) {
+  const mode = String(value || '').trim().toLowerCase();
+  return RENT_FLEET_CARDS.includes(mode) ? mode : 'rent_premium';
+}
+
+/** Retired catalog ids fall back to Light Studio and must not keep leftover card chrome. */
+function isLeftoverLegacyRentThemeId(value) {
+  const raw = String(value || '').trim();
+  if (!raw || raw === DEFAULT_RENT_THEME_ID || raw === 'yellow_drive') return false;
+  return getRentThemeById(raw).id === DEFAULT_RENT_THEME_ID && raw !== DEFAULT_RENT_THEME_ID;
 }
 
 export function normalizeRentHeroStyle(value) {
@@ -364,9 +378,11 @@ export function resolveRentTheme(appearance = {}) {
       : normalizeRentFleetLayout(
           appearance.rent_fleet_layout_template || theme.rent_fleet_layout_template,
         ),
-    fleetCard: lockComposition
-      ? theme.rent_fleet_card_template || 'rent_premium'
-      : appearance.rent_fleet_card_template || theme.rent_fleet_card_template,
+    fleetCard: isLeftoverLegacyRentThemeId(appearance.rent_theme_id)
+      ? 'rent_premium'
+      : normalizeRentFleetCard(
+          appearance.rent_fleet_card_template || theme.rent_fleet_card_template,
+        ),
     headerCompact: lockComposition
       ? theme.rent_header_compact === true
       : appearance.rent_header_compact !== undefined && appearance.rent_header_compact !== null

@@ -45,11 +45,15 @@ export default function RentHomeFleetCard({
   const fuelLabel = rentFuelDisplay(v.fuel || v.fuel_type, lang);
   const gearLabel = rentGearDisplay(v.transmission || v.transmission_key, lang);
 
+  const cardId = String(templateId || 'rent_premium');
   const specs = [
     { icon: 'person', label: seatsLabel, title: t('passengers') },
     { icon: 'luggage', label: bagsLabel, title: t('luggage') },
     { icon: 'local_gas_station', label: fuelLabel, title: t('fuel') },
     { icon: 'settings', label: gearLabel, title: t('gearbox') },
+    ...(cardId === 'rent_spec'
+      ? [{ icon: 'ac_unit', label: 'A/C', title: t('air_conditioning') }]
+      : []),
   ];
 
   const openDetails = (e) => {
@@ -58,7 +62,7 @@ export default function RentHomeFleetCard({
     onOpenDetails?.(vehicle);
   };
 
-  const cardMod = String(templateId || 'rent_premium').replace(/^rent_/, '');
+  const cardMod = cardId.replace(/^rent_/, '');
   const cardClass = [
     'rent-pick',
     `rent-pick--${cardMod}`,

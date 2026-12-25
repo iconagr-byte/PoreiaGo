@@ -1384,3 +1384,100 @@
     transition: none;
   }
 }
+
+/* Page Studio card styles must beat the Light Studio flatten rules above. */
+.rent-app--flagship .rent-offer-list--guest > .pdw-click-block,
+.rent-app--flagship .rent-offer-list--home > .pdw-click-block {
+  min-width: 0;
+  display: grid;
+}
+
+.rent-app--flagship[data-rent-card='rent_soft'] .rent-offer {
+  background: #f6f6f7;
+  border: 1px solid rgba(17, 19, 21, 0.05);
+  box-shadow: none;
+  color: #111315;
+}
+
+.rent-app--flagship[data-rent-card='rent_soft'] .rent-offer-class,
+.rent-app--flagship[data-rent-card='rent_soft'] .rent-offer-price {
+  color: #111315;
+}
+
+.rent-app--flagship[data-rent-card='rent_soft'] .rent-offer-model,
+.rent-app--flagship[data-rent-card='rent_soft'] .rent-offer-specs li,
+.rent-app--flagship[data-rent-card='rent_soft'] .rent-offer-kicker {
+  color: #6e6e73;
+}
+
+.rent-app--flagship[data-rent-card='rent_soft'] .rent-offer-specs li {
+  background: rgba(255, 255, 255, 0.86);
+  border: 1px solid rgba(17, 19, 21, 0.04);
+}
+
+.rent-app--flagship[data-rent-card='rent_soft'] .rent-offer-media {
+  background: #ffffff;
+}
+
+.rent-app--flagship[data-rent-card='rent_soft'] .rent-offer-cta {
+  background: #111315;
+  color: #ffffff;
+  border-radius: 999px;
+}
+
+.rent-app--flagship[data-rent-card='rent_overlay'] .rent-offer {
+  background: #111315;
+  border: 0;
+  box-shadow: 0 18px 40px rgba(17, 19, 21, 0.18);
+  color: #ffffff;
+}
+
+.rent-app--flagship[data-rent-card='rent_overlay'] .rent-offer-class,
+.rent-app--flagship[data-rent-card='rent_overlay'] .rent-offer-price,
+.rent-app--flagship[data-rent-card='rent_overlay'] .rent-offer-model,
+.rent-app--flagship[data-rent-card='rent_overlay'] .rent-offer-kicker,
+.rent-app--flagship[data-rent-card='rent_overlay'] .rent-offer-specs li {
+  color: #ffffff;
+}
+
+.rent-app--flagship[data-rent-card='rent_overlay'] .rent-offer-specs li {
+  background: rgba(8, 10, 14, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+}
+
+.rent-app--flagship[data-rent-card='rent_overlay'] .rent-offer-media {
+  background: #1a1d22;
+}
+
+.rent-app--flagship[data-rent-card='rent_overlay'] .rent-offer-cta {
+  background: #ffffff;
+  color: #111315;
+}
+
+.rent-app--flagship[data-rent-card='rent_compact'] .rent-offer {
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  box-shadow: 0 6px 16px rgba(17, 19, 21, 0.04);
+}
+
+.rent-app--flagship[data-rent-card='rent_compact'] .rent-offer-cta {
+  background: #111315;
+  color: #ffffff;
+}
+
+.rent-app--flagship[data-rent-card='rent_spec'] .rent-offer {
+  background: #ffffff;
+  border: 1px solid #d9dee6;
+  box-shadow: none;
+}
+
+.rent-app--flagship[data-rent-card='rent_spec'] .rent-offer-specs li {
+  background: #f4f6f8;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+}
+
+.rent-app--flagship[data-rent-card='rent_spec'] .rent-offer-cta {
+  background: #111315;
+  color: #ffffff;
+}
