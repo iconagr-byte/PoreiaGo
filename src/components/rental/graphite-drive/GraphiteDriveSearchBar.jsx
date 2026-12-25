@@ -81,6 +81,7 @@ export default function GraphiteDriveSearchBar({
   pickupLocations = [],
   preferredPickup = '',
   onSearch,
+  onDatesChange,
   onOpenNetwork,
   showDropoffToggle = true,
   showPromo = true,
@@ -138,6 +139,10 @@ export default function GraphiteDriveSearchBar({
   const dropoffEnabled = showDropoffToggle && differentDropoff;
   const durationDays = rentDurationDays(startTime, endTime);
   const durationText = rentDurationLabel(durationDays, t);
+
+  useEffect(() => {
+    onDatesChange?.({ startTime, endTime, durationDays });
+  }, [startTime, endTime, durationDays, onDatesChange]);
 
   const showDatesPrompt = (message) => {
     const text = String(message || RENT_NEED_DATES_DEFAULT_MESSAGE).trim();

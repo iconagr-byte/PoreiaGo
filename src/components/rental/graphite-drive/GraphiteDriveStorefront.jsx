@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useRentLang } from '../../../hooks/useRentLang.js';
 import { rentHeroDefaults } from '../../../lib/rental/rentI18n.js';
@@ -9,7 +9,11 @@ import { resolveRentServicesMosaic, followRentServicesMosaicHref } from '../../.
 import { resolveSiteAssetUrl } from '../../../services/siteAppearanceApi.js';
 import { readPageSlider } from '../../../lib/homepage/pageSlider.js';
 import { rentHeroPhoto } from '../../../lib/rental/rentThemes.js';
-import { buildRentLocationOptions } from '../../../lib/rental/rentBookingSearch.js';
+import { rentDurationDays } from './graphiteDriveDuration.js';
+import {
+  buildRentLocationOptions,
+  readRentBookingPrefs,
+} from '../../../lib/rental/rentBookingSearch.js';
 import {
   rentHomeCategoryFilters,
 } from '../../../lib/rental/rentVehicleCategories.js';
@@ -54,6 +58,10 @@ export default function GraphiteDriveStorefront({
   const defaults = rentHeroDefaults(lang);
   const [homeCategory, setHomeCategory] = useState('');
   const [showAll, setShowAll] = useState(false);
+  const [durationDays, setDurationDays] = useState(() => {
+    const prefs = readRentBookingPrefs();
+    return rentDurationDays(prefs.start_time, prefs.end_time);
+  });
 
   const rawTitle = String(liveBrand.title || '').trim();
   const rawAccent = String(liveBrand.titleAccent || '').trim();
@@ -83,6 +91,9 @@ export default function GraphiteDriveStorefront({
       : homeFleet;
     return showAll ? rows : rows.slice(0, 6);
   }, [homeFleet, homeCategory, showAll]);
+  const handleDatesChange = useCallback(({ durationDays: nextDays }) => {
+    setDurationDays(Number(nextDays) || 0);
+  }, []);
   const phone = String(appearance.footer_contact_phone || '').trim();
   const submitDefault = String(liveBrand.searchLayout?.submitLabel || '').trim();
   const submitLabel =
@@ -131,6 +142,7 @@ export default function GraphiteDriveStorefront({
           submitLabel={submitLabel}
           onOpenNetwork={() => scrollToId('yd-locations')}
           onSearch={onSearch}
+          onDatesChange={handleDatesChange}
         />
 
         <section
@@ -315,6 +327,8 @@ export default function GraphiteDriveStorefront({
                   <GraphiteDriveFleetCard
                     key={v.id}
                     vehicle={v}
+                    durationDays={durationDays}
+                    appearance={appearance}
                     onSelect={onSelectVehicle}
                     onOpenDetails={onDetailVehicle}
                   />

@@ -277,13 +277,20 @@ function GraphiteDriveMiniPreview({ theme, selected = false, size = 'sm' }) {
           <div className={`bg-[#2e3440] ${large ? 'px-3 py-2' : 'px-1.5 py-1'}`}>
             <div className="grid grid-cols-3 gap-1">
               {[0, 1, 2].map((n) => (
-                <div key={n} className="overflow-hidden rounded-md bg-white shadow-sm">
-                  <div className={large ? 'h-8 bg-slate-200' : 'h-5 bg-slate-200'} />
+                <div
+                  key={n}
+                  className="overflow-hidden rounded-md border border-white/10 shadow-sm"
+                  style={{
+                    background:
+                      'radial-gradient(ellipse 80% 70% at 62% 48%, #6f7a84 0%, #4e5863 38%, #16191e 100%)',
+                  }}
+                >
+                  <div className={large ? 'h-8' : 'h-5'} />
                   <div className="p-1 space-y-0.5">
-                    <div className="h-0.5 w-full rounded bg-slate-200" />
+                    <div className="h-0.5 w-full rounded bg-white/40" />
                     <div
                       className={`rounded ${large ? 'h-2' : 'h-1'}`}
-                      style={{ background: '#2b303b' }}
+                      style={{ background: 'rgba(255,255,255,0.82)' }}
                     />
                   </div>
                 </div>
