@@ -52,8 +52,15 @@ export default function PageDesignLivePreview({
   expanded = false,
   narrowOverlay = false,
   onCloseNarrow,
+  viewport: viewportProp,
+  onViewportChange,
 }) {
-  const [viewport, setViewport] = useState('desktop');
+  const [internalViewport, setInternalViewport] = useState('desktop');
+  const viewport = viewportProp || internalViewport;
+  const setViewport = (next) => {
+    if (typeof onViewportChange === 'function') onViewportChange(next);
+    else setInternalViewport(next);
+  };
   const [loading, setLoading] = useState(true);
   const [frameKey, setFrameKey] = useState(0);
   const [stageWidth, setStageWidth] = useState(0);
@@ -62,6 +69,7 @@ export default function PageDesignLivePreview({
   const stageRef = useRef(null);
   const vp = VIEWPORTS.find((v) => v.id === viewport) || VIEWPORTS[0];
   const { canvasWidth, scale } = fitPreviewCanvas(stageWidth, viewport, vp.canvasWidth);
+  const controlled = Boolean(viewportProp);
 
   const src = useMemo(() => {
     const base = String(previewSrc || '').trim() || '/storefront?preview=1';
@@ -157,34 +165,36 @@ export default function PageDesignLivePreview({
     <aside className={paneClass} aria-label="Ζωντανή προεπισκόπηση">
       <div className="page-design-wizard__preview-chrome">
         <div className="page-design-wizard__preview-url" title={chromePath}>
-          <span className="material-symbols-outlined text-[15px] opacity-60">lock</span>
+          <span className="material-symbols-outlined text-[15px] opacity-50">lock</span>
           <span className="truncate">{chromePath}</span>
         </div>
         <div className="page-design-wizard__preview-chrome-right">
-          <div className="page-design-wizard__preview-viewports" role="group" aria-label="Συσκευή">
-            {VIEWPORTS.map((v) => (
-              <button
-                key={v.id}
-                type="button"
-                title={v.label}
-                aria-pressed={viewport === v.id}
-                onClick={() => setViewport(v.id)}
-                className={`page-design-wizard__preview-vp${viewport === v.id ? ' is-active' : ''}`}
-              >
-                <span className="material-symbols-outlined text-[18px]">{v.icon}</span>
-                <span className="page-design-wizard__preview-vp-label">{v.short}</span>
-              </button>
-            ))}
-            <button
-              type="button"
-              title="Ανανέωση προεπισκόπησης"
-              aria-label="Ανανέωση προεπισκόπησης"
-              onClick={bumpFrame}
-              className="page-design-wizard__preview-vp"
-            >
-              <span className="material-symbols-outlined text-[18px]">refresh</span>
-            </button>
-          </div>
+          {!controlled ? (
+            <div className="page-design-wizard__preview-viewports" role="group" aria-label="Συσκευή">
+              {VIEWPORTS.map((v) => (
+                <button
+                  key={v.id}
+                  type="button"
+                  title={v.label}
+                  aria-pressed={viewport === v.id}
+                  onClick={() => setViewport(v.id)}
+                  className={`page-design-wizard__preview-vp${viewport === v.id ? ' is-active' : ''}`}
+                >
+                  <span className="material-symbols-outlined text-[18px]">{v.icon}</span>
+                  <span className="page-design-wizard__preview-vp-label">{v.short}</span>
+                </button>
+              ))}
+            </div>
+          ) : null}
+          <button
+            type="button"
+            title="Ανανέωση προεπισκόπησης"
+            aria-label="Ανανέωση προεπισκόπησης"
+            onClick={bumpFrame}
+            className="page-design-wizard__preview-reload"
+          >
+            <span className="material-symbols-outlined text-[18px]">refresh</span>
+          </button>
           {narrowOverlay && onCloseNarrow ? (
             <button
               type="button"
@@ -197,19 +207,6 @@ export default function PageDesignLivePreview({
             </button>
           ) : null}
         </div>
-      </div>
-
-      <div className="page-design-wizard__preview-meta" aria-live="polite">
-        <span className="page-design-wizard__preview-device-pill">
-          <span className="material-symbols-outlined text-[14px]">{vp.icon}</span>
-          {vp.label}
-          {viewport === 'desktop'
-            ? ' · πλήρες πλάτος'
-            : ` · ${vp.canvasWidth}px`}
-        </span>
-        <span className="page-design-wizard__preview-sync">
-          {loading ? 'Φόρτωση…' : 'Συγχρονισμένο draft · Builder στις ενότητες'}
-        </span>
       </div>
 
       <div

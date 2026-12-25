@@ -1,23 +1,21 @@
 import { useEffect, useMemo, useState } from 'react';
 import PageDesignLivePreview from './PageDesignLivePreview.jsx';
 
-const COLLAPSE_KEY = 'poreiago_page_design_nav_collapsed';
 const LAYOUT_KEY = 'poreiago_page_design_layout_mode';
-const HINT_KEY = 'poreiago_page_design_hint_dismissed';
+const VIEWPORT_KEY = 'poreiago_page_design_viewport';
 const SPLIT_MIN = 1100;
 
-function readCollapsed() {
-  try {
-    return localStorage.getItem(COLLAPSE_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
+const VIEWPORTS = [
+  { id: 'desktop', label: 'Desktop', icon: 'desktop_windows' },
+  { id: 'tablet', label: 'Tablet', icon: 'tablet_mac' },
+  { id: 'phone', label: 'Mobile', icon: 'smartphone' },
+];
 
 function readLayoutMode() {
   try {
     const v = localStorage.getItem(LAYOUT_KEY);
-    if (v === 'editor' || v === 'preview' || v === 'split') return v;
+    if (v === 'preview') return 'preview';
+    if (v === 'editor' || v === 'split') return 'split';
   } catch {
     /* ignore */
   }
@@ -27,12 +25,14 @@ function readLayoutMode() {
   return 'editor';
 }
 
-function readHintDismissed() {
+function readViewport() {
   try {
-    return localStorage.getItem(HINT_KEY) === '1';
+    const v = localStorage.getItem(VIEWPORT_KEY);
+    if (v === 'desktop' || v === 'tablet' || v === 'phone') return v;
   } catch {
-    return false;
+    /* ignore */
   }
+  return 'desktop';
 }
 
 function useWideEnoughForSplit() {
@@ -54,55 +54,26 @@ function useWideEnoughForSplit() {
   return wide;
 }
 
-/** Group labels for clearer left-nav hierarchy (structure only). */
-function sectionGroup(id, designPage) {
-  if (designPage === 'rent') {
-    if (id === 'themes' || id === 'fleet') return 'Εμφάνιση';
-    if (id === 'branding' || id === 'copy') return 'Μάρκα';
-    if (id === 'slider') return 'Περιεχόμενο';
-    return 'Ιστοσελίδα';
-  }
-  if (designPage === 'wallet') {
-    if (id === 'copy') return 'Εφαρμογή';
-    return 'Wallet';
-  }
-  if (id === 'themes' || id === 'general' || id === 'header' || id === 'hero') return 'Εμφάνιση';
-  if (id === 'slider' || id === 'trips') return 'Περιεχόμενο';
-  if (id === 'branding' || id === 'footer') return 'Μάρκα';
-  return 'Ιστοσελίδα';
+function pagePillLabel(designPage, activePageMeta) {
+  if (designPage === 'rent') return 'Σελίδα /rent';
+  if (designPage === 'wallet') return 'My Wallet';
+  return activePageMeta?.title || 'Αρχική';
 }
-
-/** Tooltips on left-nav items (middle panel no longer repeats step chrome). */
-const SECTION_HINTS = {
-  themes: 'Θέματα από demo ιστοσελίδες — σύντομα.',
-  general:
-    'Ένα Builder δίπλα στον τίτλο στόλου / rent / γιατί εμάς — κοινό πρότυπο καρτών (χρώματα brand).',
-  header: 'Inline Builder πάνω στο header του preview.',
-  hero: 'Inline Builder πάνω στο hero του preview.',
-  slider: 'Inline Builder — carousel διαφανειών στο preview.',
-  trips: 'Ένα Builder δεξιά στον τίτλο «Εκδρομές» — διάταξη και πρότυπο για όλες τις κάρτες.',
-  branding: 'Επωνυμία γραφείου, λογότυπο και hero εικόνα.',
-  footer: 'Inline Builder πάνω στο footer του preview.',
-  copy: 'Κείμενα Αρχικής — /rent ή My Wallet.',
-  fleet: 'Διάταξη και στυλ καρτών στόλου ενοικίασης.',
-};
 
 export default function PageDesignWizardShell({
   designPage,
   activePageMeta,
   canSwitchPages,
   availablePages,
-  contractBadge,
-  officeMode,
   navSections,
   section,
   onSelectPage,
   onSelectSection,
+  onOpenMenu,
   previewTo,
   previewLabel,
   previewSrc,
   previewPathLabel,
-  siteLabel,
   brandName,
   openSiteHref,
   copyLinkHref,
@@ -110,24 +81,14 @@ export default function PageDesignWizardShell({
   dirty = false,
   onSave,
   previewRefreshToken = 0,
-  /** Middle column has no real editor (e.g. Themes waiting / inline Builder-on-preview) — give preview the width. */
-  editorSparse = false,
   children,
 }) {
-  const [collapsed, setCollapsed] = useState(readCollapsed);
   const [layoutMode, setLayoutMode] = useState(readLayoutMode);
+  const [viewport, setViewport] = useState(readViewport);
   const [copied, setCopied] = useState(false);
-  const [hintDismissed, setHintDismissed] = useState(readHintDismissed);
+  const [pageMenuOpen, setPageMenuOpen] = useState(false);
   const [narrowPreviewOpen, setNarrowPreviewOpen] = useState(false);
   const wideEnough = useWideEnoughForSplit();
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(COLLAPSE_KEY, collapsed ? '1' : '0');
-    } catch {
-      /* ignore */
-    }
-  }, [collapsed]);
 
   useEffect(() => {
     try {
@@ -137,44 +98,36 @@ export default function PageDesignWizardShell({
     }
   }, [layoutMode]);
 
-  // Narrow screens: keep Split preference but fall back to editor + peek preview.
+  useEffect(() => {
+    try {
+      localStorage.setItem(VIEWPORT_KEY, viewport);
+    } catch {
+      /* ignore */
+    }
+  }, [viewport]);
+
+  useEffect(() => {
+    if (!pageMenuOpen) return undefined;
+    const onDoc = (e) => {
+      if (!e.target?.closest?.('.page-design-wizard__page-switch')) setPageMenuOpen(false);
+    };
+    document.addEventListener('mousedown', onDoc);
+    return () => document.removeEventListener('mousedown', onDoc);
+  }, [pageMenuOpen]);
+
   const effectiveLayout = useMemo(() => {
     if (layoutMode === 'split' && !wideEnough) return 'editor';
     return layoutMode;
   }, [layoutMode, wideEnough]);
 
   const wantsSplitButNarrow = layoutMode === 'split' && !wideEnough;
-
-  useEffect(() => {
-    if (effectiveLayout !== 'preview' || wideEnough) return undefined;
-    const frame = window.requestAnimationFrame(() => {
-      document
-        .querySelector('.page-design-wizard__preview-pane')
-        ?.scrollIntoView({ block: 'start', behavior: 'auto' });
-    });
-    return () => window.cancelAnimationFrame(frame);
-  }, [effectiveLayout, wideEnough]);
-
-  const heroClass =
-    designPage === 'rent'
-      ? 'page-design-wizard__hero is-rent'
-      : designPage === 'wallet'
-        ? 'page-design-wizard__hero is-wallet'
-        : 'page-design-wizard__hero';
-
   const showPreview =
     effectiveLayout === 'split' ||
     effectiveLayout === 'preview' ||
     (wantsSplitButNarrow && narrowPreviewOpen);
-  const showEditor = effectiveLayout === 'split' || effectiveLayout === 'editor';
-  // Split + placeholder-only middle → hide middle, preview grows left (nav stays).
-  const previewDominant =
-    Boolean(editorSparse) &&
-    showPreview &&
-    (effectiveLayout === 'split' || (wantsSplitButNarrow && narrowPreviewOpen));
-  const showMainEditor = showEditor && !previewDominant;
-  const liveBadge = 'LIVE';
-  const titleBrand = (brandName || '').trim() || siteLabel || 'Γραφείο';
+  const showEditor = effectiveLayout !== 'preview';
+  const titleBrand = (brandName || '').trim();
+  const pillLabel = pagePillLabel(designPage, activePageMeta);
 
   const copyLink = async () => {
     const href =
@@ -200,103 +153,130 @@ export default function PageDesignWizardShell({
         ? '/wallet?preview=1'
         : '/storefront?preview=1');
 
-  const dismissHint = () => {
-    setHintDismissed(true);
-    try {
-      localStorage.setItem(HINT_KEY, '1');
-    } catch {
-      /* ignore */
+  const toggleFullPreview = () => {
+    if (effectiveLayout === 'preview') {
+      setLayoutMode(wideEnough ? 'split' : 'editor');
+      setNarrowPreviewOpen(false);
+      return;
     }
+    setLayoutMode('preview');
+    setNarrowPreviewOpen(false);
   };
-
-  let lastGroup = null;
 
   return (
     <div
       className={[
         'page-design-wizard__studio',
-        collapsed ? 'is-nav-collapsed' : '',
         `is-layout-${effectiveLayout}`,
         wantsSplitButNarrow ? 'is-narrow-split' : '',
         narrowPreviewOpen ? 'is-narrow-preview-open' : '',
-        previewDominant ? 'is-preview-dominant' : '',
       ]
         .filter(Boolean)
         .join(' ')}
     >
       <header className="page-design-wizard__toolbar">
-        <div className="page-design-wizard__toolbar-brand">
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <p className="page-design-wizard__toolbar-kicker">
-                {designPage === 'rent'
-                  ? 'Σελίδα ενοικιάσεων'
-                  : designPage === 'wallet'
-                    ? 'My Wallet · Αρχική'
-                    : 'Ιστοσελίδα γραφείου'}
-              </p>
-              <span className="page-design-wizard__live-badge" title="Ζωντανή προεπισκόπηση draft">
-                {liveBadge}
-              </span>
-              {dirty ? (
-                <span className="page-design-wizard__dirty-badge" title="Υπάρχουν μη αποθηκευμένες αλλαγές">
-                  Μη αποθηκευμένα
-                </span>
+        <div className="page-design-wizard__toolbar-left">
+          <button
+            type="button"
+            className="page-design-wizard__icon-btn"
+            onClick={() => onOpenMenu?.()}
+            title="Μενού ρυθμίσεων"
+            aria-label="Άνοιγμα μενού ρυθμίσεων"
+          >
+            <span className="material-symbols-outlined text-[20px]">menu</span>
+          </button>
+
+          {canSwitchPages ? (
+            <div className="page-design-wizard__page-switch">
+              <button
+                type="button"
+                className="page-design-wizard__page-pill"
+                aria-haspopup="listbox"
+                aria-expanded={pageMenuOpen}
+                onClick={() => setPageMenuOpen((v) => !v)}
+              >
+                <span className="page-design-wizard__live-dot" aria-hidden />
+                <span className="truncate">{pillLabel}</span>
+                {titleBrand ? <span className="page-design-wizard__pill-office truncate">{titleBrand}</span> : null}
+                <span className="material-symbols-outlined text-[18px]">expand_more</span>
+              </button>
+              {pageMenuOpen ? (
+                <div className="page-design-wizard__page-menu" role="listbox" aria-label="Σελίδα προς σχεδιασμό">
+                  {availablePages.map((p) => {
+                    const active = designPage === p.id;
+                    return (
+                      <button
+                        key={p.id}
+                        type="button"
+                        role="option"
+                        aria-selected={active}
+                        className={`page-design-wizard__page-option${active ? ' is-active' : ''}`}
+                        onClick={() => {
+                          onSelectPage(p.id);
+                          setPageMenuOpen(false);
+                        }}
+                      >
+                        <span className="material-symbols-outlined text-[18px]">{p.icon}</span>
+                        <span className="min-w-0 flex-1 truncate">{p.title || p.label}</span>
+                        {active ? (
+                          <span className="material-symbols-outlined text-[16px] text-emerald-600">check</span>
+                        ) : null}
+                      </button>
+                    );
+                  })}
+                </div>
               ) : null}
             </div>
-            <p className="page-design-wizard__toolbar-title truncate">{titleBrand}</p>
-            <p className="page-design-wizard__toolbar-meta truncate">{contractBadge}</p>
+          ) : (
+            <div className="page-design-wizard__page-pill is-static">
+              <span className="page-design-wizard__live-dot" aria-hidden />
+              <span className="truncate">{pillLabel}</span>
+              {titleBrand ? <span className="page-design-wizard__pill-office truncate">{titleBrand}</span> : null}
+              <span className="page-design-wizard__live-text">LIVE</span>
+            </div>
+          )}
+        </div>
+
+        <div className="page-design-wizard__toolbar-center">
+          <div className="page-design-wizard__viewport-toggle" role="group" aria-label="Συσκευή προεπισκόπησης">
+            {VIEWPORTS.map((v) => (
+              <button
+                key={v.id}
+                type="button"
+                className={`page-design-wizard__vp-btn${viewport === v.id ? ' is-active' : ''}`}
+                aria-pressed={viewport === v.id}
+                title={v.label}
+                onClick={() => setViewport(v.id)}
+              >
+                <span className="material-symbols-outlined text-[18px]">{v.icon}</span>
+                <span className="hidden lg:inline">{v.label}</span>
+              </button>
+            ))}
           </div>
+          <button
+            type="button"
+            className={`page-design-wizard__ghost-btn${effectiveLayout === 'preview' ? ' is-active' : ''}`}
+            onClick={toggleFullPreview}
+            aria-pressed={effectiveLayout === 'preview'}
+            title="Πλήρης προεπισκόπηση"
+          >
+            <span className="material-symbols-outlined text-[18px]">
+              {effectiveLayout === 'preview' ? 'edit' : 'open_in_full'}
+            </span>
+            <span className="hidden lg:inline">
+              {effectiveLayout === 'preview' ? 'Επεξεργασία' : 'Προεπισκόπηση'}
+            </span>
+          </button>
         </div>
 
         <div className="page-design-wizard__toolbar-actions">
-          <div
-            className="page-design-wizard__layout-toggle"
-            role="group"
-            aria-label="Διάταξη στούντιο"
-          >
-            <button
-              type="button"
-              className={`page-design-wizard__tool-btn${layoutMode === 'split' ? ' is-active' : ''}`}
-              onClick={() => {
-                setLayoutMode('split');
-                if (!wideEnough) setNarrowPreviewOpen(true);
-              }}
-              aria-pressed={layoutMode === 'split'}
-              title={
-                wideEnough
-                  ? 'Split · επεξεργασία + ζωντανή προεπισκόπηση'
-                  : 'Split · σε στενή οθόνη ανοίγει προεπισκόπηση από κάτω'
-              }
-            >
-              <span className="material-symbols-outlined text-[18px]">vertical_split</span>
-              <span className="hidden sm:inline">Split</span>
-            </button>
-
-            <button
-              type="button"
-              className={`page-design-wizard__tool-btn${layoutMode === 'preview' ? ' is-active' : ''}`}
-              onClick={() => {
-                setLayoutMode('preview');
-                setNarrowPreviewOpen(false);
-              }}
-              aria-pressed={layoutMode === 'preview'}
-              title="Πλήρης προεπισκόπηση"
-            >
-              <span className="material-symbols-outlined text-[18px]">visibility</span>
-              <span className="hidden sm:inline">Προεπισκόπηση</span>
-            </button>
-          </div>
-
           <button
             type="button"
-            className="page-design-wizard__tool-btn"
+            className="page-design-wizard__ghost-btn"
             onClick={copyLink}
             title="Αντιγραφή link"
           >
-            <span className="material-symbols-outlined text-[18px]">
-              {copied ? 'check' : 'link'}
-            </span>
+            <span className="material-symbols-outlined text-[18px]">{copied ? 'check' : 'link'}</span>
             <span className="hidden md:inline">{copied ? 'Αντιγράφηκε' : 'Αντιγραφή link'}</span>
           </button>
 
@@ -304,7 +284,7 @@ export default function PageDesignWizardShell({
             href={openSiteHref || previewTo}
             target="_blank"
             rel="noreferrer"
-            className="page-design-wizard__tool-btn"
+            className="page-design-wizard__ghost-btn"
             title={previewLabel || 'Άνοιγμα site'}
           >
             <span className="material-symbols-outlined text-[18px]">open_in_new</span>
@@ -318,11 +298,7 @@ export default function PageDesignWizardShell({
             }`}
             disabled={saving || !onSave || (!dirty && !saving)}
             onClick={() => onSave?.()}
-            title={
-              dirty
-                ? 'Αποθήκευση όλων των αλλαγών'
-                : 'Δεν υπάρχουν μη αποθηκευμένες αλλαγές'
-            }
+            title={dirty ? 'Αποθήκευση όλων των αλλαγών' : 'Δεν υπάρχουν μη αποθηκευμένες αλλαγές'}
           >
             <span className="material-symbols-outlined text-[18px]">
               {saving ? 'progress_activity' : dirty ? 'save' : 'check'}
@@ -334,14 +310,10 @@ export default function PageDesignWizardShell({
 
       {wantsSplitButNarrow && !narrowPreviewOpen ? (
         <div className="page-design-wizard__narrow-banner" role="status">
-          <span className="material-symbols-outlined text-[18px]">info</span>
-          <p>
-            Το Split χρειάζεται φαρδύτερη οθόνη. Επεξεργάζεσαι κανονικά — άνοιξε προεπισκόπηση όταν
-            θέλεις.
-          </p>
+          <p>Η προεπισκόπηση ανοίγει από κάτω σε στενή οθόνη.</p>
           <button
             type="button"
-            className="page-design-wizard__tool-btn is-active"
+            className="page-design-wizard__ghost-btn is-active"
             onClick={() => setNarrowPreviewOpen(true)}
           >
             <span className="material-symbols-outlined text-[18px]">visibility</span>
@@ -350,170 +322,29 @@ export default function PageDesignWizardShell({
         </div>
       ) : null}
 
-      {!hintDismissed ? (
-        <div className="page-design-wizard__onboard" role="note">
-          <span className="material-symbols-outlined text-[20px] text-[#0071e3]">lightbulb</span>
-          <div className="min-w-0 flex-1">
-            <p className="page-design-wizard__onboard-title">Γρήγορα βήματα</p>
-            <p className="page-design-wizard__onboard-text">
-              Αριστερά διάλεξε ενότητα · στο preview πάτα «Builder» για πρότυπα και ρυθμίσεις · οι
-              αλλαγές φαίνονται ζωντανά στο Split. Η μπλε «Αποθήκευση» πάνω δεξιά αποθηκεύει τα πάντα.
-            </p>
-          </div>
-          <button
-            type="button"
-            className="page-design-wizard__onboard-dismiss"
-            onClick={dismissHint}
-            aria-label="Κλείσιμο υπόδειξης"
-          >
-            Κατάλαβα
-          </button>
-        </div>
-      ) : null}
-
-      <div
-        className={`page-design-wizard__layout${collapsed ? ' is-nav-collapsed' : ''}${
-          showPreview ? ' has-preview' : ''
-        }${previewDominant ? ' is-preview-dominant' : ''}`}
-      >
-        {collapsed && showEditor ? (
-          <button
-            type="button"
-            className="page-design-wizard__nav-expand"
-            onClick={() => setCollapsed(false)}
-            title="Εμφάνιση μενού"
-            aria-label="Εμφάνιση μενού σχεδιασμού"
-          >
-            <span className="material-symbols-outlined text-[20px]">menu_open</span>
-            <span className="page-design-wizard__nav-expand-label">Μενού</span>
-          </button>
-        ) : null}
-
+      <div className={`page-design-wizard__layout${showPreview ? ' has-preview' : ''}`}>
         {showEditor ? (
-          <nav
-            className={`page-design-wizard__sidebar${collapsed ? ' is-collapsed' : ''}`}
-            aria-label="Βήματα σχεδιασμού"
-            aria-hidden={collapsed || undefined}
-          >
-            <div className={heroClass}>
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <p className="page-design-wizard__hero-kicker">Διαμόρφωση</p>
-                  <span className="page-design-wizard__hero-badge">
-                    <span className="material-symbols-outlined text-[12px]">layers</span>
-                    {officeMode === 'both' ? '2 σελίδες' : '1 σελίδα'}
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  className="page-design-wizard__nav-collapse"
-                  onClick={() => setCollapsed(true)}
-                  title="Μάζεμα μενού — περισσότερος χώρος"
-                  aria-label="Μάζεμα μενού σχεδιασμού"
-                >
-                  <span className="material-symbols-outlined text-[18px]">left_panel_close</span>
-                </button>
-              </div>
-              <p className="page-design-wizard__hero-title">{activePageMeta.title}</p>
-              <p className="page-design-wizard__hero-blurb">{activePageMeta.blurb}</p>
-              <p className="mt-1.5 text-[11px] font-semibold text-white/60">{contractBadge}</p>
-
-              {canSwitchPages ? (
-                <div
-                  className="page-design-wizard__page-tabs"
-                  role="tablist"
-                  aria-label="Σελίδα προς σχεδιασμό"
-                >
-                  {availablePages.map((p) => {
-                    const active = designPage === p.id;
-                    return (
-                      <button
-                        key={p.id}
-                        type="button"
-                        role="tab"
-                        aria-selected={active}
-                        onClick={() => onSelectPage(p.id)}
-                        className={`page-design-wizard__page-tab${active ? ' is-active' : ''}`}
-                      >
-                        <span className="page-design-wizard__page-tab-icon">
-                          <span className="material-symbols-outlined text-[17px]">{p.icon}</span>
-                        </span>
-                        <span className="min-w-0 flex-1">
-                          <span className="block text-sm font-bold leading-tight">{p.label}</span>
-                          <span
-                            className={`block text-[11px] mt-0.5 leading-snug ${
-                              active ? 'text-slate-500' : 'text-white/70'
-                            }`}
-                          >
-                            {p.id === 'home' ? 'Αρχική εκδρομών' : 'App /rent'}
-                          </span>
-                        </span>
-                        {active ? (
-                          <span className="material-symbols-outlined text-[18px] text-emerald-600">
-                            check_circle
-                          </span>
-                        ) : null}
-                      </button>
-                    );
-                  })}
-                </div>
-              ) : (
-                <div className="mt-3 rounded-xl bg-black/20 border border-white/10 px-3 py-2.5 flex items-center gap-2.5">
-                  <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-white/15">
-                    <span className="material-symbols-outlined text-[18px]">
-                      {activePageMeta.icon}
-                    </span>
-                  </span>
-                  <div className="min-w-0">
-                    <p className="text-sm font-bold">{activePageMeta.label}</p>
-                    <p className="text-[11px] text-white/70 mt-0.5">
-                      Μόνο αυτή η σελίδα στο συμβόλαιό σου
-                    </p>
-                  </div>
-                </div>
-              )}
-            </div>
-
-            <div className="page-design-wizard__nav">
-              {navSections.map((s, idx) => {
+          <section className="page-design-wizard__settings" aria-label="Ρυθμίσεις σελίδας">
+            <div className="page-design-wizard__tabs" role="tablist" aria-label="Ενότητες σχεδιασμού">
+              {navSections.map((s) => {
                 const active = section === s.id;
-                const accent =
-                  designPage === 'rent' ? 'teal' : designPage === 'wallet' ? 'sky' : 'violet';
-                const group = sectionGroup(s.id, designPage);
-                const showGroup = group && group !== lastGroup;
-                if (showGroup) lastGroup = group;
                 return (
-                  <div key={s.id} className="page-design-wizard__nav-block">
-                    {showGroup ? (
-                      <p className="page-design-wizard__nav-group">{group}</p>
-                    ) : null}
-                    <button
-                      type="button"
-                      onClick={() => onSelectSection(s.id)}
-                      data-accent={accent}
-                      className={`page-design-wizard__nav-item${active ? ' is-active' : ''}`}
-                      title={SECTION_HINTS[s.id] || s.label}
-                      aria-current={active ? 'step' : undefined}
-                    >
-                      <span className="page-design-wizard__nav-step" aria-hidden>
-                        {idx + 1}
-                      </span>
-                      <span className="page-design-wizard__nav-icon">
-                        <span className="material-symbols-outlined text-[18px]">{s.icon}</span>
-                      </span>
-                      <span className="page-design-wizard__nav-label">
-                        <span className="page-design-wizard__nav-label-text">{s.label}</span>
-                      </span>
-                    </button>
-                  </div>
+                  <button
+                    key={s.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    className={`page-design-wizard__tab${active ? ' is-active' : ''}`}
+                    onClick={() => onSelectSection(s.id)}
+                  >
+                    <span className="material-symbols-outlined text-[16px]">{s.icon}</span>
+                    <span>{s.label}</span>
+                  </button>
                 );
               })}
             </div>
-          </nav>
-        ) : null}
-
-        {showMainEditor ? (
-          <div className="page-design-wizard__main">{children}</div>
+            <div className="page-design-wizard__main">{children}</div>
+          </section>
         ) : null}
 
         {showPreview ? (
@@ -522,7 +353,9 @@ export default function PageDesignWizardShell({
             previewPathLabel={previewPathLabel}
             designPage={designPage}
             refreshToken={previewRefreshToken}
-            expanded={effectiveLayout === 'preview' || previewDominant}
+            viewport={viewport}
+            onViewportChange={setViewport}
+            expanded={effectiveLayout === 'preview'}
             narrowOverlay={wantsSplitButNarrow && narrowPreviewOpen}
             onCloseNarrow={
               wantsSplitButNarrow && narrowPreviewOpen
@@ -530,17 +363,6 @@ export default function PageDesignWizardShell({
                 : undefined
             }
           />
-        ) : null}
-
-        {effectiveLayout === 'preview' ? (
-          <button
-            type="button"
-            className="page-design-wizard__exit-preview"
-            onClick={() => setLayoutMode(wideEnough ? 'split' : 'editor')}
-          >
-            <span className="material-symbols-outlined text-[18px]">edit</span>
-            Επιστροφή στην επεξεργασία
-          </button>
         ) : null}
       </div>
 

@@ -35,6 +35,8 @@ export default function TemplatePicker({
   accent = 'sky',
   /** Denser layout for preview-chrome studio drawer. */
   compact = false,
+  /** Quiet cards for the Page Designer fleet tab — no badges or truncated noise. */
+  quiet = false,
 }) {
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('Όλα');
@@ -73,7 +75,9 @@ export default function TemplatePicker({
     });
   }, [templates, filter, query, popularOnly]);
 
-  const colClass = compact
+  const colClass = quiet
+    ? 'grid-cols-1'
+    : compact
     ? 'grid-cols-2'
     : columns === 2
       ? 'grid-cols-1 sm:grid-cols-2'
@@ -93,7 +97,7 @@ export default function TemplatePicker({
 
   return (
     <div className={`pdw-picker${compact ? ' is-compact' : ''}`}>
-      {selected ? (
+      {selected && !quiet ? (
         <div
           className={`pdw-picker__selected${compact ? ' is-compact' : ''}`}
           data-accent={accentTone}
@@ -137,7 +141,7 @@ export default function TemplatePicker({
         </div>
       ) : null}
 
-      {toolsOpen || !compact ? (
+      {!quiet && (toolsOpen || !compact) ? (
         <>
           <div className={`pdw-picker__toolbar${compact ? ' is-compact' : ''}`}>
             <label className="pdw-picker__search">
@@ -249,10 +253,10 @@ export default function TemplatePicker({
                       <span className="material-symbols-outlined">check</span>
                     </span>
                   ) : null}
-                  {!compact && isPremium ? (
+                  {!quiet && !compact && isPremium ? (
                     <span className="pdw-picker__card-badge">Premium</span>
                   ) : null}
-                  {compact && isPremium ? (
+                  {!quiet && compact && isPremium ? (
                     <span className="pdw-picker__card-dot" title="Premium" aria-hidden />
                   ) : null}
                 </div>
@@ -263,13 +267,13 @@ export default function TemplatePicker({
                     </span>
                     <span className="truncate">{tpl.label}</span>
                   </p>
-                  {!compact || !isSelected ? (
-                    <p className="pdw-picker__card-desc">{tpl.description}</p>
+                  {quiet || !compact || !isSelected ? (
+                    <p className={`pdw-picker__card-desc${quiet ? ' is-quiet' : ''}`}>{tpl.description}</p>
                   ) : (
                     <p className="pdw-picker__card-desc is-active">Ενεργό πρότυπο</p>
                   )}
                 </div>
-                {!compact && visibleTags.length > 0 ? (
+                {!quiet && !compact && visibleTags.length > 0 ? (
                   <div className="pdw-picker__card-tags">
                     {visibleTags.map((tag) => (
                       <span key={tag} className="pdw-picker__card-tag">

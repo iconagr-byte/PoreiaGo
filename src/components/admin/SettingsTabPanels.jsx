@@ -26,6 +26,7 @@ export default function SettingsTabPanels({
   onOpenPayments,
   contractPrefs,
   officeMode = 'trips_only',
+  onOpenDesignMenu,
 }) {
   const superAdmin = isSaasSuperAdmin();
   const showBusSeatTools = officeShowsBusSeatTools(officeMode);
@@ -100,7 +101,7 @@ export default function SettingsTabPanels({
   }
   if (tab === 'compliance') return <GdprCompliancePanel />;
   if (tab === 'logins') return <LoginAuditPanel />;
-  if (tab === 'homepage') return <HomepageSettingsPanel />;
+  if (tab === 'homepage') return <HomepageSettingsPanel onOpenMenu={onOpenDesignMenu} />;
   // Domain της προσωπικής σελίδας γραφείου — όχι κάτω από platform Growth.
   if (tab === 'domain') return <BrandingPanel />;
   if (tab === 'growth') {

@@ -225,6 +225,7 @@ export default function RentThemeGallery({
   const themes = useMemo(() => filterRentThemes({ category, query }), [category, query]);
   const active = getRentThemeById(activeThemeId);
   const catalogLocked = RENT_THEMES.length <= 1;
+  const compactCatalog = RENT_THEMES.length <= 3;
 
   const openPreview = (theme) => {
     // Push draft first (parent handler), then unfold full window.
@@ -279,6 +280,66 @@ export default function RentThemeGallery({
             theme={previewTheme}
             themes={RENT_THEMES}
             activeThemeId={theme.id}
+            includeColors={includeColors}
+            applying={applying}
+            onClose={() => setPreviewTheme(null)}
+            onApply={onApply}
+            onPreview={onPreview}
+            onSelectTheme={setPreviewTheme}
+          />
+        ) : null}
+      </div>
+    );
+  }
+
+  if (compactCatalog) {
+    return (
+      <div className="page-design-theme-grid">
+        {RENT_THEMES.map((theme) => {
+          const selected = theme.id === activeThemeId;
+          const line =
+            theme.id === 'graphite_drive'
+              ? 'Σκούρο graphite με λευκό header και κάρτες στόλου.'
+              : 'Φωτεινό studio με καθαρή διάταξη κράτησης.';
+          return (
+            <article
+              key={theme.id}
+              className={`page-design-theme-card${selected ? ' is-selected' : ''}`}
+            >
+              <button
+                type="button"
+                className="w-full text-left"
+                onClick={() => openPreview(theme)}
+                title="Ζωντανή επισκόπηση"
+              >
+                <RentThemeMiniPreview theme={theme} selected={selected} />
+              </button>
+              <div className="page-design-theme-card__body">
+                <h5>{theme.nameEl}</h5>
+                <p>{line}</p>
+                <div className="page-design-theme-card__actions">
+                  <button type="button" onClick={() => openPreview(theme)}>
+                    Προεπισκόπηση
+                  </button>
+                  <button
+                    type="button"
+                    className="is-primary"
+                    disabled={applying || selected}
+                    onClick={() => onApply?.(theme, { includeColors: true })}
+                  >
+                    {selected ? 'Ενεργό' : applying ? '…' : 'Ενεργοποίηση'}
+                  </button>
+                </div>
+              </div>
+            </article>
+          );
+        })}
+
+        {previewTheme ? (
+          <RentThemeLivePreview
+            theme={previewTheme}
+            themes={RENT_THEMES}
+            activeThemeId={activeThemeId}
             includeColors={includeColors}
             applying={applying}
             onClose={() => setPreviewTheme(null)}

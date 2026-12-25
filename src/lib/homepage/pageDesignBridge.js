@@ -72,6 +72,14 @@ export const PDW_SECTION_SCROLL_TARGETS = {
     '#rent-services-mosaic',
     '#rent-newsletter-strip',
   ],
+  fleet: ['#rent-guest-fleet', '[data-pdw-editable="fleet"]', '[data-pdw-editable="trips"]'],
+  sections: [
+    '[data-pdw-editable="copy"]',
+    '#rent-services-mosaic',
+    '#rent-newsletter-strip',
+    '#rent-online-checkin',
+    'footer',
+  ],
 };
 
 let channel = null;
