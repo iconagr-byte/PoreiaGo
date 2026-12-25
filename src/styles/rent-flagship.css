@@ -1,0 +1,1078 @@
+/* Flagship /rent guest storefront — obsidian canvas, teal precision, editorial rhythm. */
+
+.rent-app--guest.rent-app--flagship {
+  --rent-ink: #f4f7f8;
+  --rent-secondary: rgba(244, 247, 248, 0.62);
+  --rent-fill: #0e1116;
+  --rent-card: rgba(14, 17, 22, 0.86);
+  --rent-stroke: rgba(255, 255, 255, 0.08);
+  --rent-deep: #0d9488;
+  --rent-teal: #14b8a6;
+  --rent-blue: #14b8a6;
+  --rent-flagship-bg: #090b0e;
+  --rent-flagship-surface: #0e1116;
+  --rent-flagship-raised: #14181f;
+  --rent-flagship-line: rgba(255, 255, 255, 0.08);
+  --rent-flagship-teal: #14b8a6;
+  --rent-flagship-teal-deep: #0d9488;
+  --wallet-ink: #f4f7f8;
+  --wallet-muted: rgba(244, 247, 248, 0.62);
+  --wallet-accent: #14b8a6;
+  --wallet-paper: #0e1116;
+  background: var(--rent-flagship-bg);
+  color: #f4f7f8;
+}
+
+.rent-phone-stage:has(.rent-app--flagship),
+.rent-phone-stage--desktop:has(.rent-app--flagship) {
+  background: #090b0e;
+}
+
+.rent-app--flagship .rent-home,
+.rent-app--flagship .rent-book-mid,
+.rent-app--flagship .rent-home-stack--book-mid,
+.rent-app--flagship .rent-home-stack--landing {
+  background: #090b0e;
+}
+
+/* —— Sticky dark glass navbar —— */
+.rent-app--flagship .rent-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+}
+
+.rent-app--flagship .rent-topbar,
+.rent-phone-stage--desktop .rent-app--flagship .rent-topbar,
+.rent-phone-stage:not(.rent-phone-stage--desktop) .rent-app--flagship .rent-topbar--guest {
+  background: rgba(9, 11, 14, 0.72);
+  backdrop-filter: saturate(160%) blur(22px);
+  -webkit-backdrop-filter: saturate(160%) blur(22px);
+  border-bottom: 1px solid var(--rent-flagship-line);
+  color: #f4f7f8;
+  box-shadow: none;
+}
+
+.rent-app--flagship .rent-topbar-brand,
+.rent-phone-stage--desktop .rent-app--flagship .rent-topbar-brand,
+.rent-app--flagship .rent-brand-mark-name,
+.rent-app--flagship .rent-brand-mark-word,
+.rent-app--flagship .rent-brand-mark-sub {
+  color: #f4f7f8;
+}
+
+.rent-app--flagship .rent-brand-mark-rent {
+  color: var(--rent-flagship-teal);
+}
+
+.rent-app--flagship .rent-top-chip,
+.rent-app--flagship .rent-top-chip--menu,
+.rent-app--flagship .rent-top-chip--ghost {
+  background: rgba(255, 255, 255, 0.06);
+  color: #f4f7f8;
+  border: 1px solid var(--rent-flagship-line);
+}
+
+.rent-app--flagship .rent-top-chip:hover,
+.rent-app--flagship .rent-top-chip.is-open,
+.rent-app--flagship .rent-top-chip--menu:hover,
+.rent-app--flagship .rent-top-chip--menu.is-open {
+  background: rgba(20, 184, 166, 0.14);
+  color: #fff;
+}
+
+.rent-app--flagship .rent-top-icon-btn,
+.rent-app--flagship .rent-top-icon-btn--soft {
+  background: rgba(255, 255, 255, 0.06);
+  color: #f4f7f8;
+  border: 1px solid var(--rent-flagship-line);
+}
+
+.rent-app--flagship .rent-top-lang {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--rent-flagship-line);
+}
+
+.rent-app--flagship .rent-top-lang button {
+  color: rgba(244, 247, 248, 0.62);
+}
+
+.rent-app--flagship .rent-top-lang button.is-active {
+  background: rgba(20, 184, 166, 0.18);
+  color: #fff;
+  box-shadow: 0 0 0 1px rgba(20, 184, 166, 0.35);
+}
+
+.rent-app--flagship .rent-top-chip--wallet {
+  background: var(--rent-flagship-teal);
+  color: #04110f;
+  border: 0;
+  box-shadow: 0 0 24px rgba(20, 184, 166, 0.22);
+}
+
+.rent-app--flagship .rent-top-chip--wallet:hover {
+  background: #2dd4bf;
+  color: #04110f;
+}
+
+.rent-app--flagship .rent-top-menu {
+  background: rgba(14, 17, 22, 0.94);
+  border: 1px solid var(--rent-flagship-line);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+}
+
+.rent-app--flagship .rent-top-menu-kicker,
+.rent-app--flagship .rent-top-menu-lang-label {
+  color: rgba(244, 247, 248, 0.48);
+  letter-spacing: 0.12em;
+  text-transform: none;
+}
+
+.rent-app--flagship .rent-top-menu-item,
+.rent-app--flagship .rent-top-menu-item .material-symbols-outlined {
+  color: #f4f7f8;
+}
+
+.rent-app--flagship .rent-top-menu-item:hover {
+  background: rgba(20, 184, 166, 0.12);
+  color: #fff;
+}
+
+.rent-app--flagship .rent-top-menu-cta {
+  background: var(--rent-flagship-teal);
+  color: #04110f;
+}
+
+/* —— Cinematic hero —— */
+.rent-app--flagship .rent-hero--booking,
+.rent-app--flagship .rent-hero--bookfirst,
+.rent-phone-stage--desktop .rent-app--flagship .rent-hero--booking {
+  min-height: min(100dvh, 980px);
+  background: #090b0e;
+  color: #f4f7f8;
+}
+
+.rent-app--flagship .rent-hero--booking .rent-hero-media img {
+  filter: brightness(0.62) saturate(0.92) contrast(1.08);
+}
+
+.rent-app--flagship .rent-hero-shade--bluefade {
+  display: none;
+}
+
+.rent-app--flagship .rent-hero-shade--booking,
+.rent-app--flagship .rent-hero--coastal .rent-hero-shade--booking,
+.rent-app--flagship .rent-hero--cinematic .rent-hero-shade--booking {
+  background:
+    linear-gradient(180deg, rgba(9, 11, 14, 0.42) 0%, rgba(9, 11, 14, 0.18) 38%, rgba(9, 11, 14, 0.82) 100%),
+    radial-gradient(80% 70% at 18% 20%, rgba(20, 184, 166, 0.16), transparent 55%),
+    linear-gradient(90deg, rgba(9, 11, 14, 0.55) 0%, rgba(9, 11, 14, 0.12) 58%, rgba(9, 11, 14, 0.4) 100%);
+}
+
+.rent-app--flagship .rent-hero-welcome,
+.rent-app--flagship .rent-flagship-hero-kicker {
+  margin: 0;
+  font-size: clamp(1.02rem, 2.2vw, 1.28rem);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  text-transform: none;
+  color: rgba(244, 247, 248, 0.92);
+  text-shadow: none;
+}
+
+.rent-app--flagship .rent-hero-booking-title,
+.rent-app--flagship .rent-hero-landing-title {
+  max-width: 16ch;
+  font-size: clamp(2.4rem, 6.4vw, 5.4rem);
+  font-weight: 750;
+  letter-spacing: -0.055em;
+  line-height: 0.94;
+  text-transform: none;
+  color: #fff;
+}
+
+.rent-app--flagship .rent-hero-accent {
+  display: block;
+  margin-top: 0.35rem;
+  color: rgba(244, 247, 248, 0.78);
+  font-weight: 550;
+  letter-spacing: -0.04em;
+  text-transform: none;
+  font-size: 0.42em;
+  line-height: 1.15;
+}
+
+.rent-app--flagship .rent-hero-booking-copy,
+.rent-app--flagship .rent-hero-landing-copy {
+  max-width: 38rem;
+  color: rgba(244, 247, 248, 0.74);
+  font-size: clamp(0.98rem, 1.5vw, 1.15rem);
+  line-height: 1.55;
+}
+
+.rent-phone-stage--desktop .rent-app--flagship .rent-hero-booking-inner {
+  max-width: 1180px;
+}
+
+/* —— Dark glass search —— */
+.rent-app--flagship .rent-book-card {
+  background: rgba(14, 17, 22, 0.78);
+  border: 1px solid var(--rent-flagship-line);
+  border-radius: 22px;
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.03),
+    0 28px 70px rgba(0, 0, 0, 0.42);
+  backdrop-filter: blur(22px) saturate(150%);
+  -webkit-backdrop-filter: blur(22px) saturate(150%);
+  color: #f4f7f8;
+}
+
+.rent-app--flagship .rent-book-place,
+.rent-app--flagship .rent-book-leg {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--rent-flagship-line);
+  color: #f4f7f8;
+}
+
+.rent-app--flagship .rent-book-place-icon,
+.rent-app--flagship .rent-book-link {
+  color: var(--rent-flagship-teal);
+}
+
+.rent-app--flagship .rent-book-label,
+.rent-app--flagship .rent-book-leg-kicker,
+.rent-app--flagship .rent-loc-picker-meta,
+.rent-app--flagship .rent-loc-picker-chevron,
+.rent-app--flagship .rent-book-trip-arrow {
+  color: rgba(244, 247, 248, 0.52);
+}
+
+.rent-app--flagship .rent-loc-picker-value,
+.rent-app--flagship .rent-book-leg-date,
+.rent-app--flagship .rent-book-promo-field input {
+  color: #f4f7f8;
+}
+
+.rent-app--flagship .rent-book-leg-inputs input,
+.rent-app--flagship .rent-book-promo-field input {
+  background: rgba(9, 11, 14, 0.55);
+  color: #f4f7f8;
+  border: 1px solid var(--rent-flagship-line);
+}
+
+.rent-app--flagship .rent-book-place:has(.rent-loc-picker.is-open),
+.rent-app--flagship .rent-book-leg.is-prompt,
+.rent-app--flagship .rent-book-trip.is-dates-focus .rent-book-leg {
+  border-color: rgba(20, 184, 166, 0.45);
+  box-shadow: 0 0 0 3px rgba(20, 184, 166, 0.16);
+  background: rgba(20, 184, 166, 0.08);
+}
+
+.rent-app--flagship .rent-loc-picker-panel {
+  background: #12161c;
+  border: 1px solid var(--rent-flagship-line);
+  box-shadow: 0 22px 50px rgba(0, 0, 0, 0.45);
+}
+
+.rent-app--flagship .rent-loc-picker-search {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.rent-app--flagship .rent-loc-picker-search input,
+.rent-app--flagship .rent-loc-picker-option,
+.rent-app--flagship .rent-loc-picker-option-label,
+.rent-app--flagship .rent-loc-picker-list button {
+  color: #f4f7f8;
+}
+
+.rent-app--flagship .rent-loc-picker-option:hover,
+.rent-app--flagship .rent-loc-picker-option.is-active,
+.rent-app--flagship .rent-loc-picker-option.is-selected {
+  background: rgba(20, 184, 166, 0.12);
+}
+
+.rent-app--flagship .rent-loc-picker-option-icon {
+  background: rgba(255, 255, 255, 0.06);
+  color: #f4f7f8;
+}
+
+.rent-app--flagship .rent-loc-picker-option-icon.is-office,
+.rent-app--flagship .rent-loc-picker-check {
+  color: var(--rent-flagship-teal);
+}
+
+.rent-app--flagship .rent-loc-picker-option-meta,
+.rent-app--flagship .rent-loc-picker-empty {
+  color: rgba(244, 247, 248, 0.5);
+}
+
+.rent-app--flagship .rent-book-leg-inputs input {
+  color-scheme: dark;
+}
+
+.rent-app--flagship .rent-book-link {
+  background: transparent;
+}
+
+.rent-app--flagship .rent-search--hero .rent-book-submit,
+.rent-app--flagship .rent-search--book .rent-book-submit {
+  background: var(--rent-flagship-teal);
+  color: #04110f;
+  letter-spacing: 0.08em;
+  text-transform: none;
+  font-size: 0.92rem;
+  box-shadow: 0 0 28px rgba(20, 184, 166, 0.28);
+}
+
+.rent-app--flagship .rent-search--hero .rent-book-submit:hover,
+.rent-app--flagship .rent-search--book .rent-book-submit:hover {
+  background: #2dd4bf;
+}
+
+.rent-app--flagship .rent-search-dates-prompt {
+  background: rgba(20, 184, 166, 0.12);
+  border: 1px solid rgba(20, 184, 166, 0.28);
+  color: #f4f7f8;
+}
+
+/* —— Fleet + filters —— */
+.rent-app--flagship .rent-fleet-shell,
+.rent-app--flagship .rent-land-band--pick,
+.rent-phone-stage--desktop .rent-app--flagship .rent-fleet-shell,
+.rent-phone-stage--desktop .rent-app--flagship .rent-land-band--pick {
+  background: #090b0e;
+}
+
+.rent-app--flagship .rent-side-filters-card {
+  background: rgba(14, 17, 22, 0.92);
+  border: 1px solid var(--rent-flagship-line);
+  box-shadow: none;
+}
+
+.rent-app--flagship .rent-side-filters-head,
+.rent-app--flagship .rent-side-filters-section {
+  border-bottom-color: var(--rent-flagship-line);
+}
+
+.rent-app--flagship .rent-side-filters-head h3,
+.rent-app--flagship .rent-side-filters-section h4,
+.rent-app--flagship .rent-side-filter-opt,
+.rent-app--flagship .rent-pick-head-title,
+.rent-app--flagship .rent-pick-head-sub,
+.rent-app--flagship .rent-home-fleet-empty,
+.rent-app--flagship .rent-pick-empty {
+  color: #f4f7f8;
+}
+
+.rent-app--flagship .rent-side-filters-hint,
+.rent-app--flagship .rent-side-filter-opt-count,
+.rent-app--flagship .rent-pick-eyebrow,
+.rent-app--flagship .rent-pick-head-sub {
+  color: rgba(244, 247, 248, 0.55);
+}
+
+.rent-app--flagship .rent-side-filters-clear,
+.rent-app--flagship .rent-pick-active-chip {
+  color: var(--rent-flagship-teal);
+}
+
+.rent-app--flagship .rent-side-filter-opt input {
+  background: #090b0e;
+  border-color: rgba(255, 255, 255, 0.22);
+}
+
+.rent-app--flagship .rent-side-filter-opt input:checked {
+  background: var(--rent-flagship-teal);
+  border-color: var(--rent-flagship-teal);
+}
+
+.rent-app--flagship .rent-pick-eyebrow {
+  letter-spacing: 0.18em;
+  text-transform: none;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--rent-flagship-teal);
+}
+
+.rent-app--flagship .rent-pick-head-title {
+  letter-spacing: -0.045em;
+  text-transform: none;
+}
+
+.rent-app--flagship .rent-pick-count {
+  background: rgba(20, 184, 166, 0.16);
+  color: var(--rent-flagship-teal);
+}
+
+.rent-app--flagship .rent-pick-cat {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--rent-flagship-line);
+  color: rgba(244, 247, 248, 0.72);
+}
+
+.rent-app--flagship .rent-pick-cat.is-active {
+  background: rgba(20, 184, 166, 0.16);
+  border-color: rgba(20, 184, 166, 0.45);
+  color: #fff;
+  box-shadow: 0 0 18px rgba(20, 184, 166, 0.16);
+}
+
+.rent-app--flagship .rent-pick-filter,
+.rent-app--flagship .rent-pick-filter input,
+.rent-app--flagship .rent-pick-filter select {
+  background: rgba(14, 17, 22, 0.92);
+  color: #f4f7f8;
+  border-color: var(--rent-flagship-line);
+}
+
+.rent-app--flagship .rent-offer,
+.rent-app--flagship[data-rent-card] .rent-offer {
+  background: #0e1116;
+  border: 1px solid var(--rent-flagship-line);
+  box-shadow: none;
+  color: #f4f7f8;
+}
+
+.rent-app--flagship .rent-offer:hover {
+  border-color: rgba(20, 184, 166, 0.35);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.28);
+}
+
+.rent-app--flagship .rent-offer-class,
+.rent-app--flagship .rent-offer-price {
+  color: #fff;
+}
+
+.rent-app--flagship .rent-offer-model,
+.rent-app--flagship .rent-offer-specs li,
+.rent-app--flagship .rent-offer-kicker {
+  color: rgba(244, 247, 248, 0.58);
+}
+
+.rent-app--flagship .rent-offer-media {
+  background: linear-gradient(180deg, #14181f 0%, #0b0d11 100%);
+}
+
+.rent-app--flagship .rent-offer-foot {
+  border-top-color: var(--rent-flagship-line);
+}
+
+.rent-app--flagship .rent-offer-cta,
+.rent-app--flagship[data-rent-card] .rent-offer-cta {
+  background: var(--rent-flagship-teal);
+  color: #04110f;
+}
+
+.rent-app--flagship .rent-offer-badge {
+  background: rgba(20, 184, 166, 0.16);
+  color: #99f6e4;
+  border: 1px solid rgba(20, 184, 166, 0.28);
+}
+
+.rent-app--flagship .rent-offer.is-selected {
+  border-color: rgba(20, 184, 166, 0.55);
+  box-shadow: 0 0 0 2px rgba(20, 184, 166, 0.18);
+}
+
+/* —— Editorial story —— */
+.rent-flagship-story {
+  width: min(1180px, calc(100% - 2rem));
+  margin: 0 auto;
+  padding: 4.5rem 0 5.5rem;
+  display: grid;
+  gap: 5.5rem;
+}
+
+.rent-flagship-reveal {
+  opacity: 0;
+  transform: translateY(18px);
+  transition: opacity 700ms ease, transform 700ms ease;
+}
+
+.rent-flagship-reveal.is-in {
+  opacity: 1;
+  transform: none;
+}
+
+.rent-flagship-kicker {
+  margin: 0 0 0.85rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  text-transform: none;
+  color: var(--rent-flagship-teal, #14b8a6);
+}
+
+.rent-flagship-display {
+  margin: 0;
+  max-width: 14ch;
+  font-size: clamp(2.4rem, 6vw, 5.2rem);
+  font-weight: 750;
+  letter-spacing: -0.055em;
+  line-height: 0.94;
+  text-transform: none;
+  color: #fff;
+}
+
+.rent-flagship-display--sm {
+  max-width: 16ch;
+  font-size: clamp(2rem, 4.6vw, 3.8rem);
+}
+
+.rent-flagship-h2 {
+  margin: 0 0 1rem;
+  font-size: clamp(1.7rem, 3.4vw, 2.8rem);
+  font-weight: 720;
+  letter-spacing: -0.045em;
+  text-transform: none;
+  color: #fff;
+}
+
+.rent-flagship-lead {
+  margin: 1.15rem 0 0;
+  max-width: 40rem;
+  color: rgba(244, 247, 248, 0.68);
+  font-size: 1.05rem;
+  line-height: 1.65;
+}
+
+.rent-flagship-highlight-layout {
+  display: grid;
+  gap: 1.25rem;
+  margin-top: 2rem;
+}
+
+.rent-flagship-highlight-tabs {
+  display: grid;
+  gap: 0.45rem;
+}
+
+.rent-flagship-highlight-tab {
+  appearance: none;
+  width: 100%;
+  display: grid;
+  grid-template-columns: 2.2rem 1fr;
+  gap: 0.75rem;
+  align-items: center;
+  text-align: left;
+  padding: 0.95rem 1rem;
+  border-radius: 16px;
+  border: 1px solid var(--rent-flagship-line, rgba(255, 255, 255, 0.08));
+  background: rgba(255, 255, 255, 0.03);
+  color: rgba(244, 247, 248, 0.72);
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.rent-flagship-highlight-tab span {
+  color: rgba(244, 247, 248, 0.38);
+  font-size: 0.75rem;
+  letter-spacing: 0.12em;
+}
+
+.rent-flagship-highlight-tab.is-active {
+  background: rgba(20, 184, 166, 0.12);
+  border-color: rgba(20, 184, 166, 0.4);
+  color: #fff;
+  box-shadow: 0 0 24px rgba(20, 184, 166, 0.12);
+}
+
+.rent-flagship-highlight-tab.is-active span {
+  color: var(--rent-flagship-teal, #14b8a6);
+}
+
+.rent-flagship-highlight-panel {
+  min-height: 16rem;
+  padding: 1.6rem 1.5rem;
+  border-radius: 22px;
+  border: 1px solid var(--rent-flagship-line, rgba(255, 255, 255, 0.08));
+  background:
+    radial-gradient(80% 80% at 100% 0%, rgba(20, 184, 166, 0.14), transparent 50%),
+    #0e1116;
+}
+
+.rent-flagship-highlight-panel h3 {
+  margin: 0 0 0.75rem;
+  font-size: clamp(1.5rem, 3vw, 2.3rem);
+  letter-spacing: -0.04em;
+  text-transform: none;
+  color: #fff;
+}
+
+.rent-flagship-highlight-panel p:last-child {
+  margin: 0;
+  max-width: 36rem;
+  color: rgba(244, 247, 248, 0.7);
+  line-height: 1.65;
+}
+
+.rent-flagship-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  padding: 1.5rem 0;
+  border-top: 1px solid var(--rent-flagship-line, rgba(255, 255, 255, 0.08));
+  border-bottom: 1px solid var(--rent-flagship-line, rgba(255, 255, 255, 0.08));
+}
+
+.rent-flagship-stat {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.rent-flagship-stat strong {
+  font-size: clamp(2.8rem, 8vw, 5.6rem);
+  font-weight: 750;
+  letter-spacing: -0.07em;
+  line-height: 0.9;
+  color: #fff;
+}
+
+.rent-flagship-stat span {
+  color: rgba(244, 247, 248, 0.55);
+  letter-spacing: 0.08em;
+  text-transform: none;
+  font-size: 0.78rem;
+  font-weight: 650;
+}
+
+.rent-flagship-detail-grid {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 1.75rem;
+}
+
+.rent-flagship-detail {
+  border: 1px solid var(--rent-flagship-line, rgba(255, 255, 255, 0.08));
+  border-radius: 18px;
+  background: #0e1116;
+  overflow: hidden;
+}
+
+.rent-flagship-detail.is-open {
+  border-color: rgba(20, 184, 166, 0.35);
+}
+
+.rent-flagship-detail-toggle {
+  appearance: none;
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  padding: 1.15rem 1.2rem;
+  border: 0;
+  background: transparent;
+  color: #fff;
+  font: inherit;
+  font-size: 1.02rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: none;
+  cursor: pointer;
+}
+
+.rent-flagship-plus {
+  color: var(--rent-flagship-teal, #14b8a6);
+  font-size: 1.4rem;
+  line-height: 1;
+}
+
+.rent-flagship-detail p {
+  margin: 0;
+  padding: 0 1.2rem 1.2rem;
+  color: rgba(244, 247, 248, 0.68);
+  line-height: 1.6;
+}
+
+.rent-flagship-bento {
+  display: grid;
+  gap: 0.85rem;
+  margin-top: 1.75rem;
+}
+
+.rent-flagship-bento-card {
+  min-height: 10.5rem;
+  padding: 1.25rem 1.2rem;
+  border-radius: 20px;
+  border: 1px solid var(--rent-flagship-line, rgba(255, 255, 255, 0.08));
+  background: #0e1116;
+}
+
+.rent-flagship-bento-card h3 {
+  margin: 0 0 0.55rem;
+  font-size: 1.35rem;
+  letter-spacing: -0.03em;
+  text-transform: none;
+  color: #fff;
+}
+
+.rent-flagship-bento-card p:last-child {
+  margin: 0;
+  color: rgba(244, 247, 248, 0.66);
+  line-height: 1.55;
+}
+
+.rent-flagship-bento-card--pickup {
+  background:
+    radial-gradient(90% 80% at 100% 0%, rgba(20, 184, 166, 0.16), transparent 55%),
+    #0e1116;
+}
+
+/* —— Mosaic, newsletter, footer, dock —— */
+.rent-app--flagship .rent-svc-mosaic {
+  --svc-ink: #f4f7f8;
+  --svc-foam: #0e1116;
+  --svc-line: rgba(255, 255, 255, 0.08);
+  background: #090b0e;
+  border-top: 1px solid var(--rent-flagship-line);
+  color: #f4f7f8;
+}
+
+.rent-app--flagship .rent-svc-mosaic-title,
+.rent-app--flagship .rent-svc-mosaic-lead,
+.rent-app--flagship .rent-svc-mosaic-kicker {
+  color: #f4f7f8;
+}
+
+.rent-app--flagship .rent-svc-pane-link {
+  background: #0e1116;
+  border-color: var(--rent-flagship-line);
+  box-shadow: none;
+  color: #f4f7f8;
+}
+
+.rent-app--flagship .rent-svc-pane-link:hover,
+.rent-app--flagship .rent-svc-pane-link:focus-visible {
+  border-color: rgba(20, 184, 166, 0.35);
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.28);
+}
+
+.rent-app--flagship .rent-svc-pane-copy h3,
+.rent-app--flagship .rent-svc-pane-copy p,
+.rent-app--flagship .rent-svc-pane-cta {
+  color: #f4f7f8;
+}
+
+.rent-app--flagship .rent-svc-pane-copy p {
+  color: rgba(244, 247, 248, 0.68);
+}
+
+.rent-app--flagship .rent-svc-pane-index {
+  background: rgba(9, 11, 14, 0.72);
+  color: #f4f7f8;
+}
+
+.rent-app--flagship .rent-sheet,
+.rent-app--flagship .rent-sheet--detail {
+  background: #0e1116;
+  color: #f4f7f8;
+  border: 1px solid var(--rent-flagship-line);
+}
+
+.rent-app--flagship .rent-nl {
+  background: #090b0e;
+}
+
+.rent-app--flagship .rent-nl-shell,
+.rent-app--flagship .rent-nl-panel {
+  background: #0e1116;
+  border: 1px solid var(--rent-flagship-line);
+  color: #f4f7f8;
+}
+
+.rent-app--flagship .rent-nl-title,
+.rent-app--flagship .rent-nl-email-label {
+  color: #f4f7f8;
+}
+
+.rent-app--flagship .sf-footer {
+  --sf-footer-muted: rgba(244, 247, 248, 0.55);
+  --sf-footer-ink: #f4f7f8;
+  background: #090b0e;
+  border-top: 1px solid var(--rent-flagship-line);
+  color: #f4f7f8;
+}
+
+.rent-app--flagship .sf-footer a,
+.rent-app--flagship .sf-footer p,
+.rent-app--flagship .sf-footer li,
+.rent-app--flagship .sf-footer__brand-name,
+.rent-app--flagship .sf-footer__heading {
+  color: inherit;
+}
+
+.rent-app--flagship .rent-guest-dock {
+  background: rgba(9, 11, 14, 0.92);
+  border-top: 1px solid var(--rent-flagship-line);
+}
+
+.rent-app--flagship .rent-guest-dock-item {
+  color: rgba(244, 247, 248, 0.58);
+}
+
+.rent-app--flagship .rent-guest-dock-item.is-active {
+  color: var(--rent-flagship-teal);
+}
+
+@media (min-width: 900px) {
+  .rent-flagship-highlight-layout {
+    grid-template-columns: minmax(16rem, 22rem) minmax(0, 1fr);
+    align-items: stretch;
+  }
+
+  .rent-flagship-stats {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 1.5rem;
+  }
+
+  .rent-flagship-detail-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .rent-flagship-bento {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .rent-flagship-bento-card--pickup,
+  .rent-flagship-bento-card--support {
+    grid-column: span 1;
+  }
+}
+
+/* Theme CSS forces ink-on-light fleet copy — keep flagship contrast. */
+.rent-app--guest.rent-app--flagship[data-rent-theme] .rent-fleet-shell,
+.rent-app--guest.rent-app--flagship[data-rent-theme] .rent-land-band--pick,
+.rent-app--guest.rent-app--flagship .rent-fleet-shell,
+.rent-app--guest.rent-app--flagship .rent-land-band--pick {
+  color: #f4f7f8 !important;
+  background: #090b0e !important;
+}
+
+.rent-app--guest.rent-app--flagship[data-rent-theme] .rent-pick-head-title,
+.rent-app--guest.rent-app--flagship[data-rent-theme] .rent-pick-head-sub,
+.rent-app--guest.rent-app--flagship .rent-pick-head-title,
+.rent-app--guest.rent-app--flagship .rent-pick-head-sub {
+  color: #f4f7f8 !important;
+}
+
+.rent-app--flagship .rent-pick-toolbar,
+.rent-phone-stage--desktop .rent-app--flagship .rent-pick-toolbar {
+  background: rgba(14, 17, 22, 0.92);
+  border: 1px solid var(--rent-flagship-line);
+  backdrop-filter: blur(16px);
+}
+
+.rent-app--flagship .rent-pick-cats {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.rent-app--flagship .rent-pick-cat,
+.rent-app--flagship .rent-pick-cat:hover,
+.rent-app--flagship .rent-pick-cat-count {
+  color: rgba(244, 247, 248, 0.78);
+}
+
+.rent-app--flagship .rent-pick-cat.is-active {
+  background: rgba(20, 184, 166, 0.18);
+  color: #fff;
+  box-shadow: none;
+}
+
+.rent-app--flagship .rent-pick-cat.is-active .rent-pick-cat-count {
+  color: #99f6e4;
+}
+
+.rent-app--flagship .rent-pick-filter--search,
+.rent-app--flagship .rent-pick-filter select,
+.rent-app--flagship .rent-pick-filter input {
+  background: rgba(9, 11, 14, 0.72);
+  color: #f4f7f8;
+  border-color: var(--rent-flagship-line);
+}
+
+.rent-app--flagship .rent-pick-empty,
+.rent-app--flagship .rent-home-fleet-empty {
+  background: #0e1116;
+  color: #f4f7f8;
+  border: 1px solid var(--rent-flagship-line);
+  border-radius: 16px;
+  padding: 1.25rem;
+}
+
+.rent-app--flagship .rent-side-filters-more,
+.rent-app--flagship .rent-side-filters-clear,
+.rent-app--flagship .rent-pick-empty-reset {
+  color: var(--rent-flagship-teal);
+}
+
+.rent-app--flagship .rent-office-staff-foot {
+  background: #090b0e;
+  border-top-color: var(--rent-flagship-line);
+  color: rgba(244, 247, 248, 0.55);
+}
+
+.rent-app--flagship .rent-top-menu {
+  background: rgba(10, 12, 16, 0.98);
+}
+
+.rent-app--flagship .rent-show-hub {
+  --rent-show-ink: #f4f7f8;
+  --rent-show-muted: rgba(244, 247, 248, 0.68);
+  --rent-show-bg: #090b0e;
+  background:
+    radial-gradient(ellipse 55% 45% at 88% 18%, rgba(20, 184, 166, 0.16), transparent 60%),
+    linear-gradient(180deg, #090b0e 0%, #0e1116 100%);
+  color: #f4f7f8;
+}
+
+.rent-app--flagship .rent-show-hub-headline,
+.rent-app--flagship .rent-show-hub-brand,
+.rent-app--flagship .rent-show-hub-support,
+.rent-app--flagship .rent-show-hub-micro {
+  color: #f4f7f8;
+}
+
+.rent-app--flagship .rent-show-hub-cta-primary {
+  background: var(--rent-flagship-teal);
+  color: #04110f;
+}
+
+.rent-app--flagship .rent-show-hub-cta-secondary {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: var(--rent-flagship-line);
+  color: #f4f7f8;
+}
+
+.rent-app--flagship .rent-show-hub-cta-secondary:hover {
+  background: rgba(20, 184, 166, 0.14);
+  border-color: rgba(20, 184, 166, 0.35);
+  color: #fff;
+}
+
+.rent-app--flagship .rent-cap-session,
+.rent-app--flagship .rent-stripe-session,
+.rent-app--flagship .pg-session--rent-contracts,
+.rent-app--flagship .rent-land--stripe {
+  background: #090b0e;
+  color: #f4f7f8;
+}
+
+.rent-app--flagship .rent-cap-hook,
+.rent-app--flagship .rent-cap-support,
+.rent-app--flagship .rent-cap-kicker,
+.rent-app--flagship .rent-stripe-title,
+.rent-app--flagship .rent-stripe-sub,
+.rent-app--flagship .rent-stripe-kicker,
+.rent-app--flagship .rent-stripe-card h3,
+.rent-app--flagship .rent-stripe-card-copy,
+.rent-app--flagship .pg-session--rent-contracts .pg-session-hook,
+.rent-app--flagship .pg-session--rent-contracts .pg-session-support,
+.rent-app--flagship .pg-session--rent-contracts .pg-session-kicker {
+  color: #f4f7f8;
+}
+
+.rent-app--flagship .rent-stripe-card,
+.rent-app--flagship .rent-cap-col,
+.rent-app--flagship .rent-stripe-step {
+  background: #0e1116;
+  border: 1px solid var(--rent-flagship-line);
+  color: #f4f7f8;
+}
+
+.rent-app--flagship,
+.rent-app--flagship .rent-home,
+.rent-app--flagship .rent-book-mid,
+.rent-app--flagship .rent-home-stack,
+.rent-app--flagship .rent-fleet-shell,
+.rent-app--flagship .rent-fleet-shell > *,
+.rent-app--flagship .rent-land-band--pick,
+.rent-app--flagship .rent-land-inner--pick,
+.rent-app--flagship .rent-pick-head,
+.rent-app--flagship .rent-pick-toolbar,
+.rent-app--flagship .rent-pick-filters,
+.rent-app--flagship .rent-offer-list,
+.rent-app--flagship .rent-flagship-story,
+.rent-app--flagship .rent-offer,
+.rent-app--flagship .rent-flagship-highlight-tab,
+.rent-app--flagship .rent-flagship-highlight-panel,
+.rent-app--flagship .rent-book-card,
+.rent-app--flagship .rent-svc-mosaic,
+.rent-app--flagship .rent-nl {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.rent-app--flagship .rent-pick-cats {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.rent-flagship-story {
+  width: min(1180px, calc(100% - 2rem));
+  max-width: calc(100% - 2rem);
+}
+
+.rent-app--flagship .rent-flagship-highlight-tab,
+.rent-app--flagship .rent-flagship-highlight-panel h3,
+.rent-app--flagship .rent-flagship-h2,
+.rent-app--flagship .rent-flagship-display {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 899px) {
+  .rent-app--flagship .rent-hero-booking-title,
+  .rent-app--flagship .rent-hero-landing-title {
+    max-width: none;
+    font-size: clamp(2.1rem, 11vw, 3.2rem);
+  }
+
+  .rent-flagship-story {
+    width: min(100% - 1.4rem, 1180px);
+    padding: 3rem 0 4.5rem;
+    gap: 3.4rem;
+  }
+
+  .rent-app--flagship .rent-book-trip {
+    grid-template-columns: 1fr;
+  }
+
+  .rent-app--flagship .rent-book-trip-arrow {
+    display: none;
+  }
+
+  .rent-app--flagship .rent-book-leg-inputs input {
+    font-size: 0.72rem;
+    padding: 0.32rem 0.28rem;
+  }
+
+  .rent-phone-stage:not(.rent-phone-stage--desktop) .rent-app--flagship .rent-topbar-brand {
+    max-width: min(46vw, 10.5rem);
+  }
+
+  .rent-phone-stage:not(.rent-phone-stage--desktop) .rent-app--flagship .rent-brand-mark-copy {
+    display: none;
+  }
+
+  .rent-phone-stage:not(.rent-phone-stage--desktop) .rent-app--flagship .rent-brand-mark-name {
+    max-width: 7.2rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .rent-app--flagship .rent-hero-booking-brand {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rent-flagship-reveal {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+}

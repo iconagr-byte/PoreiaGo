@@ -77,6 +77,7 @@ import StorefrontFooter from '../components/storefront/StorefrontFooter.jsx';
 import LoginPage from './LoginPage.jsx';
 import '../styles/wallet-pass.css';
 import '../styles/rental-pwa.css';
+import '../styles/rent-flagship.css';
 
 const PREFERRED_VEHICLE_ID_KEY = 'rent_preferred_vehicle_id_v1';
 
@@ -445,7 +446,7 @@ function RentalGuestPreviewApp({ onRequireLogin, onPickVehicle } = {}) {
     <RentLiveThemeSync />
     <div className={`rent-phone-stage${isMobile ? '' : ' rent-phone-stage--desktop'}`}>
       <div
-        className="rent-app rent-app--guest"
+        className="rent-app rent-app--guest rent-app--flagship"
         data-rent-theme={rentTheme.themeId}
         data-rent-hero={rentTheme.heroStyle}
         data-rent-header={rentTheme.headerStyle}
