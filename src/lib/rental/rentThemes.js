@@ -1,7 +1,7 @@
 /**
  * /rent full-page themes.
- * Light Studio is the locked primary theme. Additional themes can be appended
- * to RENT_THEMES later without changing gallery or resolve helpers.
+ * Light Studio is the default primary theme. Graphite Drive is the second
+ * catalog theme and uses its own isolated storefront layout.
  */
 
 export const RENT_THEME_CATEGORIES = [
@@ -175,6 +175,26 @@ export const RENT_THEMES = [
     hero_image_url: '/images/rent-hero-coastal-v2.jpg',
     header_style: 'glass',
   },
+  {
+    id: 'graphite_drive',
+    name: 'Graphite Drive',
+    nameEl: 'Graphite Drive',
+    description:
+      'Μεσαίο-σκούρο graphite και slate με λευκές επιφάνειες: λευκό header, sticky slate μπάρα αναζήτησης, mega-menu στόλου και κάρτες οχημάτων.',
+    mood: 'Graphite · λευκό',
+    badge: 'Νέο',
+    category: 'bold',
+    tags: ['Graphite', 'Drive', 'Bold', 'Rental'],
+    layoutLabel: 'Graphite Drive',
+    palette: { primary: '#2b303b', secondary: '#232730', hero: '#252a34', surface: '#f5f6f8' },
+    rent_hero_style: 'cinematic',
+    hero_layout: 'cinematic',
+    rent_fleet_layout_template: 'rent_grid_three',
+    rent_fleet_card_template: 'rent_premium',
+    rent_header_compact: false,
+    hero_image_url: '/images/rent-hero-coastal-road-4k.jpg',
+    header_style: 'solid',
+  },
 ];
 
 export const DEFAULT_RENT_THEME_ID = 'light_studio';
@@ -187,7 +207,8 @@ export function isRentThemeCatalogLocked() {
 
 export function getRentThemeById(id) {
   const key = String(id || '').trim();
-  const found = key ? RENT_THEMES.find((t) => t.id === key) : null;
+  const resolvedKey = key === 'yellow_drive' ? 'graphite_drive' : key;
+  const found = resolvedKey ? RENT_THEMES.find((t) => t.id === resolvedKey) : null;
   if (found) return found;
   return RENT_THEMES.find((t) => t.id === DEFAULT_RENT_THEME_ID) || RENT_THEMES[0];
 }
@@ -289,7 +310,9 @@ function themeHeroLayout(theme) {
 /** Resolve active rent theme + colors from site appearance. */
 export function resolveRentTheme(appearance = {}) {
   const theme = getRentThemeById(appearance.rent_theme_id || DEFAULT_RENT_THEME_ID);
-  const lockComposition = theme.id === DEFAULT_RENT_THEME_ID && isRentThemeCatalogLocked();
+  // Light Studio composition stays locked even after a second catalog theme exists,
+  // so leftover appearance fields cannot change a single pixel of the default theme.
+  const lockComposition = theme.id === DEFAULT_RENT_THEME_ID;
   const accent = lockComposition
     ? lockedLightStudioColor(appearance.rent_accent_color, theme.palette.primary, LEGACY_RENT_ACCENTS)
     : normalizeHex(appearance.rent_accent_color || theme.palette.primary, theme.palette.primary);

@@ -1,0 +1,1098 @@
+/* Graphite Drive /rent theme — isolated from Light Studio (.rent-app--flagship). */
+
+.rent-phone-stage:has(.rent-app--graphite-drive),
+.rent-phone-stage--desktop:has(.rent-app--graphite-drive) {
+  padding: 0;
+  align-items: stretch;
+  justify-content: stretch;
+  background: #ffffff;
+}
+
+.rent-app.rent-app--graphite-drive {
+  --yd-graphite: #2b303b;
+  --yd-ink: #232730;
+  --yd-charcoal: #232730;
+  --yd-slate: #3d4556;
+  --yd-muted: #5c5c5c;
+  --yd-line: #e6e6e8;
+  --yd-fill: #f5f6f8;
+  --yd-blue: #2f6fed;
+  width: 100%;
+  max-width: none;
+  height: auto;
+  max-height: none;
+  min-height: 100dvh;
+  overflow-x: hidden;
+  overflow-y: visible;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: #ffffff;
+  color: var(--yd-ink);
+  font-family: Arial, Helvetica, sans-serif;
+  letter-spacing: 0;
+}
+
+.rent-app.rent-app--graphite-drive::before {
+  display: none;
+}
+
+.rent-app--graphite-drive .yd-header {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  background: #ffffff;
+  border-bottom: 1px solid #f0f0f0;
+}
+
+.rent-app--graphite-drive .yd-header-row {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  min-height: 70px;
+  padding: 0.55rem max(1.25rem, calc((100% - 1180px) / 2));
+}
+
+.rent-app--graphite-drive .yd-header-brand {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+  color: var(--yd-ink);
+}
+
+.rent-app--graphite-drive .yd-header-nav {
+  display: flex;
+  align-items: stretch;
+  gap: 0.15rem;
+  flex: 1;
+  min-width: 0;
+}
+
+.rent-app--graphite-drive .yd-header-nav-item {
+  border: 0;
+  background: transparent;
+  color: var(--yd-ink);
+  font: inherit;
+  font-weight: 700;
+  font-size: 0.95rem;
+  padding: 1.15rem 0.85rem 0.95rem;
+  cursor: pointer;
+  border-bottom: 3px solid transparent;
+}
+
+.rent-app--graphite-drive .yd-header-nav-item.is-active,
+.rent-app--graphite-drive .yd-header-nav-item:hover {
+  border-bottom-color: #2b303b;
+}
+
+.rent-app--graphite-drive .yd-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin-left: auto;
+}
+
+.rent-app--graphite-drive .yd-header-action,
+.rent-app--graphite-drive .yd-header-icon,
+.rent-app--graphite-drive .yd-header-lang button,
+.rent-app--graphite-drive .yd-header-burger {
+  border: 0;
+  background: transparent;
+  color: var(--yd-ink);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.rent-app--graphite-drive .yd-header-icon,
+.rent-app--graphite-drive .yd-header-burger {
+  width: 2.25rem;
+  height: 2.25rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.rent-app--graphite-drive .yd-header-lang {
+  display: inline-flex;
+  gap: 0.15rem;
+}
+
+.rent-app--graphite-drive .yd-header-lang button.is-active {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.rent-app--graphite-drive .yd-header-burger {
+  display: none;
+}
+
+.rent-app--graphite-drive .yd-mega {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  background: #ffffff;
+  border-top: 1px solid var(--yd-line);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.08);
+}
+
+.rent-app--graphite-drive .yd-mega-inner {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: 1.5rem;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 1.5rem 1.25rem 1.75rem;
+}
+
+.rent-app--graphite-drive .yd-mega-side {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.rent-app--graphite-drive .yd-mega-side button,
+.rent-app--graphite-drive .yd-mega-side a,
+.rent-app--graphite-drive .yd-mega-links a,
+.rent-app--graphite-drive .yd-mega-links button,
+.rent-app--graphite-drive .yd-mega-all {
+  border: 0;
+  background: transparent;
+  text-align: left;
+  color: var(--yd-ink);
+  font: inherit;
+  font-weight: 800;
+  text-decoration: none;
+  cursor: pointer;
+  padding: 0.2rem 0;
+}
+
+.rent-app--graphite-drive .yd-mega-side button.is-active {
+  color: #232730;
+}
+
+.rent-app--graphite-drive .yd-mega-phone {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  margin-top: 1rem;
+  text-decoration: none;
+  color: var(--yd-ink);
+}
+
+.rent-app--graphite-drive .yd-mega-phone-ico {
+  width: 2.6rem;
+  height: 2.6rem;
+  border-radius: 999px;
+  background: #2b303b;
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.rent-app--graphite-drive .yd-mega-phone em {
+  display: block;
+  font-style: normal;
+  font-size: 0.78rem;
+  color: var(--yd-muted);
+}
+
+.rent-app--graphite-drive .yd-mega-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem 1.25rem;
+}
+
+.rent-app--graphite-drive .yd-mega-tile {
+  border: 0;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  padding: 0;
+  color: var(--yd-ink);
+}
+
+.rent-app--graphite-drive .yd-mega-tile img {
+  width: 100%;
+  height: 92px;
+  object-fit: contain;
+  display: block;
+}
+
+.rent-app--graphite-drive .yd-mega-tile strong {
+  display: block;
+  margin-top: 0.35rem;
+  font-size: 0.92rem;
+}
+
+.rent-app--graphite-drive .yd-mega-all {
+  margin-top: 1rem;
+  color: var(--yd-slate);
+}
+
+.rent-app--graphite-drive .yd-drawer {
+  display: none;
+}
+
+.rent-app--graphite-drive .yd-search {
+  position: sticky;
+  top: 70px;
+  z-index: 35;
+  background: #2b303b;
+  color: #ffffff;
+  padding: 0.7rem max(1.25rem, calc((100% - 1180px) / 2)) 0.85rem;
+}
+
+.rent-app--graphite-drive .yd-search-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.82rem;
+  font-weight: 700;
+  margin-bottom: 0.45rem;
+  color: #ffffff;
+}
+
+.rent-app--graphite-drive .yd-search-row {
+  display: grid;
+  grid-template-columns: minmax(16rem, 1.4fr) minmax(10rem, 0.8fr) minmax(10rem, 0.8fr) auto;
+  gap: 0.55rem;
+  align-items: stretch;
+}
+
+.rent-app--graphite-drive .yd-search-place,
+.rent-app--graphite-drive .yd-search-leg {
+  background: #ffffff;
+  color: #232730;
+  border-radius: 8px;
+  padding: 0.4rem 0.65rem 0.5rem;
+  min-width: 0;
+}
+
+.rent-app--graphite-drive .yd-search-kicker {
+  display: block;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--yd-muted);
+  margin-bottom: 0.15rem;
+}
+
+.rent-app--graphite-drive .yd-search-place-row {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.rent-app--graphite-drive .yd-search-place .rent-loc-picker {
+  flex: 1;
+  min-width: 0;
+  position: relative;
+}
+
+.rent-app--graphite-drive .rent-loc-picker-trigger {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  font: inherit;
+  font-weight: 700;
+  padding: 0.15rem 0;
+  cursor: pointer;
+}
+
+.rent-app--graphite-drive .rent-loc-picker-panel {
+  position: absolute;
+  z-index: 50;
+  left: 0;
+  right: 0;
+  top: calc(100% + 0.35rem);
+  background: #ffffff;
+  border: 1px solid var(--yd-line);
+  border-radius: 10px;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.12);
+  max-height: 240px;
+  overflow: auto;
+}
+
+.rent-app--graphite-drive .yd-search-network {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  border: 1px solid #ffffff;
+  border-radius: 6px;
+  background: #3d4f6f;
+  color: #ffffff;
+  font: inherit;
+  font-weight: 700;
+  font-size: 0.82rem;
+  padding: 0.45rem 0.7rem;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.rent-app--graphite-drive .yd-search-leg-inputs {
+  display: flex;
+  gap: 0.35rem;
+}
+
+.rent-app--graphite-drive .yd-search-leg input,
+.rent-app--graphite-drive .yd-search-promo input {
+  border: 0;
+  background: transparent;
+  color: #232730;
+  font: inherit;
+  font-weight: 700;
+  min-width: 0;
+  width: 100%;
+}
+
+.rent-app--graphite-drive .yd-search-submit {
+  border: 0;
+  background: #ffffff;
+  color: #232730;
+  font: inherit;
+  font-weight: 800;
+  border-radius: 8px;
+  padding: 0.7rem 1.1rem;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.rent-app--graphite-drive .yd-search-promo {
+  margin-top: 0.4rem;
+}
+
+.rent-app--graphite-drive .yd-search-promo button {
+  border: 0;
+  background: transparent;
+  color: #ffffff;
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.rent-app--graphite-drive .yd-search-promo input {
+  background: #ffffff;
+  color: #232730;
+  border-radius: 6px;
+  padding: 0.35rem 0.5rem;
+}
+
+.rent-app--graphite-drive .yd-search-error,
+.rent-app--graphite-drive .yd-search-prompt {
+  margin: 0.4rem 0 0;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.rent-app--graphite-drive .yd-hero {
+  position: relative;
+  min-height: min(62dvh, 560px);
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  color: #ffffff;
+}
+
+.rent-app--graphite-drive .yd-hero-media,
+.rent-app--graphite-drive .yd-hero-media img,
+.rent-app--graphite-drive .yd-hero-media .site-hero-slider {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.rent-app--graphite-drive .yd-hero-media::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, rgba(35, 39, 48, 0.78) 0%, rgba(43, 48, 59, 0.38) 62%, rgba(43, 48, 59, 0.16) 100%);
+}
+
+.rent-app--graphite-drive .yd-hero-copy {
+  position: relative;
+  z-index: 1;
+  max-width: 1180px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 3.5rem 1.25rem;
+}
+
+.rent-app--graphite-drive .yd-hero-brand {
+  margin-bottom: 1rem;
+}
+
+.rent-app--graphite-drive .yd-hero h1 {
+  margin: 0;
+  max-width: 16ch;
+  font-size: clamp(2rem, 4.4vw, 3.4rem);
+  line-height: 1.08;
+  font-weight: 800;
+}
+
+.rent-app--graphite-drive .yd-hero p {
+  max-width: 38rem;
+  margin: 0.9rem 0 1.3rem;
+  font-size: 1.05rem;
+  line-height: 1.45;
+}
+
+.rent-app--graphite-drive .yd-hero-cta,
+.rent-app--graphite-drive .yd-feature-cta,
+.rent-app--graphite-drive .yd-highlight-cta,
+.rent-app--graphite-drive .yd-fleet-card-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  background: #2b303b;
+  color: #ffffff;
+  font: inherit;
+  font-weight: 800;
+  border-radius: 8px;
+  padding: 0.8rem 1.15rem;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.rent-app--graphite-drive .yd-hero-cta {
+  background: #ffffff;
+  color: #232730;
+}
+
+.rent-app--graphite-drive .yd-home {
+  background: #f5f6f8;
+}
+
+.rent-app--graphite-drive .yd-section,
+.rent-app--graphite-drive .yd-highlight,
+.rent-app--graphite-drive .yd-locations,
+.rent-app--graphite-drive .yd-trust {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 2.5rem 1.25rem;
+}
+
+.rent-app--graphite-drive .yd-section,
+.rent-app--graphite-drive .yd-trust {
+  max-width: none;
+  background: #252a34;
+  color: #ffffff;
+}
+
+.rent-app--graphite-drive .yd-section > *,
+.rent-app--graphite-drive .yd-trust > * {
+  max-width: 1180px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.rent-app--graphite-drive .yd-section h2,
+.rent-app--graphite-drive .yd-trust h2,
+.rent-app--graphite-drive .yd-fleet-head h2 {
+  margin: 0 0 1.25rem;
+  text-align: center;
+  font-size: clamp(1.45rem, 2.4vw, 2rem);
+  color: #ffffff;
+}
+
+.rent-app--graphite-drive .yd-feature-grid,
+.rent-app--graphite-drive .yd-tile-grid,
+.rent-app--graphite-drive .yd-fleet-grid,
+.rent-app--graphite-drive .yd-trust-grid {
+  display: grid;
+  gap: 1.15rem;
+}
+
+.rent-app--graphite-drive .yd-feature-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.rent-app--graphite-drive .yd-feature-card {
+  background: #ffffff;
+  color: #232730;
+  border-radius: 16px;
+  overflow: hidden;
+  border: 1px solid #e6e8ee;
+  box-shadow: 0 10px 28px rgba(35, 39, 48, 0.16);
+}
+
+.rent-app--graphite-drive .yd-feature-card img,
+.rent-app--graphite-drive .yd-feature-fallback {
+  width: 100%;
+  height: 180px;
+  object-fit: cover;
+  display: block;
+  background: #ececee;
+}
+
+.rent-app--graphite-drive .yd-feature-body {
+  padding: 1.1rem 1.15rem 1.25rem;
+}
+
+.rent-app--graphite-drive .yd-feature-body h3 {
+  margin: 0 0 0.8rem;
+  font-size: 1.15rem;
+}
+
+.rent-app--graphite-drive .yd-feature-body ul {
+  list-style: none;
+  margin: 0 0 1rem;
+  padding: 0;
+  display: grid;
+  gap: 0.45rem;
+}
+
+.rent-app--graphite-drive .yd-feature-body li {
+  display: flex;
+  gap: 0.4rem;
+  align-items: flex-start;
+  color: var(--yd-muted);
+  font-size: 0.92rem;
+}
+
+.rent-app--graphite-drive .yd-feature-body .material-symbols-outlined {
+  color: var(--yd-blue);
+  font-size: 1.15rem;
+}
+
+.rent-app--graphite-drive .yd-tile-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.rent-app--graphite-drive .yd-photo-tile {
+  position: relative;
+  min-height: 280px;
+  border: 0;
+  border-radius: 18px;
+  overflow: hidden;
+  padding: 0;
+  cursor: pointer;
+  background: #2b303b;
+}
+
+.rent-app--graphite-drive .yd-photo-tile img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  min-height: 280px;
+}
+
+.rent-app--graphite-drive .yd-photo-tile::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(35, 39, 48, 0.08) 30%, rgba(35, 39, 48, 0.78) 100%);
+}
+
+.rent-app--graphite-drive .yd-photo-tile-title,
+.rent-app--graphite-drive .yd-photo-tile-arrow {
+  z-index: 1;
+}
+
+.rent-app--graphite-drive .yd-photo-tile-title {
+  position: absolute;
+  left: 1rem;
+  bottom: 1rem;
+  right: 3.5rem;
+  color: #ffffff;
+  font-weight: 800;
+  font-size: 1.2rem;
+  text-align: left;
+}
+
+.rent-app--graphite-drive .yd-photo-tile-arrow {
+  position: absolute;
+  left: 1rem;
+  bottom: 3.4rem;
+  width: 2.2rem;
+  height: 2.2rem;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #232730;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.rent-app--graphite-drive .yd-highlight {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 1rem;
+  align-items: center;
+  background: #ffffff;
+  color: #232730;
+  border-radius: 18px;
+  border: 1px solid #e6e8ee;
+  box-shadow: 0 10px 28px rgba(35, 39, 48, 0.12);
+  margin-top: 1.25rem;
+  margin-bottom: 1.25rem;
+}
+
+.rent-app--graphite-drive .yd-highlight-badge {
+  width: 3.4rem;
+  height: 3.4rem;
+  border-radius: 999px;
+  background: #2b303b;
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  font-size: 0.78rem;
+}
+
+.rent-app--graphite-drive .yd-highlight h2 {
+  margin: 0 0 0.3rem;
+  font-size: 1.05rem;
+}
+
+.rent-app--graphite-drive .yd-highlight p {
+  margin: 0;
+  color: var(--yd-muted);
+}
+
+.rent-app--graphite-drive .yd-fleet {
+  background: #2e3440;
+  color: #ffffff;
+  padding: 2.5rem max(1.25rem, calc((100% - 1180px) / 2)) 2.75rem;
+}
+
+.rent-app--graphite-drive .yd-fleet-cats {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.45rem;
+  margin-bottom: 1.25rem;
+}
+
+.rent-app--graphite-drive .yd-fleet-cats button {
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: transparent;
+  color: #ffffff;
+  border-radius: 999px;
+  padding: 0.4rem 0.8rem;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.rent-app--graphite-drive .yd-fleet-cats button.is-active {
+  background: #ffffff;
+  border-color: #ffffff;
+  color: #232730;
+}
+
+.rent-app--graphite-drive .yd-fleet-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.rent-app--graphite-drive .yd-fleet-card {
+  background: #ffffff;
+  color: #232730;
+  border-radius: 16px;
+  overflow: hidden;
+  border: 1px solid #e6e8ee;
+  box-shadow: 0 8px 22px rgba(35, 39, 48, 0.18);
+  display: flex;
+  flex-direction: column;
+}
+
+.rent-app--graphite-drive .yd-fleet-card-media {
+  border: 0;
+  background: #f3f3f4;
+  min-height: 160px;
+  cursor: pointer;
+  padding: 0.75rem;
+}
+
+.rent-app--graphite-drive .yd-fleet-card-media img {
+  width: 100%;
+  height: 150px;
+  object-fit: contain;
+  display: block;
+}
+
+.rent-app--graphite-drive .yd-fleet-card-body {
+  padding: 0.9rem 1rem 1.1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  flex: 1;
+}
+
+.rent-app--graphite-drive .yd-fleet-card h3 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.rent-app--graphite-drive .yd-fleet-card-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.rent-app--graphite-drive .yd-fleet-card-pills span {
+  background: #f1f1f3;
+  border-radius: 999px;
+  padding: 0.2rem 0.55rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.rent-app--graphite-drive .yd-fleet-card-specs {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.35rem 0.6rem;
+  color: var(--yd-muted);
+  font-size: 0.85rem;
+}
+
+.rent-app--graphite-drive .yd-fleet-card-specs li {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.rent-app--graphite-drive .yd-fleet-card-price {
+  margin: 0.2rem 0 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+.rent-app--graphite-drive .yd-fleet-card-cta {
+  width: 100%;
+}
+
+.rent-app--graphite-drive .yd-fleet-card-more {
+  border: 0;
+  background: transparent;
+  color: var(--yd-slate);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.rent-app--graphite-drive .yd-fleet-all {
+  display: block;
+  margin: 1.4rem auto 0;
+  background: transparent;
+  color: #ffffff;
+  border: 2px solid #ffffff;
+  border-radius: 8px;
+  padding: 0.8rem 1.3rem;
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.rent-app--graphite-drive .yd-fleet-empty {
+  text-align: center;
+  color: #d8dce3;
+}
+
+.rent-app--graphite-drive .yd-locations {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  gap: 0;
+  background: #ffffff;
+  color: #232730;
+  border-radius: 18px;
+  overflow: hidden;
+  border: 1px solid #e6e8ee;
+  box-shadow: 0 10px 28px rgba(35, 39, 48, 0.12);
+  padding: 0;
+}
+
+.rent-app--graphite-drive .yd-locations-visual img {
+  width: 100%;
+  height: 100%;
+  min-height: 280px;
+  object-fit: cover;
+  display: block;
+}
+
+.rent-app--graphite-drive .yd-locations-copy {
+  padding: 1.6rem 1.5rem;
+}
+
+.rent-app--graphite-drive .yd-locations-copy h2 {
+  margin: 0 0 0.45rem;
+}
+
+.rent-app--graphite-drive .yd-locations-copy p {
+  margin: 0 0 1rem;
+  color: var(--yd-muted);
+}
+
+.rent-app--graphite-drive .yd-locations-list {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.45rem 1rem;
+}
+
+.rent-app--graphite-drive .yd-locations-list button,
+.rent-app--graphite-drive .yd-locations-all {
+  border: 0;
+  background: transparent;
+  text-align: left;
+  color: var(--yd-slate);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 0.15rem 0;
+}
+
+.rent-app--graphite-drive .yd-trust-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.rent-app--graphite-drive .yd-trust article {
+  text-align: center;
+  color: #ffffff;
+}
+
+.rent-app--graphite-drive .yd-trust .material-symbols-outlined {
+  font-size: 2rem;
+  color: #ffffff;
+}
+
+.rent-app--graphite-drive .yd-close {
+  background: #f5f6f8;
+  padding-top: 1.5rem;
+}
+
+.rent-app--graphite-drive .yd-nl-overlap {
+  position: relative;
+  z-index: 2;
+  margin-bottom: -4.75rem;
+}
+
+.rent-app--graphite-drive .rent-nl {
+  position: relative;
+  z-index: 2;
+  padding: 0 1.25rem;
+  margin-bottom: 0;
+  background: transparent;
+}
+
+.rent-app--graphite-drive .rent-nl-shell {
+  max-width: 1180px;
+  border-radius: 18px;
+  background: #323846;
+  box-shadow: 0 16px 36px rgba(35, 39, 48, 0.22);
+}
+
+.rent-app--graphite-drive .rent-nl-panel {
+  background: #323846;
+  color: #ffffff;
+}
+
+.rent-app--graphite-drive .rent-nl-title,
+.rent-app--graphite-drive .rent-nl-email-label,
+.rent-app--graphite-drive .rent-nl-consent,
+.rent-app--graphite-drive .rent-nl-consent a {
+  color: #ffffff;
+}
+
+.rent-app--graphite-drive .rent-nl-email-field input {
+  background: #ffffff;
+  color: #232730;
+}
+
+.rent-app--graphite-drive .rent-nl-submit {
+  background: #ffffff;
+  color: #232730;
+  border: 0;
+  border-radius: 8px;
+  font-weight: 800;
+}
+
+.rent-app--graphite-drive .yd-footer {
+  background: var(--yd-charcoal);
+  color: #ffffff;
+  padding: 6.75rem max(1.25rem, calc((100% - 1180px) / 2)) 1.4rem;
+}
+
+.rent-app--graphite-drive .yd-footer-inner {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1.5rem;
+}
+
+.rent-app--graphite-drive .yd-footer-col {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.rent-app--graphite-drive .yd-footer-col h2 {
+  margin: 0 0 0.35rem;
+  color: #ffffff;
+  font-size: 1rem;
+}
+
+.rent-app--graphite-drive .yd-footer-col a,
+.rent-app--graphite-drive .yd-footer-col button,
+.rent-app--graphite-drive .yd-footer-col span {
+  border: 0;
+  background: transparent;
+  color: #d8dce3;
+  text-align: left;
+  text-decoration: none;
+  font: inherit;
+  cursor: pointer;
+  padding: 0;
+}
+
+.rent-app--graphite-drive .yd-footer-bottom {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin-top: 2rem;
+  padding-top: 1rem;
+  border-top: 1px solid rgba(216, 220, 227, 0.28);
+  color: #d8dce3;
+  font-size: 0.85rem;
+}
+
+.rent-app--graphite-drive .yd-footer-legal {
+  display: flex;
+  gap: 0.9rem;
+  flex-wrap: wrap;
+}
+
+.rent-app--graphite-drive .yd-footer-legal a {
+  color: #d8dce3;
+}
+
+.rent-app--graphite-drive .rent-brand-mark-rent {
+  color: #3d4556;
+}
+
+.rent-app--graphite-drive .rent-brand-mark--on-dark .rent-brand-mark-rent,
+.rent-app--graphite-drive .rent-brand-mark-badge {
+  color: #ffffff;
+}
+
+.rent-app--graphite-drive .rent-brand-mark-badge {
+  background: #2b303b;
+}
+
+@media (max-width: 980px) {
+  .rent-app--graphite-drive .yd-header-row {
+    padding: 0.45rem 0.85rem;
+    gap: 0.5rem;
+    min-height: 62px;
+  }
+
+  .rent-app--graphite-drive .yd-header-nav,
+  .rent-app--graphite-drive .yd-header-action,
+  .rent-app--graphite-drive .yd-header-icon[aria-label='My Wallet'] {
+    display: none;
+  }
+
+  .rent-app--graphite-drive .yd-header-actions {
+    gap: 0.15rem;
+    min-width: 0;
+  }
+
+  .rent-app--graphite-drive .yd-header-burger {
+    display: inline-flex;
+  }
+
+  .rent-app--graphite-drive .yd-mega {
+    display: none;
+  }
+
+  .rent-app--graphite-drive .yd-drawer {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    position: fixed;
+    left: 0;
+    right: 0;
+    top: 62px;
+    bottom: 0;
+    z-index: 60;
+    padding: 0.5rem 1rem 1.25rem;
+    background: #ffffff;
+    border-top: 1px solid var(--yd-line);
+    overflow: auto;
+  }
+
+  .rent-app--graphite-drive .yd-drawer button,
+  .rent-app--graphite-drive .yd-drawer a {
+    border: 0;
+    background: transparent;
+    text-align: left;
+    color: var(--yd-ink);
+    font: inherit;
+    font-weight: 700;
+    text-decoration: none;
+    padding: 0.7rem 0.2rem;
+    cursor: pointer;
+  }
+
+  .rent-app--graphite-drive .yd-search {
+    position: relative;
+    top: auto;
+    padding: 0.55rem 0.85rem 0.7rem;
+  }
+
+  .rent-app--graphite-drive .yd-search-row,
+  .rent-app--graphite-drive .yd-feature-grid,
+  .rent-app--graphite-drive .yd-tile-grid,
+  .rent-app--graphite-drive .yd-fleet-grid,
+  .rent-app--graphite-drive .yd-trust-grid,
+  .rent-app--graphite-drive .yd-locations,
+  .rent-app--graphite-drive .yd-footer-inner,
+  .rent-app--graphite-drive .yd-highlight {
+    grid-template-columns: 1fr;
+  }
+
+  .rent-app--graphite-drive .yd-search-submit,
+  .rent-app--graphite-drive .yd-fleet-card-cta,
+  .rent-app--graphite-drive .yd-hero-cta {
+    width: 100%;
+  }
+
+  .rent-app--graphite-drive .yd-hero {
+    min-height: 420px;
+  }
+
+  .rent-app--graphite-drive .yd-hero h1 {
+    max-width: none;
+  }
+
+  .rent-app--graphite-drive .yd-nl-overlap {
+    margin-bottom: -2.5rem;
+  }
+
+  .rent-app--graphite-drive .yd-footer {
+    padding-top: 4.25rem;
+  }
+}
+
+@media (max-width: 640px) {
+  .rent-app--graphite-drive .yd-search-leg-inputs {
+    flex-direction: column;
+  }
+
+  .rent-app--graphite-drive .yd-locations-list {
+    grid-template-columns: 1fr;
+  }
+}

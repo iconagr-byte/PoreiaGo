@@ -10,9 +10,10 @@ import {
 } from './rentPageThemes.js';
 
 describe('rent page themes compatibility catalog', () => {
-  it('re-exports only the locked Light Studio theme', () => {
-    expect(RENT_PAGE_THEMES).toHaveLength(1);
+  it('re-exports Light Studio and Graphite Drive from the live catalog', () => {
+    expect(RENT_PAGE_THEMES).toHaveLength(2);
     expect(RENT_PAGE_THEMES[0].id).toBe('light_studio');
+    expect(RENT_PAGE_THEMES[1].id).toBe('graphite_drive');
     expect(DEFAULT_RENT_THEME_ID).toBe('light_studio');
   });
 

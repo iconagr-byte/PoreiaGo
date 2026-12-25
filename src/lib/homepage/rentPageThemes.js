@@ -1,6 +1,6 @@
 /**
  * Compatibility shim for the retired /rent page-theme catalog.
- * Live /rent themes live in src/lib/rental/rentThemes.js (Light Studio).
+ * Live /rent themes live in src/lib/rental/rentThemes.js (Light Studio, Graphite Drive).
  * Re-export that catalog so leftover imports cannot leak legacy themes.
  */
 

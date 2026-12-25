@@ -1,4 +1,4 @@
-"""Light Studio is the locked /rent theme; legacy ids stay valid."""
+"""Light Studio is the default /rent theme; Graphite Drive is selectable; legacy ids stay valid."""
 
 from __future__ import annotations
 
@@ -28,6 +28,20 @@ class RentThemeNormalizeTests(unittest.TestCase):
     def test_legacy_and_unknown_ids_fall_back(self):
         for theme_id in [*LEGACY_RENT_THEME_IDS, "turo_peer", "", None]:
             self.assertEqual(normalize_rent_theme_id(theme_id), "light_studio")
+
+    def test_graphite_drive_is_an_active_theme(self):
+        self.assertEqual(normalize_rent_theme_id("graphite_drive"), "graphite_drive")
+        self.assertEqual(normalize_rent_theme_id("yellow_drive"), "graphite_drive")
+        normalized = normalize_rent_theme_appearance(
+            {
+                "rent_theme_id": "graphite_drive",
+                "rent_accent_color": "#2b303b",
+                "rent_hero_image_url": "/uploads/office-rent-hero.jpg",
+            }
+        )
+        self.assertEqual(normalized["rent_theme_id"], "graphite_drive")
+        self.assertEqual(normalized["rent_accent_color"], "#2b303b")
+        self.assertEqual(normalized["rent_hero_image_url"], "/uploads/office-rent-hero.jpg")
 
     def test_legacy_appearance_normalizes_without_dropping_hero_photo(self):
         coerced = coerce_appearance_for_response(
