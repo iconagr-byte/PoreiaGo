@@ -3,10 +3,10 @@
 function inkOf(theme) {
   const p = theme?.palette || {};
   return {
-    primary: p.primary || '#0a7a6c',
-    secondary: p.secondary || '#0b3d4a',
-    hero: p.hero || '#0f766e',
-    surface: p.surface || '#f0fdfa',
+    primary: p.primary || '#111315',
+    secondary: p.secondary || '#111315',
+    hero: p.hero || '#f4f4f4',
+    surface: p.surface || '#f4f4f4',
   };
 }
 
@@ -204,9 +204,12 @@ function FleetMock({ theme, ink }) {
 
 export default function RentThemeMiniPreview({ theme, selected = false, size = 'sm' }) {
   const ink = inkOf(theme);
-  const darkHero = ['cinematic', 'night', 'yacht', 'editorial', 'peer', 'deal', 'metro'].includes(
-    theme.rent_hero_style,
-  );
+  const lightStudio = theme?.id === 'light_studio';
+  const darkHero =
+    !lightStudio &&
+    ['cinematic', 'night', 'yacht', 'editorial', 'peer', 'deal', 'metro'].includes(
+      theme.rent_hero_style,
+    );
   const large = size === 'lg';
 
   return (
@@ -215,7 +218,7 @@ export default function RentThemeMiniPreview({ theme, selected = false, size = '
         large ? 'rounded-2xl' : 'rounded-xl'
       } ${
         selected
-          ? 'border-teal-500/50 ring-2 ring-teal-500/20 shadow-md'
+          ? 'border-[#111315]/30 ring-2 ring-[#111315]/10 shadow-md'
           : 'border-black/[0.06] shadow-sm group-hover:border-black/10'
       }`}
       style={{ background: ink.surface }}
@@ -226,7 +229,7 @@ export default function RentThemeMiniPreview({ theme, selected = false, size = '
           className={`overflow-hidden border border-black/5 shadow-sm ${
             large ? 'rounded-2xl' : 'rounded-lg'
           }`}
-          style={{ background: darkHero ? ink.hero : '#fff' }}
+          style={{ background: darkHero ? ink.hero : '#ffffff' }}
         >
           {/* Topbar — mirrors theme header_style */}
           <div
@@ -286,9 +289,13 @@ export default function RentThemeMiniPreview({ theme, selected = false, size = '
           <div
             className={`relative overflow-hidden ${large ? 'h-36 px-3 py-3' : 'h-14 px-1.5 py-1.5'}`}
             style={{
-              backgroundImage: theme.hero_image_url
-                ? `linear-gradient(165deg, ${ink.hero}99 0%, ${ink.secondary}66 55%, transparent 100%), url(${theme.hero_image_url})`
-                : heroGradient(theme, ink),
+              backgroundImage: lightStudio
+                ? theme.hero_image_url
+                  ? `linear-gradient(180deg, rgba(17,19,21,0.08) 0%, rgba(244,244,244,0.18) 100%), url(${theme.hero_image_url})`
+                  : `linear-gradient(180deg, #ffffff 0%, ${ink.hero} 100%)`
+                : theme.hero_image_url
+                  ? `linear-gradient(165deg, ${ink.hero}99 0%, ${ink.secondary}66 55%, transparent 100%), url(${theme.hero_image_url})`
+                  : heroGradient(theme, ink),
               backgroundSize: 'cover',
               backgroundPosition: 'center',
             }}
@@ -324,7 +331,7 @@ export default function RentThemeMiniPreview({ theme, selected = false, size = '
           </div>
 
           {/* Fleet */}
-          <div className={`bg-white/40 ${large ? 'pt-2 pb-1' : 'pt-1'}`}>
+          <div className={`${lightStudio ? 'bg-[#f4f4f4]' : 'bg-white/40'} ${large ? 'pt-2 pb-1' : 'pt-1'}`}>
             <div className={`mb-1 ${large ? 'px-3' : 'px-1.5'}`}>
               <div className={`rounded bg-slate-300 ${large ? 'h-1.5 w-24' : 'h-0.5 w-10'}`} />
               {large ? (

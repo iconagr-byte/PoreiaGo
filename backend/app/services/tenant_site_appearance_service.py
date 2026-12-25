@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.audit import AuditAction
 from app.models.tenant import Tenant
 from app.services.audit_service import AuditService
+from app.services.rent_theme import normalize_rent_theme_appearance
 
 # data: URLs larger than this poison settings_json and break logo saves.
 _MAX_INLINE_DATA_URL = 8_000
@@ -210,7 +211,7 @@ def coerce_appearance_for_response(data: dict[str, Any] | None) -> dict[str, Any
             )
         except (TypeError, ValueError):
             merged["rent_logo_hero_height_px"] = 64
-    return merged
+    return normalize_rent_theme_appearance(merged)
 
 
 # Bus marketing copy that must never leak onto rent-only offices (SEO, wallet home, admin).
@@ -414,17 +415,16 @@ DEFAULT_SITE_APPEARANCE: dict[str, Any] = {
     "footer_template": "classic_columns",
     "intl_trips_layout_template": "editorial_stack",
     "intl_trip_card_template": "abroad_horizontal",
-    "rent_theme_id": "cupertino_soft",
+    "rent_theme_id": "light_studio",
     "rent_fleet_layout_template": "rent_grid_three",
     "rent_fleet_card_template": "rent_premium",
-    "rent_theme_id": "aegean_coast",
     "rent_hero_style": "coastal",
     "rent_hero_layout": "strip",
     "rent_hero_image_url": "/images/rent-hero-coastal-v2.jpg",
     "rent_header_style": "glass",
-    "rent_accent_color": "#0a7a6c",
-    "rent_secondary_color": "#0b3d4a",
-    "rent_surface_color": "#f0fdfa",
+    "rent_accent_color": "#111315",
+    "rent_secondary_color": "#111315",
+    "rent_surface_color": "#f4f4f4",
     "trips_section_eyebrow": "Ανακαλύψτε",
     "trips_section_title": "Εκδρομές στην Ελλάδα",
     "trips_section_subtitle": (
@@ -718,7 +718,7 @@ class TenantSiteAppearanceService:
 
         merged["storage_source"] = "postgres"
         merged["tenant_slug"] = tenant.slug
-        return merged
+        return normalize_rent_theme_appearance(merged)
 
     async def update_appearance(
         self,
@@ -735,6 +735,7 @@ class TenantSiteAppearanceService:
         base = _prune_oversized_media(base)
         patch = _prune_oversized_media(dict(patch or {}))
         updated = _scrub_platform_placeholders({**DEFAULT_SITE_APPEARANCE, **base, **patch})
+        updated = normalize_rent_theme_appearance(updated)
         updated = _sanitize_poreiago_platform_appearance(updated, tenant)
         # Keep an explicit upload — Achillio Travel logos may contain "achillio" in the path.
         from app.services.tenant_modules import is_achillio_travel_office, modules_for_tenant

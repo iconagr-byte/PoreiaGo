@@ -25,6 +25,8 @@ import {
   themeToAppearancePatch,
 } from '../../lib/homepage/homepageThemes.js';
 import {
+  DEFAULT_RENT_THEME_ID,
+  RENT_THEMES,
   getRentThemeById,
   rentThemeToAppearancePatch,
 } from '../../lib/rental/rentThemes.js';
@@ -1025,10 +1027,14 @@ export default function HomepageSettingsPanel({ initialDesignPage } = {}) {
               <>
                 <PanelCard
                   title="Θέματα σελίδας /rent"
-                  description="20 διαφορετικές πλήρεις σελίδες — επίλεξε διάταξη, μετά ρύθμισε τα χρώματα."
+                  description={
+                    RENT_THEMES.length <= 1
+                      ? 'Κύριο θέμα /rent — Light Studio. Πρόσθετα θέματα θα προστίθενται ένα-ένα.'
+                      : 'Επίλεξε πλήρη σελίδα /rent, μετά ρύθμισε τα χρώματα.'
+                  }
                 >
                   <RentThemeGallery
-                    activeThemeId={form.rent_theme_id || 'aegean_coast'}
+                    activeThemeId={form.rent_theme_id || DEFAULT_RENT_THEME_ID}
                     onPreview={handleRentThemePreview}
                     onApply={handleRentThemeApply}
                     applying={saving}
@@ -1052,17 +1058,17 @@ export default function HomepageSettingsPanel({ initialDesignPage } = {}) {
                     <BrandColorEditor
                       accent={
                         form.rent_accent_color ||
-                        getRentThemeById(form.rent_theme_id || 'aegean_coast').palette.primary
+                        getRentThemeById(form.rent_theme_id || DEFAULT_RENT_THEME_ID).palette.primary
                       }
                       secondary={
                         form.rent_secondary_color ||
-                        getRentThemeById(form.rent_theme_id || 'aegean_coast').palette.secondary
+                        getRentThemeById(form.rent_theme_id || DEFAULT_RENT_THEME_ID).palette.secondary
                       }
                       surface={
                         form.rent_surface_color ||
-                        getRentThemeById(form.rent_theme_id || 'aegean_coast').palette.surface
+                        getRentThemeById(form.rent_theme_id || DEFAULT_RENT_THEME_ID).palette.surface
                       }
-                      themeName={getRentThemeById(form.rent_theme_id || 'aegean_coast').nameEl}
+                      themeName={getRentThemeById(form.rent_theme_id || DEFAULT_RENT_THEME_ID).nameEl}
                       onChange={(patch) =>
                         setForm((p) => ({
                           ...p,
@@ -1072,7 +1078,7 @@ export default function HomepageSettingsPanel({ initialDesignPage } = {}) {
                         }))
                       }
                       onResetTheme={() => {
-                        const theme = getRentThemeById(form.rent_theme_id || 'aegean_coast');
+                        const theme = getRentThemeById(form.rent_theme_id || DEFAULT_RENT_THEME_ID);
                         setForm((p) => ({
                           ...p,
                           rent_accent_color: theme.palette.primary,

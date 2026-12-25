@@ -1,43 +1,19 @@
 /**
- * Smoke test for rent full-page themes catalog.
+ * @vitest-environment node
  */
+import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_RENT_THEME_ID,
-  RENT_HERO_LAYOUTS,
+  LEGACY_RENT_THEME_IDS,
   RENT_THEMES,
   filterRentThemes,
   getRentThemeById,
+  isRentThemeCatalogLocked,
   normalizeRentFleetLayout,
   rentThemeStyleVars,
   rentThemeToAppearancePatch,
   resolveRentTheme,
 } from './rentThemes.js';
-
-console.assert(RENT_THEMES.length === 5, `expected 5 themes, got ${RENT_THEMES.length}`);
-console.assert(new Set(RENT_THEMES.map((t) => t.id)).size === 5, 'theme ids must be unique');
-console.assert(RENT_HERO_LAYOUTS.includes('split_card'), 'compare hero layout exists');
-
-const combos = new Set(
-  RENT_THEMES.map(
-    (t) => `${t.rent_hero_style}|${t.rent_fleet_layout_template}|${t.rent_fleet_card_template}`,
-  ),
-);
-console.assert(combos.size === 5, 'each of the 5 themes must be structurally distinct');
-
-const heroLayouts = new Set(
-  RENT_THEMES.map((t) => rentThemeToAppearancePatch(t).rent_hero_layout),
-);
-console.assert(heroLayouts.size === 5, `each theme needs a unique hero layout, got ${heroLayouts.size}`);
-
-console.assert(
-  RENT_THEMES.every((t) => t.rent_fleet_layout_template !== 'rent_scroll'),
-  'no theme may use horizontal scroll fleet layout',
-);
-console.assert(normalizeRentFleetLayout('rent_scroll') === 'rent_grid_three', 'legacy scroll remaps to grid');
-console.assert(
-  resolveRentTheme({ rent_fleet_layout_template: 'rent_scroll' }).fleetLayout === 'rent_grid_three',
-  'saved rent_scroll appearance must wrap as a grid',
-);
 
 function hexLuma(hex) {
   const h = String(hex || '').replace('#', '');
@@ -46,58 +22,109 @@ function hexLuma(hex) {
   const b = parseInt(h.slice(4, 6), 16);
   return 0.299 * r + 0.587 * g + 0.114 * b;
 }
-console.assert(
-  RENT_THEMES.every((t) => hexLuma(t.palette.surface) >= 180),
-  'theme surfaces must be light (no black fills)',
-);
 
-const noirFill = resolveRentTheme({
-  rent_theme_id: 'sixt_cinematic',
-  rent_surface_color: '#0f172a',
+describe('rent Light Studio catalog', () => {
+  it('exposes Light Studio as the sole locked primary theme', () => {
+    expect(RENT_THEMES).toHaveLength(1);
+    expect(isRentThemeCatalogLocked()).toBe(true);
+    expect(DEFAULT_RENT_THEME_ID).toBe('light_studio');
+    const theme = RENT_THEMES[0];
+    expect(theme.id).toBe('light_studio');
+    expect(theme.name).toBe('Light Studio');
+    expect(theme.nameEl).toBe('Light Studio');
+    expect(theme.badge).toBe('Κύριο');
+    expect(theme.category).toBe('minimal');
+    expect(theme.palette).toEqual({
+      primary: '#111315',
+      secondary: '#111315',
+      hero: '#f4f4f4',
+      surface: '#f4f4f4',
+    });
+    expect(hexLuma(theme.palette.surface)).toBeGreaterThanOrEqual(180);
+  });
+
+  it('falls back to Light Studio for every legacy or unknown theme id', () => {
+    for (const id of [...LEGACY_RENT_THEME_IDS, 'turo_peer', '', null, undefined]) {
+      expect(getRentThemeById(id).id).toBe('light_studio');
+      expect(resolveRentTheme({ rent_theme_id: id }).themeId).toBe('light_studio');
+    }
+  });
+
+  it('ignores leftover legacy layout fields while Light Studio is locked', () => {
+    const resolved = resolveRentTheme({
+      rent_theme_id: 'sixt_cinematic',
+      rent_hero_style: 'cinematic',
+      rent_hero_layout: 'cinematic',
+      rent_header_style: 'dark',
+      rent_fleet_layout_template: 'rent_list',
+      rent_fleet_card_template: 'rent_spec',
+      rent_header_compact: true,
+      rent_hero_image_url: '/uploads/office-rent-hero.jpg',
+    });
+    expect(resolved.themeId).toBe('light_studio');
+    expect(resolved.heroStyle).toBe('coastal');
+    expect(resolved.heroLayout).toBe('strip');
+    expect(resolved.headerStyle).toBe('glass');
+    expect(resolved.fleetLayout).toBe('rent_grid_three');
+    expect(resolved.fleetCard).toBe('rent_premium');
+    expect(resolved.headerCompact).toBe(false);
+    expect(resolved.heroImageUrl).toBe('/uploads/office-rent-hero.jpg');
+  });
+
+  it('maps leftover legacy default palettes to Light Studio colors', () => {
+    const resolved = resolveRentTheme({
+      rent_theme_id: 'aegean_coast',
+      rent_accent_color: '#0a7a6c',
+      rent_secondary_color: '#0b3d4a',
+      rent_surface_color: '#f0fdfa',
+    });
+    expect(resolved.accent).toBe('#111315');
+    expect(resolved.secondary).toBe('#111315');
+    expect(resolved.surface).toBe('#f4f4f4');
+  });
+
+  it('keeps a custom office accent that is not a retired theme default', () => {
+    const resolved = resolveRentTheme({
+      rent_theme_id: 'light_studio',
+      rent_accent_color: '#9a3412',
+    });
+    expect(resolved.accent).toBe('#9a3412');
+  });
+
+  it('lifts a saved dark surface to a light fill', () => {
+    const noirFill = resolveRentTheme({
+      rent_theme_id: 'light_studio',
+      rent_surface_color: '#0f172a',
+    });
+    expect(hexLuma(noirFill.surface)).toBeGreaterThanOrEqual(180);
+  });
+
+  it('builds a Light Studio appearance patch and CSS vars', () => {
+    const def = getRentThemeById(DEFAULT_RENT_THEME_ID);
+    const patch = rentThemeToAppearancePatch(def, { includeColors: true });
+    expect(patch.rent_theme_id).toBe('light_studio');
+    expect(patch.rent_accent_color).toBe('#111315');
+    expect(patch.rent_fleet_layout_template).toBe('rent_grid_three');
+    expect(patch.rent_hero_image_url).toBe(def.hero_image_url);
+    expect(patch.rent_header_style).toBe('glass');
+
+    const layoutOnly = rentThemeToAppearancePatch(def, { includeColors: false });
+    expect(layoutOnly.rent_accent_color).toBeUndefined();
+    expect(layoutOnly.rent_hero_image_url).toBeTruthy();
+
+    const vars = rentThemeStyleVars({ rent_theme_id: 'enterprise_trust' });
+    expect(vars['--rent-teal']).toBe('#111315');
+    expect(vars['--rent-deep']).toBe('#111315');
+    expect(vars['--rent-fill']).toBe('#f4f4f4');
+  });
+
+  it('keeps catalog helpers ready for a later second theme', () => {
+    expect(filterRentThemes({ category: 'minimal' })).toHaveLength(1);
+    expect(filterRentThemes({ query: 'studio' })).toHaveLength(1);
+    expect(filterRentThemes({ category: 'premium' })).toHaveLength(0);
+    expect(normalizeRentFleetLayout('rent_scroll')).toBe('rent_grid_three');
+    expect(resolveRentTheme({ rent_fleet_layout_template: 'rent_scroll' }).fleetLayout).toBe(
+      'rent_grid_three',
+    );
+  });
 });
-console.assert(hexLuma(noirFill.surface) >= 180, 'saved dark surface must lift to a light fill');
-
-const photos = new Set(RENT_THEMES.map((t) => t.hero_image_url));
-console.assert(photos.size === 5, `each theme needs a unique hero photo, got ${photos.size}`);
-console.assert(
-  RENT_THEMES.every((t) => t.hero_image_url && t.header_style),
-  'every theme needs hero_image_url + header_style',
-);
-
-const def = getRentThemeById(DEFAULT_RENT_THEME_ID);
-console.assert(def.id === 'aegean_coast', 'default theme');
-
-const patch = rentThemeToAppearancePatch(def, { includeColors: true });
-console.assert(patch.rent_theme_id === 'aegean_coast', 'patch theme id');
-console.assert(patch.rent_accent_color === def.palette.primary, 'patch colors');
-console.assert(patch.rent_fleet_layout_template === def.rent_fleet_layout_template, 'patch layout');
-console.assert(patch.rent_hero_image_url === def.hero_image_url, 'patch hero photo');
-console.assert(patch.rent_header_style === def.header_style, 'patch header style');
-
-const layoutOnly = rentThemeToAppearancePatch(def, { includeColors: false });
-console.assert(layoutOnly.rent_accent_color === undefined, 'layout-only skips colors');
-console.assert(layoutOnly.rent_hero_image_url, 'layout-only still sets hero photo');
-
-const filtered = filterRentThemes({ category: 'premium' });
-console.assert(filtered.every((t) => t.category === 'premium'), 'category filter');
-console.assert(filtered.length >= 1, 'premium themes exist');
-
-const resolved = resolveRentTheme({
-  rent_theme_id: 'discover_compare',
-  rent_accent_color: '#2563eb',
-});
-console.assert(resolved.themeId === 'discover_compare', 'resolve theme');
-console.assert(resolved.accent === '#2563eb', 'resolve accent');
-console.assert(resolved.heroStyle === 'compare', 'resolve hero');
-console.assert(resolved.heroLayout === 'split_card', 'resolve hero layout');
-console.assert(resolved.heroImageUrl.includes('unsplash') || resolved.heroImageUrl.startsWith('/'), 'resolve photo');
-console.assert(resolved.headerStyle === 'solid', 'resolve header style');
-
-const legacy = resolveRentTheme({ rent_theme_id: 'turo_peer' });
-console.assert(legacy.themeId === 'aegean_coast', 'unknown theme ids fall back to default');
-
-const vars = rentThemeStyleVars({ rent_theme_id: 'enterprise_trust' });
-console.assert(vars['--rent-teal'], 'css vars accent');
-console.assert(vars['--rent-deep'], 'css vars secondary');
-
-console.log('rentThemes: OK');

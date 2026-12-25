@@ -13,6 +13,8 @@ export default defineConfig({
       'src/lib/seats/generateSeatMap.test.js',
       'src/lib/branding/officeBrand.test.js',
       'src/lib/rental/rentAppBranding.vitest.js',
+      'src/lib/rental/rentThemes.test.js',
+      'src/lib/homepage/rentPageThemes.test.js',
       'src/services/officeModulesApi.test.js',
       'src/services/officeTripsApi.test.js',
       'src/lib/rental/rentPayment.test.js',
