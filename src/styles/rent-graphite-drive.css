@@ -246,6 +246,10 @@
   scroll-margin-top: 13.5rem;
 }
 
+.rent-app--graphite-drive #rent-guest-fleet {
+  scroll-margin-top: 16.75rem;
+}
+
 .rent-app--graphite-drive .yd-search {
   position: sticky;
   top: 70px;
@@ -1245,6 +1249,257 @@
   color: #d8dce3;
 }
 
+.rent-app--graphite-drive .yd-fleet-empty-wrap {
+  display: grid;
+  justify-items: center;
+  gap: 0.85rem;
+  padding: 1.5rem 0 0.5rem;
+}
+
+.rent-app--graphite-drive .yd-fleet-shell {
+  display: grid;
+  grid-template-columns: 272px minmax(0, 1fr);
+  gap: 1.25rem;
+  align-items: start;
+}
+
+.rent-app--graphite-drive .yd-fleet-main {
+  min-width: 0;
+}
+
+.rent-app--graphite-drive .yd-fleet-shell > .rent-side-filters {
+  position: sticky;
+  top: 17.4rem;
+  z-index: 2;
+  width: 100%;
+  padding: 0;
+  background: transparent;
+  color: #ffffff;
+}
+
+.rent-app--graphite-drive .rent-side-filters-card {
+  background: #1a1d24;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: 0 16px 36px rgba(8, 10, 14, 0.38);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.rent-app--graphite-drive .rent-side-filters-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 1.05rem 1.1rem 0.9rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  background: #14171d;
+}
+
+.rent-app--graphite-drive .rent-side-filters-head h3 {
+  margin: 0;
+  font-family: inherit;
+  font-size: 1.05rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: #ffffff;
+}
+
+.rent-app--graphite-drive .rent-side-filters-clear {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: rgba(236, 240, 244, 0.88);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0;
+  cursor: pointer;
+  padding: 0.2rem 0;
+}
+
+.rent-app--graphite-drive .rent-side-filters-clear:hover {
+  color: #ffffff;
+  opacity: 1;
+}
+
+.rent-app--graphite-drive .rent-side-filters-section {
+  padding: 0.95rem 1.1rem 1rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.rent-app--graphite-drive .rent-side-filters-section:last-child {
+  border-bottom: 0;
+}
+
+.rent-app--graphite-drive .rent-side-filters-section h4 {
+  margin: 0 0 0.65rem;
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #ffffff;
+}
+
+.rent-app--graphite-drive .rent-side-filters-hint {
+  margin: -0.2rem 0 0.7rem;
+  font-size: 0.74rem;
+  font-weight: 500;
+  line-height: 1.4;
+  letter-spacing: 0;
+  color: rgba(186, 194, 204, 0.88);
+}
+
+.rent-app--graphite-drive .rent-side-filters-list {
+  display: grid;
+  gap: 0.55rem;
+}
+
+.rent-app--graphite-drive .rent-side-filter-opt {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 0.55rem;
+  cursor: pointer;
+  font-size: 0.84rem;
+  font-weight: 550;
+  letter-spacing: 0;
+  color: rgba(236, 240, 244, 0.92);
+  line-height: 1.3;
+}
+
+.rent-app--graphite-drive .rent-side-filter-opt:hover {
+  opacity: 1;
+  color: #ffffff;
+}
+
+.rent-app--graphite-drive .rent-side-filter-opt input {
+  appearance: none;
+  width: 1.125rem;
+  height: 1.125rem;
+  margin: 0;
+  border: 1.5px solid rgba(255, 255, 255, 0.38);
+  border-radius: 5px;
+  background: #14171d;
+  cursor: pointer;
+  flex-shrink: 0;
+  box-shadow: none;
+}
+
+.rent-app--graphite-drive .rent-side-filter-opt input:checked {
+  border-color: #ffffff;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 10'%3E%3Cpath fill='none' stroke='%2314171d' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' d='M1.5 5.2 4.4 8.1 10.5 1.8'/%3E%3C/svg%3E")
+      center / 0.7rem no-repeat,
+    #ffffff;
+  box-shadow: none;
+}
+
+.rent-app--graphite-drive .rent-side-filter-opt input:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+}
+
+.rent-app--graphite-drive .rent-side-filter-opt-label {
+  min-width: 0;
+  color: inherit;
+}
+
+.rent-app--graphite-drive .rent-side-filter-opt-count {
+  font-size: 0.78rem;
+  font-weight: 650;
+  color: rgba(186, 194, 204, 0.9);
+  font-variant-numeric: tabular-nums;
+}
+
+.rent-app--graphite-drive .rent-side-filters-more {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: rgba(236, 240, 244, 0.9);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.1rem;
+  margin-top: 0.7rem;
+  padding: 0;
+  cursor: pointer;
+}
+
+.rent-app--graphite-drive .rent-side-filters-more .material-symbols-outlined {
+  font-size: 1.1rem;
+  color: inherit;
+}
+
+.rent-app--graphite-drive .rent-side-filters-more:hover {
+  color: #ffffff;
+  opacity: 1;
+}
+
+.rent-app--graphite-drive .rent-side-filters-toggle {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+  flex: 1 1 auto;
+  padding: 0;
+  margin: 0;
+  cursor: pointer;
+  text-align: left;
+  color: #ffffff;
+}
+
+.rent-app--graphite-drive .rent-side-filters-toggle h3 {
+  margin: 0;
+  font-size: 1.02rem;
+  color: #ffffff;
+}
+
+.rent-app--graphite-drive .rent-side-filters-toggle .material-symbols-outlined {
+  color: #ffffff;
+  font-size: 1.2rem;
+}
+
+.rent-app--graphite-drive .rent-side-filters-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.12rem 0.45rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+  font-size: 0.68rem;
+  font-weight: 750;
+  letter-spacing: 0;
+}
+
+.rent-app--graphite-drive .rent-side-filters-chevron {
+  margin-left: auto;
+  color: rgba(236, 240, 244, 0.82);
+}
+
+.rent-app--graphite-drive .rent-side-filters--mobile .rent-side-filters-body {
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.rent-app--graphite-drive .yd-fleet-shell:has(.rent-side-filters--mobile) {
+  grid-template-columns: 1fr;
+  gap: 0.9rem;
+}
+
+.rent-app--graphite-drive .yd-fleet-shell:has(.rent-side-filters--mobile) > .rent-side-filters {
+  position: static;
+  top: auto;
+}
+
 .rent-app--graphite-drive .yd-kicker {
   margin: 0 0 0.4rem;
   font-size: 0.74rem;
@@ -1732,6 +1987,16 @@
   background: #2b303b;
 }
 
+@media (max-width: 1180px) {
+  .rent-app--graphite-drive .yd-fleet-shell {
+    grid-template-columns: 260px minmax(0, 1fr);
+  }
+
+  .rent-app--graphite-drive .yd-fleet-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 980px) {
   .rent-app--graphite-drive .yd-header-row {
     padding: 0.45rem 0.85rem;
@@ -1807,6 +2072,25 @@
 
   .rent-app--graphite-drive .yd-fleet-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .rent-app--graphite-drive .yd-fleet-shell {
+    grid-template-columns: 1fr;
+    gap: 0.9rem;
+  }
+
+  .rent-app--graphite-drive #rent-guest-fleet {
+    scroll-margin-top: 5.25rem;
+  }
+
+  .rent-app--graphite-drive .yd-fleet-shell > .rent-side-filters {
+    position: static;
+    top: auto;
+  }
+
+  .rent-app--graphite-drive .rent-side-filters-head {
+    padding: 0.8rem 0.9rem;
+    gap: 0.5rem;
   }
 
   .rent-app--graphite-drive .yd-search-toolbar {
