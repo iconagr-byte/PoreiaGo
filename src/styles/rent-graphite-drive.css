@@ -1091,27 +1091,6 @@
   overflow: hidden;
 }
 
-.rent-app--graphite-drive .yd-fleet-card-media::before,
-.rent-app--graphite-drive .yd-fleet-card-media::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  height: 28%;
-  pointer-events: none;
-  z-index: 1;
-}
-
-.rent-app--graphite-drive .yd-fleet-card-media::before {
-  top: 0;
-  background: linear-gradient(180deg, rgba(22, 25, 30, 0.72), transparent);
-}
-
-.rent-app--graphite-drive .yd-fleet-card-media::after {
-  bottom: 0;
-  background: linear-gradient(0deg, rgba(22, 25, 30, 0.82), transparent);
-}
-
 .rent-app--graphite-drive .yd-fleet-card-media img {
   width: 100%;
   height: 204px;
@@ -1126,13 +1105,11 @@
 .rent-app--graphite-drive .yd-fleet-card-media.is-photo img {
   object-fit: cover;
   height: 214px;
-  width: calc(100% + 1.4rem);
+  width: 100%;
   max-width: none;
-  margin-inline: -0.7rem;
-  border-radius: 0;
+  margin-inline: 0;
+  border-radius: 10px;
   filter: none;
-  -webkit-mask-image: radial-gradient(ellipse 68% 64% at 50% 50%, #000 34%, rgba(0, 0, 0, 0.72) 58%, transparent 78%);
-  mask-image: radial-gradient(ellipse 68% 64% at 50% 50%, #000 34%, rgba(0, 0, 0, 0.72) 58%, transparent 78%);
 }
 
 .rent-app--graphite-drive .yd-fleet-card:hover .yd-fleet-card-media img,
