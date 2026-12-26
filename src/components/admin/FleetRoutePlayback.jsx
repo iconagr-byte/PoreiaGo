@@ -31,10 +31,14 @@ import {
 } from '../../lib/admin/fleetPlaybackFilters.js';
 import {
   decimateRoutePoints,
+  formatRouteClock,
+  formatRouteDayShort,
+  groupSessionsByRouteDay,
   pathLengthKm,
   segmentGpsSessions,
   summarizeRoutePoints,
 } from '../../lib/admin/fleetVehicleHistory.js';
+import RouteDayBoard from './RouteDayBoard.jsx';
 import {
   buildExcursionReport,
   exportExcursionReportHtml,
@@ -281,6 +285,14 @@ function liveVehicleKey(v) {
   return String(v?.vehicle_id || v?.id || v?.driver_id || v?.bus_plate || '');
 }
 
+function sessionDayCaption(session, multiDay = false) {
+  if (!session) return multiDay ? 'Όλες οι ημέρες' : 'Όλη η ημέρα';
+  const day = formatRouteDayShort(session.enteredAt);
+  const from = formatRouteClock(session.enteredAt);
+  const to = session.active ? 'τώρα' : formatRouteClock(session.exitedAt);
+  return `${day} · τμήμα ${session.index} · ${from}–${to}`;
+}
+
 function formatDayClock(iso) {
   if (!iso) return '—';
   try {
@@ -293,19 +305,6 @@ function formatDayClock(iso) {
   } catch {
     return '—';
   }
-}
-
-function formatKm(km) {
-  if (!Number.isFinite(km)) return '—';
-  return `${km < 10 ? km.toFixed(1) : Math.round(km)} km`;
-}
-
-function formatDuration(min) {
-  if (!Number.isFinite(min)) return '—';
-  const h = Math.floor(min / 60);
-  const m = Math.round(min % 60);
-  if (h <= 0) return `${m}λ`;
-  return `${h}ώ ${String(m).padStart(2, '0')}λ`;
 }
 
 /** Ιστορικό playback — GPS sessions (είσοδος/έξοδος χάρτη) + αναπαραγωγή. */
@@ -361,6 +360,8 @@ export default function FleetRoutePlayback() {
 
   const allPoints = route?.points || [];
   const sessions = useMemo(() => segmentGpsSessions(allPoints), [allPoints]);
+  const routeDays = useMemo(() => groupSessionsByRouteDay(sessions), [sessions]);
+  const multiDay = routeDays.length > 1;
 
   const activeSession = useMemo(() => {
     if (selectedSessionId === 'all') return null;
@@ -982,9 +983,7 @@ export default function FleetRoutePlayback() {
             ? `Εκδρομή · ${vehicleCode}`
             : 'Εκδρομή λεωφορείου',
         dateLabel: filterHint || undefined,
-        sessionLabel: activeSession
-          ? `Διαδρομή ${activeSession.index}`
-          : 'Όλη η διαδρομή',
+        sessionLabel: sessionDayCaption(activeSession, multiDay),
         officeName: officeBrand.name || '',
         officeLogoUrl: officeBrand.logoUrl || '',
       });
@@ -1037,7 +1036,8 @@ export default function FleetRoutePlayback() {
   }, [dateReloadKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const liveBufferCount = points.filter((p) => p.source === 'live_buffer' || p.source === 'live_trail').length;
-  const totalKm = activeSession ? activeSession.km : pathLengthKm(allPoints);
+  const allRouteKm = pathLengthKm(allPoints);
+  const totalKm = activeSession ? activeSession.km : allRouteKm;
   const routeDurationMin = useMemo(() => {
     if (activeSession && Number.isFinite(activeSession.durationMin)) return activeSession.durationMin;
     if (allPoints.length < 2) return null;
@@ -1298,125 +1298,19 @@ export default function FleetRoutePlayback() {
       ) : null}
 
       {allPoints.length > 0 ? (
-        <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_240px] gap-4">
-          <aside className="order-2 xl:order-2 rounded-2xl border border-black/[0.06] bg-white shadow-sm overflow-hidden flex flex-col max-h-[min(36vh,320px)] xl:max-h-[min(78vh,720px)]">
-            <div className="px-4 py-3 border-b border-black/[0.06] bg-slate-50/80">
-              <p className="text-[11px] font-bold uppercase tracking-wide text-slate-400">
-                Αποθηκευμένες διαδρομές
-              </p>
-              <p className="text-sm font-bold text-slate-900 mt-0.5">
-                {sessions.length} {sessions.length === 1 ? 'διαδρομή' : 'διαδρομές'} · πάτα για φόρτωση
-              </p>
-            </div>
-            <div className="flex-1 overflow-y-auto p-2 space-y-1.5">
-              <button
-                type="button"
-                onClick={() => {
-                  setSelectedSessionId('all');
-                  setPlaying(false);
-                  setIndex(0);
-                }}
-                className={`w-full text-left rounded-2xl px-3 py-3 border transition ${
-                  selectedSessionId === 'all'
-                    ? 'bg-slate-900 text-white border-slate-900'
-                    : 'bg-white text-slate-800 border-black/[0.06] hover:border-slate-300'
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-sm font-bold">Όλη η διαδρομή</span>
-                  <span className="text-[11px] opacity-80">{formatKm(totalKm)}</span>
-                </div>
-                <p className={`text-xs mt-1 ${selectedSessionId === 'all' ? 'text-white/70' : 'text-slate-500'}`}>
-                  {formatDayClock(allPoints[0]?.recorded_at)} →{' '}
-                  {formatDayClock(allPoints[allPoints.length - 1]?.recorded_at)}
-                </p>
-              </button>
-
-              {sessions
-                .slice()
-                .reverse()
-                .map((session) => {
-                  const selected = selectedSessionId === session.id;
-                  return (
-                    <button
-                      key={session.id}
-                      type="button"
-                      onClick={() => {
-                        setSelectedSessionId(session.id);
-                        setPlaying(false);
-                        setIndex(0);
-                      }}
-                      className={`w-full text-left rounded-2xl px-3 py-3 border transition ${
-                        selected
-                          ? 'bg-[#0040df] text-white border-[#0040df]'
-                          : 'bg-white text-slate-800 border-black/[0.06] hover:border-sky-300'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="inline-flex items-center gap-1.5 text-sm font-bold">
-                          <span className="material-symbols-outlined text-[16px]">timeline</span>
-                          Διαδρομή {session.index}
-                        </span>
-                        {session.active ? (
-                          <span
-                            className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${
-                              selected ? 'bg-white/20 text-white' : 'bg-emerald-50 text-emerald-700'
-                            }`}
-                          >
-                            Ενεργό
-                          </span>
-                        ) : (
-                          <span
-                            className={`text-[11px] font-semibold tabular-nums ${
-                              selected ? 'text-white/80' : 'text-slate-500'
-                            }`}
-                          >
-                            {formatKm(session.km)}
-                          </span>
-                        )}
-                      </div>
-                      <div className="mt-2 grid grid-cols-2 gap-2 text-xs">
-                        <div>
-                          <p className={selected ? 'text-white/60' : 'text-slate-400'}>Μπήκε</p>
-                          <p className="font-bold tabular-nums">{formatDayClock(session.enteredAt)}</p>
-                        </div>
-                        <div>
-                          <p className={selected ? 'text-white/60' : 'text-slate-400'}>
-                            {session.active ? 'Τώρα' : 'Βγήκε'}
-                          </p>
-                          <p className="font-bold tabular-nums">
-                            {session.active ? 'στον χάρτη' : formatDayClock(session.exitedAt)}
-                          </p>
-                        </div>
-                      </div>
-                      <p className={`mt-2 text-[11px] ${selected ? 'text-white/70' : 'text-slate-500'}`}>
-                        {formatDuration(session.durationMin)}
-                        {session.tripId ? ` · #${session.tripId}` : ''}
-                        {Number.isFinite(session.avgSpeed)
-                          ? ` · μέση ~${Math.round(session.avgSpeed)} km/h`
-                          : ''}
-                        {Number.isFinite(session.maxSpeed) && session.maxSpeed > 0
-                          ? ` · μέγ. ${Math.round(session.maxSpeed)} km/h`
-                          : ''}
-                      </p>
-                      <p
-                        className={`mt-1 font-mono text-[10px] truncate ${
-                          selected ? 'text-white/55' : 'text-slate-400'
-                        }`}
-                      >
-                        {Number.isFinite(session.enterLat)
-                          ? `${session.enterLat.toFixed(4)}, ${session.enterLng.toFixed(4)}`
-                          : '—'}
-                        {' → '}
-                        {Number.isFinite(session.exitLat)
-                          ? `${session.exitLat.toFixed(4)}, ${session.exitLng.toFixed(4)}`
-                          : '—'}
-                      </p>
-                    </button>
-                  );
-                })}
-            </div>
-          </aside>
+        <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_320px] gap-4">
+          <RouteDayBoard
+            sessions={sessions}
+            allPoints={allPoints}
+            allRouteKm={allRouteKm}
+            plate={vehicleCode || ''}
+            selectedSessionId={selectedSessionId}
+            onSelect={(id) => {
+              setSelectedSessionId(id);
+              setPlaying(false);
+              setIndex(0);
+            }}
+          />
 
           <div className="space-y-3 min-w-0 order-1 xl:order-1">
             <div className="flex flex-wrap items-center gap-3 rounded-[22px] border border-black/[0.05] bg-white px-4 py-3 shadow-sm">
@@ -1499,7 +1393,7 @@ export default function FleetRoutePlayback() {
 
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600">
               <span className="font-semibold">
-                {activeSession ? `Διαδρομή ${activeSession.index}` : 'Όλη η διαδρομή'}
+                {sessionDayCaption(activeSession, multiDay)}
                 {liveBufferCount ? ' · ζωντανό GPS' : ''}
               </span>
               {position ? (
@@ -1690,9 +1584,7 @@ export default function FleetRoutePlayback() {
                     : 'Εκδρομή λεωφορείου'
               }
               dateLabel={filterHint || ''}
-              sessionLabel={
-                activeSession ? `Διαδρομή ${activeSession.index}` : 'Όλη η διαδρομή'
-              }
+              sessionLabel={sessionDayCaption(activeSession, multiDay)}
               officeName={officeBrand.name || ''}
               officeLogoUrl={officeBrand.logoUrl || ''}
               onError={(msg) => setError(msg)}
